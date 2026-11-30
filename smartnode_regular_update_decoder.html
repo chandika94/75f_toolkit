@@ -1,0 +1,2764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>75F Toolkit — SmartNode Regular Update Decoder</title>
+  <style>
+    :root {
+      --bg-primary: #0f172a;
+      --bg-secondary: #1e293b;
+      --bg-tertiary: #334155;
+      --bg-card: #1e293b;
+      --bg-hover: #273549;
+      --border-color: #334155;
+      --border-focus: #3b82f6;
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-blue: #3b82f6;
+      --accent-blue-hover: #2563eb;
+      --accent-green: #10b981;
+      --accent-green-bg: rgba(16, 185, 129, 0.15);
+      --accent-amber: #f59e0b;
+      --accent-amber-bg: rgba(245, 158, 11, 0.15);
+      --accent-red: #ef4444;
+      --accent-red-bg: rgba(239, 68, 68, 0.15);
+      --accent-purple: #8b5cf6;
+      --accent-cyan: #06b6d4;
+      --accent-pink: #ec4899;
+      --code-bg: #090d16;
+      --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4), 0 2px 4px -2px rgba(0, 0, 0, 0.4);
+      --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5), 0 4px 6px -4px rgba(0, 0, 0, 0.5);
+      --byte-hl: #f59e0b;
+      --byte-hl-bg: rgba(245, 158, 11, 0.3);
+    }
+
+    [data-theme="light"] {
+      --bg-primary: #f1f5f9;
+      --bg-secondary: #ffffff;
+      --bg-tertiary: #e2e8f0;
+      --bg-card: #ffffff;
+      --bg-hover: #f8fafc;
+      --border-color: #cbd5e1;
+      --border-focus: #2563eb;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --accent-blue: #2563eb;
+      --accent-blue-hover: #1d4ed8;
+      --accent-green: #059669;
+      --accent-green-bg: rgba(5, 150, 105, 0.12);
+      --accent-amber: #d97706;
+      --accent-amber-bg: rgba(217, 119, 6, 0.12);
+      --accent-red: #dc2626;
+      --accent-red-bg: rgba(220, 38, 38, 0.12);
+      --accent-purple: #7c3aed;
+      --accent-cyan: #0891b2;
+      --accent-pink: #db2777;
+      --code-bg: #f8fafc;
+      --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+      --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+      --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
+      --byte-hl: #d97706;
+      --byte-hl-bg: rgba(217, 119, 6, 0.16);
+    }
+
+    /* Light Theme Overrides for Hex Input, Visual Byte Map & Badges */
+    [data-theme="light"] .hex-textarea {
+      background-color: var(--code-bg);
+      color: #0369a1;
+      border-color: var(--border-color);
+    }
+
+    [data-theme="light"] .hex-textarea:focus {
+      background-color: #ffffff;
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+    }
+
+    [data-theme="light"] .hex-map-container {
+      background-color: var(--code-bg);
+      border-color: var(--border-color);
+    }
+
+    [data-theme="light"] .byte-chip {
+      background-color: #ffffff;
+      border: 1px solid var(--border-color);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+
+    [data-theme="light"] .byte-chip .byte-hex {
+      color: #0284c7;
+    }
+
+    [data-theme="light"] .byte-chip .byte-idx {
+      color: #64748b;
+    }
+
+    [data-theme="light"] .byte-chip:hover {
+      background-color: rgba(217, 119, 6, 0.14);
+      border-color: var(--byte-hl);
+    }
+
+    [data-theme="light"] .byte-chip.active-field {
+      background-color: rgba(217, 119, 6, 0.22) !important;
+      border-color: var(--byte-hl) !important;
+      box-shadow: 0 0 6px rgba(217, 119, 6, 0.35);
+    }
+
+    [data-theme="light"] .col-hex {
+      color: #0284c7;
+    }
+
+    [data-theme="light"] .code-block {
+      background-color: var(--code-bg);
+      color: #0369a1;
+      border-color: var(--border-color);
+    }
+
+    [data-theme="light"] .badge-blue {
+      background-color: rgba(37, 99, 235, 0.1);
+      color: #1d4ed8;
+      border-color: rgba(37, 99, 235, 0.25);
+    }
+
+    [data-theme="light"] .badge-purple {
+      background-color: rgba(124, 58, 237, 0.1);
+      color: #6d28d9;
+      border-color: rgba(124, 58, 237, 0.25);
+    }
+
+    [data-theme="light"] .badge-cyan {
+      background-color: rgba(8, 145, 178, 0.1);
+      color: #0e7490;
+      border-color: rgba(8, 145, 178, 0.25);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.5;
+      padding: 1rem 1.25rem;
+      min-height: 100vh;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1.15rem;
+    }
+
+    /* Unified App Header */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 12px 16px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .header-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #2563eb 0%, #06b6d4 100%);
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 15px;
+      border-radius: 8px;
+      letter-spacing: 0.4px;
+      box-shadow: 0 3px 10px rgba(37, 99, 235, 0.3);
+      user-select: none;
+    }
+
+    .brand-text h1 {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.015em;
+      line-height: 1.25;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 0;
+    }
+
+    .brand-text p {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+      line-height: 1.35;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      font-size: 0.825rem;
+      font-weight: 600;
+      padding: 0.5rem 0.9rem;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-secondary);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+
+    .btn:hover {
+      background-color: var(--bg-hover);
+      border-color: var(--text-muted);
+    }
+
+    .btn-primary {
+      background-color: var(--accent-blue);
+      border-color: var(--accent-blue);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background-color: var(--accent-blue-hover);
+      border-color: var(--accent-blue-hover);
+    }
+
+    .btn-sm {
+      padding: 0.3rem 0.6rem;
+      font-size: 0.75rem;
+    }
+
+    /* Cards */
+    .card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      background-color: rgba(0, 0, 0, 0.08);
+    }
+
+    .card-title {
+      font-size: 1rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .card-body {
+      padding: 1.25rem;
+    }
+
+    /* Input Section */
+    .input-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    .mode-select-group {
+      display: flex;
+      background-color: var(--bg-tertiary);
+      padding: 3px;
+      border-radius: 7px;
+      border: 1px solid var(--border-color);
+    }
+
+    .mode-btn {
+      padding: 0.35rem 0.75rem;
+      font-size: 0.775rem;
+      font-weight: 600;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .mode-btn.active {
+      background-color: var(--accent-blue);
+      color: white;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .hex-textarea {
+      width: 100%;
+      min-height: 90px;
+      max-height: 180px;
+      padding: 0.85rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size: 0.95rem;
+      background-color: var(--code-bg);
+      color: #38bdf8;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      resize: vertical;
+      letter-spacing: 0.06em;
+      line-height: 1.45;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .hex-textarea:focus {
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
+    }
+
+    .input-status-bar {
+      margin-top: 0.75rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      font-size: 0.8rem;
+    }
+
+    .status-tags {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 9999px;
+      font-size: 0.725rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+
+    .badge-blue { background-color: rgba(59, 130, 246, 0.15); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.3); }
+    .badge-green { background-color: var(--accent-green-bg); color: var(--accent-green); border: 1px solid rgba(16, 185, 129, 0.3); }
+    .badge-amber { background-color: var(--accent-amber-bg); color: var(--accent-amber); border: 1px solid rgba(245, 158, 11, 0.3); }
+    .badge-red { background-color: var(--accent-red-bg); color: var(--accent-red); border: 1px solid rgba(239, 68, 68, 0.3); }
+    .badge-purple { background-color: rgba(139, 92, 246, 0.15); color: #a78bfa; border: 1px solid rgba(139, 92, 246, 0.3); }
+    .badge-cyan { background-color: rgba(6, 182, 212, 0.15); color: #22d3ee; border: 1px solid rgba(6, 182, 212, 0.3); }
+
+    /* Summary KPI Grid */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 0.85rem;
+    }
+
+    .kpi-card {
+      background-color: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 0.85rem 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    .kpi-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--text-muted);
+    }
+
+    .kpi-title {
+      font-size: 0.725rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+    }
+
+    .kpi-value {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: flex;
+      align-items: baseline;
+      gap: 0.3rem;
+    }
+
+    .kpi-sub {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .kpi-indicator {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 4px;
+      height: 100%;
+    }
+
+    /* Hex Visualizer */
+    .hex-map-container {
+      background-color: var(--code-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 1rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size: 0.85rem;
+      overflow-x: auto;
+    }
+
+    .hex-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .byte-chip {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 3px 5px;
+      min-width: 32px;
+      border-radius: 4px;
+      background-color: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.15s ease;
+      position: relative;
+    }
+
+    .byte-chip .byte-hex {
+      font-weight: 700;
+      color: #38bdf8;
+    }
+
+    .byte-chip .byte-idx {
+      font-size: 0.625rem;
+      color: var(--text-muted);
+    }
+
+    .byte-chip:hover {
+      background-color: var(--byte-hl-bg);
+      border-color: var(--byte-hl);
+      transform: scale(1.1);
+      z-index: 5;
+    }
+
+    .byte-chip.active-field {
+      background-color: var(--byte-hl-bg) !important;
+      border-color: var(--byte-hl) !important;
+      box-shadow: 0 0 8px var(--byte-hl);
+      transform: scale(1.08);
+      z-index: 4;
+    }
+
+    /* Table Toolbar */
+    .table-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+
+    .filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+
+    .filter-pill {
+      padding: 0.3rem 0.7rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      border-radius: 9999px;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-secondary);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .filter-pill.active {
+      background-color: var(--accent-blue);
+      border-color: var(--accent-blue);
+      color: #ffffff;
+    }
+
+    .search-input {
+      padding: 0.4rem 0.75rem;
+      font-size: 0.825rem;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      min-width: 200px;
+      outline: none;
+    }
+
+    .search-input:focus {
+      border-color: var(--border-focus);
+    }
+
+    /* Decoded Table with Sticky Header Viewport */
+    .table-responsive {
+      overflow: auto;
+      max-height: min(72vh, calc(100vh - 240px));
+      min-height: 380px;
+      position: relative;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      background-color: var(--bg-secondary);
+    }
+
+    .table-responsive.full-height {
+      max-height: none;
+    }
+
+    table.decoded-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      text-align: left;
+      font-size: 0.85rem;
+    }
+
+    table.decoded-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background-color: var(--bg-tertiary);
+      color: var(--text-primary);
+      font-weight: 600;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 0.75rem 0.9rem;
+      border-bottom: 2px solid var(--border-focus);
+      box-shadow: 0 4px 6px -2px rgba(0, 0, 0, 0.22);
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    table.decoded-table td {
+      padding: 0.75rem 0.9rem;
+      border-bottom: 1px solid var(--border-color);
+      vertical-align: middle;
+    }
+
+    table.decoded-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    table.decoded-table tbody tr {
+      transition: background-color 0.15s ease;
+      cursor: pointer;
+    }
+
+    table.decoded-table tbody tr:hover {
+      background-color: var(--bg-hover);
+    }
+
+    table.decoded-table tbody tr.row-highlight {
+      background-color: rgba(59, 130, 246, 0.12) !important;
+      outline: 1px solid var(--accent-blue);
+    }
+
+    .col-offset {
+      font-family: monospace;
+      color: var(--text-muted);
+      font-size: 0.775rem;
+      white-space: nowrap;
+    }
+
+    .col-name {
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .col-type {
+      font-size: 0.725rem;
+      color: var(--text-muted);
+      font-family: monospace;
+    }
+
+    .col-hex {
+      font-family: monospace;
+      font-weight: 600;
+      color: #38bdf8;
+      white-space: nowrap;
+    }
+
+    .col-val {
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .unit-tag {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-left: 0.3rem;
+      font-weight: normal;
+    }
+
+    /* Bitfield visualization */
+    .bit-boxes {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .bit-box {
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 4px 8px;
+      background-color: rgba(0, 0, 0, 0.15);
+      font-size: 0.725rem;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .bit-box-label {
+      color: var(--text-secondary);
+      font-size: 0.65rem;
+      text-transform: uppercase;
+    }
+
+    .bit-box-val {
+      font-weight: 700;
+      color: var(--accent-cyan);
+    }
+
+    /* Relay matrix */
+    .relay-matrix {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+
+    .relay-node {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 7px;
+      border-radius: 4px;
+      font-size: 0.725rem;
+      font-weight: 700;
+      font-family: monospace;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-tertiary);
+      color: var(--text-muted);
+    }
+
+    .relay-node.active {
+      background-color: var(--accent-green-bg);
+      color: var(--accent-green);
+      border-color: var(--accent-green);
+      box-shadow: 0 0 6px rgba(16, 185, 129, 0.4);
+    }
+
+    .relay-led {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background-color: var(--text-muted);
+    }
+
+    .relay-node.active .relay-led {
+      background-color: var(--accent-green);
+      box-shadow: 0 0 5px var(--accent-green);
+    }
+
+    /* Modal / Drawer */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(4px);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+
+    .modal-overlay.open {
+      display: flex;
+    }
+
+    .modal-content {
+      background-color: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      width: min(1520px, 96vw);
+      max-width: min(1520px, 96vw);
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .modal-header {
+      padding: 1.25rem 1.5rem;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .modal-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .modal-close {
+      background: none;
+      border: none;
+      font-size: 1.5rem;
+      color: var(--text-secondary);
+      cursor: pointer;
+      line-height: 1;
+    }
+
+    .modal-body {
+      padding: 1.5rem;
+      overflow-y: auto;
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+    }
+
+    .code-block {
+      background-color: var(--code-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 1rem;
+      font-family: monospace;
+      font-size: 0.8rem;
+      color: #38bdf8;
+      overflow-x: auto;
+      margin-top: 0.5rem;
+      margin-bottom: 1rem;
+      white-space: pre;
+    }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      background-color: var(--bg-tertiary);
+      color: var(--text-primary);
+      padding: 0.75rem 1.25rem;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      box-shadow: var(--shadow-lg);
+      font-size: 0.85rem;
+      font-weight: 600;
+      z-index: 1000;
+      transform: translateY(100px);
+      opacity: 0;
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .toast.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    /* Category Tag Colors */
+    .cat-network { color: #60a5fa; }
+    .cat-temp { color: #f59e0b; }
+    .cat-analog { color: #10b981; }
+    .cat-damper { color: #06b6d4; }
+    .cat-sensors { color: #a78bfa; }
+    .cat-flags { color: #f43f5e; }
+    .cat-relays { color: #d946ef; }
+
+    @media (max-width: 768px) {
+      body {
+        padding: 0.75rem;
+      }
+      .summary-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .header-actions {
+        width: 100%;
+        justify-content: flex-start;
+      }
+    }
+    /* Unified Top Suite Navigation (Full-Width Solid Sticky Bar) */
+    .suite-nav-bar {
+      position: sticky;
+      top: 0;
+      z-index: 90;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: -1rem -1.25rem 0 -1.25rem;
+      padding: 8px 1.25rem;
+      background-color: var(--bg-card);
+      border: none;
+      border-bottom: 1px solid var(--border-color);
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    .suite-nav-label {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      padding: 0 8px 0 4px;
+      border-right: 1px solid var(--border-color);
+      margin-right: 4px;
+      user-select: none;
+    }
+
+    .suite-nav-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+      color: var(--text-secondary);
+      border: 1px solid transparent;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .suite-nav-link:hover {
+      color: var(--text-primary);
+      background-color: var(--bg-secondary);
+      border-color: var(--border-color);
+    }
+
+    .suite-nav-link.active {
+      background-color: var(--accent-blue, var(--accent-primary, #3b82f6));
+      color: #ffffff;
+      border-color: var(--accent-blue, var(--accent-primary, #3b82f6));
+      box-shadow: var(--shadow-sm);
+      pointer-events: none;
+    }
+
+    .suite-theme-btn {
+      margin-left: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      background-color: var(--bg-secondary);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .suite-theme-btn:hover {
+      border-color: var(--accent-blue, var(--accent-primary, #3b82f6));
+      color: var(--accent-blue, var(--accent-primary, #3b82f6));
+    }
+  </style>
+</head>
+<body data-theme="dark">
+
+<div class="container">
+
+  <!-- Unified 75F Toolkit Navigation -->
+  <nav class="suite-nav-bar" aria-label="75F Developer Tools">
+    <span class="suite-nav-label">75F Tools</span>
+    <a href="./haystack_domain_points_decoder.html" class="suite-nav-link"><span>📍</span> Points Decoder</a>
+    <a href="./haystack_domain_models_comparison.html" class="suite-nav-link"><span>📊</span> Models Comparison</a>
+    <a href="./smartnode_regular_update_decoder.html" class="suite-nav-link active" aria-current="page"><span>🔄</span> SmartNode Decoder</a>
+    <a href="./remote_ccu_logs_analyzer.html" class="suite-nav-link"><span>🧠</span> Remote CCU Logs Analyzer</a>
+    <button type="button" class="suite-theme-btn" id="btn-theme-toggle" title="Toggle Light/Dark Theme">
+      <span id="theme-icon">🌙</span> Theme
+    </button>
+  </nav>
+
+  <!-- Header -->
+  <header>
+    <div class="header-brand">
+      <div class="brand-logo">75F</div>
+      <div class="brand-text">
+        <h1>
+          SmartNode Regular Update Decoder
+          <span class="badge badge-blue">Little Endian</span>
+        </h1>
+        <p>Interactive Hex Parser for <code>CmToCcuOverUsbSnRegularUpdateMessage_t</code> &amp; <code>SnToCmOverAirSnRegularUpdateMessage_t</code></p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="btn" id="btn-open-spec" title="View Struct Reference &amp; Protocol Info">
+        📖 Struct Reference
+      </button>
+    </div>
+  </header>
+
+  <!-- Input Card -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">
+        <span>Hexadecimal Input</span>
+      </div>
+      <div class="input-controls">
+        <div class="mode-select-group">
+          <button class="mode-btn active" data-mode="auto" id="mode-auto">Auto Detect</button>
+          <button class="mode-btn" data-mode="usb" id="mode-usb">USB Message (57 B)</button>
+          <button class="mode-btn" data-mode="ota" id="mode-ota">OTA Message (54 B)</button>
+        </div>
+        <button class="btn btn-sm" id="btn-sample-usb" title="Load sample 57-byte USB packet">Sample USB</button>
+        <button class="btn btn-sm" id="btn-sample-ota" title="Load sample 54-byte OTA packet">Sample OTA</button>
+        <button class="btn btn-sm" id="btn-clear" title="Clear input">Clear</button>
+      </div>
+    </div>
+    <div class="card-body">
+      <textarea id="hex-input" class="hex-textarea" spellcheck="false" placeholder="Paste hexadecimal string here (e.g. 22 23 01 01 00 FF BF D0 02 8F 02 ... or continuous hex with 0x prefixes)"></textarea>
+      
+      <div class="input-status-bar">
+        <div class="status-tags">
+          <span class="badge badge-blue" id="badge-byte-count">0 bytes</span>
+          <span class="badge badge-purple" id="badge-detected-mode">Auto-Detect</span>
+          <span class="badge badge-green" id="badge-status">Ready</span>
+        </div>
+        <div style="display: flex; gap: 0.5rem;">
+          <button class="btn btn-sm" id="btn-format-hex" title="Format into clean space-separated bytes">Format Hex</button>
+          <button class="btn btn-sm" id="btn-copy-hex" title="Copy clean continuous hex">Copy Clean Hex</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- KPI Summary Row -->
+  <div class="summary-grid" id="summary-grid">
+    <div class="kpi-card">
+      <div class="kpi-indicator" style="background-color: var(--accent-blue);"></div>
+      <div class="kpi-title">Message Type</div>
+      <div class="kpi-value" id="kpi-msg-type" style="font-size: 1rem; word-break: break-all;">--</div>
+      <div class="kpi-sub" id="kpi-msg-sub">Awaiting input</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-indicator" style="background-color: var(--accent-cyan);"></div>
+      <div class="kpi-title">Smart Node Address</div>
+      <div class="kpi-value" id="kpi-node-addr">--</div>
+      <div class="kpi-sub" id="kpi-parent-addr">Parent: --</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-indicator" style="background-color: var(--accent-amber);"></div>
+      <div class="kpi-title">Room Temperature</div>
+      <div class="kpi-value" id="kpi-room-temp">--</div>
+      <div class="kpi-sub" id="kpi-set-temp">Set Temp: --</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-indicator" style="background-color: #14b8a6;"></div>
+      <div class="kpi-title">Thermistors (Th1 &amp; Th2)</div>
+      
+      <!-- Decoded Thermistor Values: Th1 on line 1, Th2 on line 2 -->
+      <div class="kpi-value" id="kpi-thermistors" style="display: flex; flex-direction: column; align-items: stretch; gap: 0.25rem; font-size: 0.85rem; font-weight: 700; line-height: 1.3; width: 100%;">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 0.35rem; width: 100%;">
+          <span style="font-size: 0.72rem; font-weight: 600; color: var(--text-muted); flex-shrink: 0;">Th1:</span>
+          <span id="kpi-th1-val" style="white-space: nowrap;">--</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 0.35rem; width: 100%;">
+          <span style="font-size: 0.72rem; font-weight: 600; color: var(--text-muted); flex-shrink: 0;">Th2:</span>
+          <span id="kpi-th2-val" style="white-space: nowrap;">--</span>
+        </div>
+      </div>
+
+      <!-- Raw Thermistor Values: Raw Th1 on line 1, Raw Th2 on line 2 -->
+      <div class="kpi-sub" id="kpi-thermistors-sub" style="display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.72rem; color: var(--text-muted); width: 100%; margin-top: 0.25rem;">
+        <div id="kpi-th1-raw" style="white-space: nowrap;">Raw Th1: --</div>
+        <div id="kpi-th2-raw" style="white-space: nowrap;">Raw Th2: --</div>
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-indicator" style="background-color: var(--accent-green);"></div>
+      <div class="kpi-title">Damper Position</div>
+      <div class="kpi-value" id="kpi-damper-pos">--</div>
+      <div class="kpi-sub" id="kpi-cfm-pos">CFM: --</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-indicator" style="background-color: var(--accent-purple);"></div>
+      <div class="kpi-title">Link &amp; Signal</div>
+      <div class="kpi-value" id="kpi-signal">--</div>
+      <div class="kpi-sub" id="kpi-cm-signal">CM: --</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-indicator" style="background-color: var(--accent-pink);"></div>
+      <div class="kpi-title">Power &amp; Relays</div>
+      <div class="kpi-value" id="kpi-power-source">--</div>
+      <div class="kpi-sub" id="kpi-relays-sub">Relays: --</div>
+    </div>
+  </div>
+
+  <!-- Visual Hex Byte Map -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">
+        <span>Visual Hex Byte Map</span>
+        <span style="font-size: 0.75rem; font-weight: normal; color: var(--text-muted);">(Hover or click any byte to locate its decoded field)</span>
+      </div>
+      <div style="font-size: 0.75rem; color: var(--text-muted);" id="hex-map-stats">
+        0 / 0 bytes mapped
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="hex-map-container">
+        <div class="hex-grid" id="hex-byte-grid">
+          <span style="color: var(--text-muted);">Enter hexadecimal data to inspect bytes...</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Decoded Parameters Table Card -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">
+        <span>Decoded Parameters</span>
+      </div>
+      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+        <button class="btn btn-sm" id="btn-toggle-table-height" title="Toggle between sticky scroll viewport and expanded full table height">
+          <span id="table-height-icon">↕️</span> <span id="table-height-text">Full Height</span>
+        </button>
+        <button class="btn btn-sm btn-primary" id="btn-copy-json">📋 Copy JSON</button>
+        <button class="btn btn-sm" id="btn-download-json">💾 Download JSON</button>
+        <button class="btn btn-sm btn-primary" id="btn-download-excel" title="Download Decoded Data in Excel (.xlsx) format">📗 Download Excel</button>
+        <button class="btn btn-sm" id="btn-copy-csv">📊 Copy Table</button>
+      </div>
+    </div>
+    <div class="card-body">
+      
+      <!-- Toolbar -->
+      <div class="table-toolbar">
+        <div class="filter-pills" id="category-filters">
+          <button class="filter-pill active" data-cat="all">All Parameters</button>
+          <button class="filter-pill" data-cat="Network">Network</button>
+          <button class="filter-pill" data-cat="Temperatures">Temperatures</button>
+          <button class="filter-pill" data-cat="Actuator">Actuator &amp; Damper</button>
+          <button class="filter-pill" data-cat="Inputs">Inputs &amp; UNI</button>
+          <button class="filter-pill" data-cat="Flags">Hardware &amp; Flags</button>
+          <button class="filter-pill" data-cat="Sensors">Sensors</button>
+          <button class="filter-pill" data-cat="Edge AO/Relay Status">Edge AO/Relay Status</button>
+        </div>
+        <input type="text" id="search-filter" class="search-input" placeholder="🔍 Search parameter or value...">
+      </div>
+
+      <!-- Table with Sticky Header Viewport -->
+      <div class="table-responsive" id="decoded-table-container">
+        <table class="decoded-table" id="decoded-table">
+          <thead>
+            <tr>
+              <th style="width: 80px;">Offset</th>
+              <th style="width: 70px;">Size</th>
+              <th>Parameter Name</th>
+              <th>Category</th>
+              <th style="width: 100px;">Raw Hex</th>
+              <th>Decoded Value &amp; Details</th>
+              <th>Description / Engineering Unit</th>
+            </tr>
+          </thead>
+          <tbody id="decoded-table-body">
+            <tr>
+              <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 2rem;">
+                No hexadecimal data decoded yet. Paste a hex payload above or click "Sample USB".
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<!-- Modal: Reference & Protocol Info -->
+<div class="modal-overlay" id="spec-modal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <div class="modal-title">75F SmartNode Regular Update Protocol Reference</div>
+      <button class="modal-close" id="btn-close-modal">&times;</button>
+    </div>
+    <div class="modal-body">
+      <h3 style="color: var(--text-primary); margin-bottom: 0.5rem;">Packet Structures &amp; Little Endian Layout</h3>
+      <p>The SmartNode Regular Update message is sent periodically from the SmartNode (SN) to the Control Module (CM) over 802.15.4 mesh, and forwarded from CM to CCU over USB.</p>
+
+      <h4 style="margin-top: 1rem; color: #60a5fa;">1. CmToCcuOverUsbSnRegularUpdateMessage_t (Total 57 Bytes)</h4>
+      <div class="code-block">public class CmToCcuOverUsbSnRegularUpdateMessage_t extends Struct {
+    public final Enum8&lt;MessageType&gt; messageType = new Enum8&lt;&gt;(MessageType.values()); // Byte 0 (0x22 = 34)
+    public final SnToCmOverAirSnRegularUpdateMessage_t update = inner(...);           // Bytes 1..54 (54 bytes)
+    public final Unsigned8 cmLqi  = new Unsigned8();                                  // Byte 55 (LQI @ CM)
+    public final Signed8   cmRssi = new Signed8();                                    // Byte 56 (RSSI @ CM)
+}</div>
+
+      <h4 style="margin-top: 1rem; color: #60a5fa;">2. SnToCmOverAirSnRegularUpdateMessage_t (Total 54 Bytes)</h4>
+      <div class="code-block">public class SnToCmOverAirSnRegularUpdateMessage_t extends Struct {
+    public final Unsigned16 smartNodeAddress;            // 2 B: LW Mesh Address
+    public final Unsigned16 parentShortAddr;             // 2 B: Next hop router addr
+    public final Unsigned8  lqi;                         // 1 B: Link Quality Indicator
+    public final Signed8    rssi;                        // 1 B: RSSI in dBm
+    public final Unsigned16 roomTemperature;             // 2 B: in 1/10 °F (offset + measured)
+    public final Unsigned16 airflow1Temperature;         // 2 B: in 1/10 °F
+    public final Unsigned16 airflow2Temperature;         // 2 B: in 1/10 °F
+    public final Unsigned16 externalAnalogVoltageInput1; // 2 B: in millivolts
+    public final Unsigned16 externalAnalogVoltageInput2; // 2 B: in millivolts
+    public final Unsigned16 externalThermistorInput1;    // 2 B: in tens of ohms
+    public final Unsigned16 externalThermistorInput2;    // 2 B: in tens of ohms
+    public final Unsigned8  damperPosition;              // 1 B: % open
+    public final Unsigned8  setTemperature;              // 1 B: in 2x °F
+    public final Unsigned8  hvacSupplyVoltage;           // 1 B: in deciVolts (dV / 10 = V)
+    public final Unsigned8  measuredMotor1ForwardRpm;    // 1 B: in 1/10s rpm
+    public final Unsigned8  measuredMotor1ReverseRpm;    // 1 B: in 1/10s rpm
+    public final Unsigned8  measuredMotor2ForwardRpm;    // 1 B: in 1/10s rpm
+    public final Unsigned8  measuredMotor2ReverseRpm;    // 1 B: in 1/10s rpm
+    public SmartNodeSensorReading_t[6] sensorReadings;   // 12 B: 6 readings (4-bit type, 12-bit data)
+    
+    // Packed Status Bitfields (1 Byte):
+    public final Unsigned8 batteryStatus;               // bits 0..1 (00: failsafe, 01: 33%, 10: 100%)
+    public final Unsigned8 conditioningMode;            // bit 2 (0: cooling, 1: heating)
+    public final Unsigned8 externalPower;               // bit 3 (0: battery, 1: external DC)
+    public final Unsigned8 nodeType;                    // bit 4 (0: end node, 1: router)
+    public final Unsigned8 damper1CalibrationError;     // bit 5 (0: no error, 1: error)
+    public final Unsigned8 damper2CalibrationError;     // bit 6 (0: no error, 1: error)
+    
+    public final Unsigned8  damperPositionCfmLoop;       // 1 B: 0 to 100 %
+    public final Unsigned8  reheatPositionAfterDat;      // 1 B: 0 to 100 %
+    public final Unsigned16[3] myStatUniValues;          // 6 B: 3 UNI values (MSB: 1 thermistor, 0 voltage)
+    public final Unsigned8  doorWindowSensorStatus;      // 1 B: 0 closed, 1 open
+    public final Unsigned8[4] aOutValue;                 // 4 B: 4x feedback values
+    public final Unsigned8  relayStatusBitmap;           // 1 B: Bitmask of 8 relays
+}</div>
+
+      <h4 style="margin-top: 1rem; color: #60a5fa;">3. SmartNodeSensorReading_t (Total 2 Bytes)</h4>
+      <div class="code-block">public class SmartNodeSensorReading_t extends Struct {
+    public final Unsigned16 sensorType = new Unsigned16(4);  // 4 bits (bits 0..3)
+    public final Unsigned16 sensorData = new Unsigned16(12); // 12 bits (bits 4..15)
+}</div>
+
+      <h4 style="margin-top: 1rem; color: #60a5fa;">4. ThermistorUtil (Resistance to Temperature Lookup)</h4>
+      <p style="font-size: 0.8rem; margin-bottom: 0.5rem;">For external thermistor inputs, raw value is in tens of ohms. Multiply by 10 to obtain resistance in Ohms, then convert to Fahrenheit and Celsius using binary search and linear interpolation against the 10k NTC resistance lookup table (e.g. <code>1000 (77.0 °F ~ 25 °C)</code>):</p>
+      <div class="code-block">public class ThermistorUtil {
+    public static double[] resistance = { 878900, 617590, 439340, ... 168 };
+    public static double[] temperature = { -67, -58, -49, ... 311 };
+
+    public static double getThermistorValueToTemp(double rawValue) {
+        // Binary search and linear interpolation between calibration points
+        ...
+    }
+}</div>
+
+      <h4 style="margin-top: 1rem; color: #60a5fa;">5. SensorType Enum &amp; Port Mapping</h4>
+      <div class="code-block">public enum SensorType {
+    NONE("NONE"),
+    HUMIDITY("humidity"),             // Port.SENSOR_RH
+    CO2("co2"),                       // Port.SENSOR_CO2
+    CO("co"),                         // Port.SENSOR_CO
+    NO("no"),                         // Port.SENSOR_NO
+    VOC("voc"),                       // Port.SENSOR_VOC
+    PRESSURE("pressure"),             // Port.SENSOR_PRESSURE
+    OCCUPANCY("occupancy"),           // Port.SENSOR_OCCUPANCY
+    ENERGY_METER_HIGH("emr_high"),    // Port.SENSOR_ENERGY_METER
+    ENERGY_METER_LOW("emr_low"),      // Port.SENSOR_ENERGY_METER
+    SOUND("sound"),                   // Port.SENSOR_SOUND
+    CO2_EQUIVALENT("co2_equivalent"), // Port.SENSOR_CO2_EQUIVALENT
+    ILLUMINANCE("illuminance"),       // Port.SENSOR_ILLUMINANCE
+    UVI("uvi"),                       // Port.SENSOR_UVI
+    PM2P5("pm2p5"),                   // Port.SENSOR_PM2P5
+    PM10("pm10"),                     // Port.SENSOR_PM10
+    TEMPERATURE("temperature"),       // Port.SENSOR_RT
+    KEY_CARD_SENSOR("Key_card_Sensor"),
+    DOOR_WINDOW_SENSOR("Door_Window_sensor"),
+    GENERIC_NC("Generic_NC"),
+    GENERIC_NO("Generic_NO");
+}</div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast notification -->
+<div class="toast" id="toast">
+  <span id="toast-message">Notification</span>
+</div>
+
+<script>
+// --- Thermistor Utility (10k NTC Curve) ---
+class ThermistorUtil {
+  static resistance = [
+    878900, 617590, 439340, 316180, 230060, 216070, 203037, 190889, 179559, 169150, 159180, 149872,
+    141177, 133051, 125550, 118385, 111681, 105406, 99529, 94143, 88947, 84075, 79505, 75216, 71172, 67378, 63812,
+    60461, 57309, 54308, 51464, 48788, 46270, 43900, 41505, 39410, 37434, 35571, 33814, 32014, 30458, 28989, 27600,
+    26287, 25011, 23819, 22692, 21626, 20617, 19691, 18790, 17936, 17127, 16359, 15618, 14918, 14254, 13624, 13026,
+    12474, 11927, 11407, 10914, 10444, 10000, 9580, 9181, 8801, 8439, 8080, 7749, 7433, 7132, 6845, 6569, 6306, 6055,
+    5816, 5587, 5372, 5162, 4961, 4770, 4587, 4424, 4255, 4094, 3939, 3792, 3661, 3525, 3395, 3270, 3151, 3039, 2929,
+    2824, 2723, 2626, 2536, 2446, 2361, 2278, 2200, 2128, 2055, 1985, 1918, 1853, 1794, 1734, 1677, 1622, 1569, 1518,
+    1469, 1422, 1376, 1333, 1290, 1250, 1211, 1173, 1137, 1100, 1067, 1034, 1003, 973, 942, 913, 885, 859, 833, 809,
+    785, 762, 740, 718, 697, 677, 658, 640, 622, 604, 587, 570, 554, 538, 525, 510, 496, 483, 470, 457, 445, 433, 422,
+    411, 400, 389, 379, 369, 359, 351, 342, 333, 324, 316, 308, 301, 293, 285, 278, 272, 265, 259, 252, 246, 240, 235,
+    229, 224, 219, 213, 208, 203, 198, 194, 189, 184, 180, 176, 172, 168
+  ];
+
+  static temperature = [
+    -67, -58, -49, -40, -31, -29.2, -27.4, -25.6, -23.8, -22, -20.2, -18.4, -16.6, -14.8, -13, -11.2, -9.4, -7.6, -5.8,
+    -4, -2.2, -0.4, 1.4, 3.2, 5, 6.8, 8.6, 10.4, 12.2, 14, 15.8, 17.6, 19.4, 21.2, 23, 24.8, 26.6, 28.4, 30.2, 32, 33.8, 35.6, 37.4, 39.2, 41, 42.8,
+    44.6, 46.4, 48.2, 50, 51.8, 53.6, 55.4, 57.2, 59, 60.8, 62.6, 64.4, 66.2, 68, 69.8, 71.6, 73.4, 75.2, 77, 78.8, 80.6, 82.4, 84.2, 86, 87.8, 89.6,
+    91.4, 93.2, 95, 96.8, 98.6, 100.4, 102.2, 104, 105.8, 107.6, 109.4, 111.2, 113, 114.8, 116.6, 118.4, 120.2, 122, 123.8, 125.6, 127.4, 129.2, 131,
+    132.8, 134.6, 136.4, 138.2, 140, 141.8, 143.6, 145.4, 147.2, 149, 150.8, 152.6, 154.4, 156.2, 158, 159.8, 161.6, 163.4, 165.2, 167, 168.8, 170.6,
+    172.4, 174.2, 176, 177.8, 179.6, 181.4, 183.2, 185, 186.8, 188.6, 190.4, 192.2, 194, 195.8, 197.6, 199.4, 201.2, 203, 204.8, 206.6, 208.4, 210.2,
+    212, 213.8, 215.6, 217.4, 219.2, 221, 222.8, 224.6, 226.4, 228.2, 230, 231.8, 233.6, 235.4, 237.2, 239, 240.8, 242.6, 244.4, 246.2, 248, 249.8,
+    251.6, 253.4, 255.2, 257, 258.8, 260.6, 262.4, 264.2, 266, 267.8, 269.6, 271.4, 273.2, 275, 276.8, 278.6, 280.4, 282.2, 284, 285.8, 287.6,
+    289.4, 291.2, 293, 294.8, 296.6, 298.4, 300.2, 302, 303.8, 305.6, 307.4, 309.2, 311
+  ];
+
+  static getThermistorValueToTemp(rawValue) {
+    const res = ThermistorUtil.resistance;
+    const temp = ThermistorUtil.temperature;
+    let leftIndex = 0;
+    let rightIndex = res.length - 1;
+
+    if (rawValue >= res[leftIndex]) return temp[leftIndex];
+    if (rawValue <= res[rightIndex]) return temp[rightIndex];
+
+    while (true) {
+      if (rightIndex === leftIndex + 1) {
+        return (
+          temp[leftIndex] +
+          ((rawValue - res[leftIndex]) / (res[rightIndex] - res[leftIndex])) *
+            (temp[rightIndex] - temp[leftIndex])
+        );
+      } else {
+        const midIndex = Math.floor((leftIndex + rightIndex) / 2);
+        if (Math.floor(rawValue) === Math.floor(res[midIndex])) {
+          return temp[midIndex];
+        } else {
+          if (rawValue > res[midIndex]) {
+            rightIndex = midIndex;
+          } else {
+            leftIndex = midIndex;
+          }
+        }
+      }
+    }
+  }
+
+  static formatThermistor(rawVal) {
+    const ohms = rawVal * 10;
+    const degF = ThermistorUtil.getThermistorValueToTemp(ohms);
+    const degC = ((degF - 32) * 5) / 9;
+    const cStr = Math.abs(degC - Math.round(degC)) < 0.05 ? Math.round(degC).toString() : degC.toFixed(1);
+    return `${rawVal} (${degF.toFixed(1)} °F ~ ${cStr} °C)`;
+  }
+}
+
+// --- Constants & Enum ---
+const MESSAGE_TYPES = [
+  'FSV_PAIRING_REQ', 'CM_PAIRING_REPONSE', 'FSV_PAIRING_CONFIRM', 'CM_SCHEDULE', 'CM_SETTINGS',
+  'FSV_REGULAR_UPDATE', 'FSV_SETTINGS_UPDATE', 'CCU_PAIRING_ENABLE', 'CCU_PAIRING_DISABLE', 'CCU_RELAY_ACTIVATION',
+  'CCU_PAIRING_SEED', 'CCU_PAIRING_FLUSH', 'CCU_SCHEDULE', 'CCU_SETTINGS', 'CCU_CLOCK_UPDATE',
+  'CM_REGULAR_UPDATE', 'FSV_REBOOT', 'FSV_SETTINGS_REQUEST', 'FSV_SCHEDULE_REQUEST', 'FSV_OVER_AIR_REGULAR_UPDATE',
+  'FSV_CLOCK_REQUEST', 'CM_CLOCK_UPDATE', 'CM_ERROR_REPORT', 'CCU_REQUEST_PAIRING_TABLE', 'CM_DUMP_PAIRING_TABLE',
+  'CCU_HEARTBEAT_UPDATE', 'CM_TO_CCU_OVER_USB_SN_REBOOT', 'CM_TO_CCU_OVER_USB_SN_SET_TEMPERATURE_UPDATE',
+  'CCU_TO_CM_OVER_USB_SN_SET_TEMPERATURE_ACK', 'SN_TO_CM_OVER_AIR_SN_SETTINGS_REQUEST', 'SN_TO_CM_OVER_AIR_SN_CONTROLS_REQUEST',
+  'CM_TO_SN_OVER_AIR_SN_SETTINGS', 'CM_TO_SN_OVER_AIR_SN_CONTROLS', 'SN_TO_CM_OVER_AIR_SN_REGULAR_UPDATE',
+  'CM_TO_CCU_OVER_USB_SN_REGULAR_UPDATE', 'CCU_TO_CM_OVER_USB_DATABASE_SEED_SN', 'CCU_TO_CM_OVER_USB_DATABASE_FLUSH_SN',
+  'CCU_TO_CM_OVER_USB_SN_SETTINGS', 'CCU_TO_CM_OVER_USB_SN_CONTROLS', 'CCU_TO_CM_OVER_USB_FIRMWARE_METADATA',
+  'SN_TO_CM_OVER_AIR_FIRMWARE_METADATA_REQUEST', 'CM_TO_SN_OVER_AIR_FIRMWARE_METADATA', 'CM_TO_CCU_OVER_USB_FIRMWARE_PACKET_REQUEST',
+  'CCU_TO_CM_OVER_USB_FIRMWARE_PACKET', 'SN_TO_CM_OVER_AIR_FIRMWARE_PACKET_REQUEST', 'CM_TO_SN_OVER_AIR_FIRMWARE_PACKET',
+  'SN_TO_CM_OVER_AIR_SN_LIGHTING_SCHEDULE_REQUEST', 'CM_TO_SN_OVER_AIR_SN_LIGHTING_SCHEDULE', 'CCU_TO_CM_OVER_USB_SN_LIGHTING_SCHEDULE',
+  'CCU_TO_CM_OVER_USB_DATABASE_SEED_SMART_STAT', 'CCU_TO_CM_OVER_USB_SMART_STAT_SETTINGS', 'CM_TO_SMART_STAT_OVER_AIR_SMART_STAT_SETTINGS',
+  'CCU_TO_CM_OVER_USB_SMART_STAT_CONTROLS', 'CM_TO_SMART_STAT_OVER_AIR_SMART_STAT_CONTROLS',
+  'SMART_STAT_TO_CM_OVER_AIR_SMART_STAT_LOCAL_CONTROLS_OVERRIDE', 'CM_TO_CCU_OVER_USB_SMART_STAT_LOCAL_CONTROLS_OVERRIDE',
+  'SMART_STAT_TO_CM_OVER_AIR_SMART_STAT_REGULAR_UPDATE', 'CM_TO_CCU_OVER_USB_SMART_STAT_REGULAR_UPDATE',
+  'CCU_TO_CM_OVER_USB_CM_RESET', 'CM_TO_CCU_OVER_USB_CM4_REGULAR_UPDATE', 'CCU_TO_CM_OVER_USB_CM_SETTINGS',
+  'CM_TO_CCU_OVER_USB_FIRMWARE_UPDATE_ACK', 'HYPERSTAT_CCU_DATABASE_SEED_MESSAGE', 'HYPERSTAT_REQUEST_MESSAGE',
+  'HYPERSTAT_SETTINGS_MESSAGE', 'HYPERSTAT_CONTROLS_MESSAGE', 'HYPERSTAT_REGULAR_UPDATE_MESSAGE',
+  'HYPERSTAT_LOCAL_CONTROLS_OVERRIDE_MESSAGE', 'HYPERSTAT_IDU_CONTROLS_MESSAGE', 'HYPERSTAT_IDU_STATUS_MESSAGE',
+  'HYPERSTAT_IDU_FIELD_SETTINGS_MESSAGE', 'HYPERSTAT_CCU_TO_CM_SERIALIZED_MESSAGE', 'HYPERSTAT_CM_TO_CCU_SERIALIZED_MESSAGE',
+  'HYPERSTAT_SETTINGS2_MESSAGE', 'HYPERSTAT_SETTINGS3_MESSAGE', 'CM_TO_CCU_OTA_STATUS',
+  'CCU_TO_CM_FIRMWARE_UPDATE_CONTROL_MESSAGE', 'HYPERSPLIT_CCU_DATABASE_SEED_MESSAGE', 'HYPERSPLIT_SETTINGS_MESSAGE',
+  'HYPERSPLIT_SETTINGS2_MESSAGE', 'HYPERSPLIT_SETTINGS3_MESSAGE', 'HYPERSPLIT_CONTROLS_MESSAGE',
+  'HYPERSPLIT_REGULAR_UPDATE_MESSAGE', 'CCU_TO_CM_OVER_USB_SN_SETTINGS2', 'DEVICE_TO_CM_OVER_AIR_DEVICE_SETTINGS2_REQUEST',
+  'CM_TO_SN_OVER_AIR_SN_SETTINGS2', 'CCU_TO_CM_OVER_USB_CM_SERIAL_SETTINGS', 'CCU_TO_CM_OVER_USB_CM_SERIAL_CONTROLS',
+  'CM_TO_CCU_OVER_USB_CM_SERIAL_REGULAR_UPDATE', 'MODBUS_MESSAGE', 'HYPERSPLIT_SETTINGS4_MESSAGE',
+  'RESERVED1', 'RESERVED2', 'MYSTAT_REQUEST_MESSAGE', 'MYSTAT_CCU_DATABASE_SEED_MESSAGE', 'MYSTAT_SETTINGS_MESSAGE',
+  'MYSTAT_SETTINGS2_MESSAGE', 'MYSTAT_CONTROLS_MESSAGE', 'MYSTAT_REGULAR_UPDATE_MESSAGE',
+  'MYSTAT_LOCAL_CONTROLS_OVERRIDE_MESSAGE', 'CONNECT_CCU_DATABASE_SEED_MESSAGE', 'CCU_TO_CM_OVER_USB_SEQUENCE_METADATA',
+  'CM_TO_CCU_OVER_USB_SEQUENCE_PACKET_REQUEST', 'CCU_TO_CM_OVER_USB_SEQUENCE_PACKET', 'CM_TO_CCU_OVER_USB_SEQUENCE_OTA_STATUS',
+  'CCU_TO_CM_OVER_USB_SEQUENCE_ERASE', 'MYSTAT_SETTINGS3_MESSAGE', 'PCN_MODBUS_SERVER_REBOOT',
+  'DEVICE_TO_CM_OVER_AIR_PCN_REQUEST_MESSAGE', 'CM_TO_DEVICE_OVER_AIR_PCN_SETTINGS',
+  'CCU_TO_CM_MODBUS_SERVER_REGULAR_UPDATE_SETTINGS', 'CM_TO_DEVICE_MODBUS_SERVER_REGULAR_UPDATE_SETTINGS',
+  'CM_TO_CCU_OVER_USB_MODBUS_SERVER_REGULAR_UPDATE', 'DEVICE_TO_CM_OVER_AIR_MODBUS_SERVER_REGULAR_UPDATE',
+  'CCU_TO_CM_MODBUS_SERVER_WRITE_REGISTER_SETTINGS', 'CM_TO_DEVICE_MODBUS_SERVER_WRITE_REGISTER_SETTINGS',
+  'CCU_TO_CM_OVER_USB_MODBUS_SERVER_WRITE_REGISTER', 'CM_TO_DEVICE_OVER_AIR_MODBUS_SERVER_WRITE_REGISTER',
+  'DEVICE_TO_CM_PCN_MODBUS_SERVER_DIAGNOSTIC_MESSAGE', 'CM_TO_DEVICE_OVER_AIR_SEQUENCE_METADATA',
+  'CM_TO_DEVICE_OVER_AIR_SEQUENCE_PACKET', 'CM_TO_DEVICE_OVER_AIR_SEQUENCE_CLEAR',
+  'CCU_TO_CM_MODBUS_SERVER_REGULAR_UPDATE_REGISTER_TYPE_SETTINGS', 'CCU_TO_CM_MODBUS_SERVER_WRITE_REGISTER_TYPE_SETTINGS',
+  'CM_TO_DEVICE_MODBUS_SERVER_REGULAR_UPDATE_REGISTER_TYPE_SETTINGS', 'CM_TO_DEVICE_MODBUS_SERVER_WRITE_REGISTER_TYPE_SETTINGS',
+  'DEVICE_TO_CM_OVER_AIR_SENSOR_INFO', 'DEVICE_TO_CM_OVER_USB_NODE_OTA_STATUS', 'IDRO_CORE_CCU_DATABASE_SEED_MESSAGE',
+  'IDRO_CORE_REQUEST_MESSAGE', 'IDRO_CORE_SETTINGS_MESSAGE', 'IDRO_CORE_SETTINGS2_MESSAGE', 'IDRO_CORE_SETTINGS3_MESSAGE',
+  'IDRO_CORE_CONTROLS_MESSAGE', 'IDRO_CORE_REGULAR_UPDATE_MESSAGE', 'IDRO_CORE_LOCAL_CONTROLS_OVERRIDE_MESSAGE',
+  'CCU_TO_CM_OVER_USB_REQUEST_MESSAGE', 'CM_TO_CCU_OVER_USB_INFO_MESSAGE', 'CM_TO_CCU_OVER_USB_FIRMWARE_PACKET_LARGE_REQUEST',
+  'CCU_TO_CM_OVER_USB_FIRMWARE_PACKET_LARGE'
+];
+
+// --- SensorType Enum ---
+const SENSOR_TYPES = [
+  { id: 0, name: 'NONE', label: 'NONE', port: null, unit: '' },
+  { id: 1, name: 'HUMIDITY', label: 'humidity', port: 'Port.SENSOR_RH', unit: '%' },
+  { id: 2, name: 'CO2', label: 'co2', port: 'Port.SENSOR_CO2', unit: 'ppm' },
+  { id: 3, name: 'CO', label: 'co', port: 'Port.SENSOR_CO', unit: 'ppm' },
+  { id: 4, name: 'NO', label: 'no', port: 'Port.SENSOR_NO', unit: 'ppm' },
+  { id: 5, name: 'VOC', label: 'voc', port: 'Port.SENSOR_VOC', unit: 'ppb' },
+  { id: 6, name: 'PRESSURE', label: 'pressure', port: 'Port.SENSOR_PRESSURE', unit: 'Pa' },
+  { id: 7, name: 'OCCUPANCY', label: 'occupancy', port: 'Port.SENSOR_OCCUPANCY', unit: '' },
+  { id: 8, name: 'ENERGY_METER_HIGH', label: 'emr_high', port: 'Port.SENSOR_ENERGY_METER', unit: '' },
+  { id: 9, name: 'ENERGY_METER_LOW', label: 'emr_low', port: 'Port.SENSOR_ENERGY_METER', unit: '' },
+  { id: 10, name: 'SOUND', label: 'sound', port: 'Port.SENSOR_SOUND', unit: 'dB' },
+  { id: 11, name: 'CO2_EQUIVALENT', label: 'co2_equivalent', port: 'Port.SENSOR_CO2_EQUIVALENT', unit: 'ppm' },
+  { id: 12, name: 'ILLUMINANCE', label: 'illuminance', port: 'Port.SENSOR_ILLUMINANCE', unit: 'lux' },
+  { id: 13, name: 'UVI', label: 'uvi', port: 'Port.SENSOR_UVI', unit: 'index' },
+  { id: 14, name: 'PM2P5', label: 'pm2p5', port: 'Port.SENSOR_PM2P5', unit: 'µg/m³' },
+  { id: 15, name: 'PM10', label: 'pm10', port: 'Port.SENSOR_PM10', unit: 'µg/m³' },
+  { id: 16, name: 'TEMPERATURE', label: 'temperature', port: 'Port.SENSOR_RT', unit: '°F' },
+  { id: 17, name: 'KEY_CARD_SENSOR', label: 'Key_card_Sensor', port: null, unit: '' },
+  { id: 18, name: 'DOOR_WINDOW_SENSOR', label: 'Door_Window_sensor', port: null, unit: '' },
+  { id: 19, name: 'GENERIC_NC', label: 'Generic_NC', port: null, unit: '' },
+  { id: 20, name: 'GENERIC_NO', label: 'Generic_NO', port: null, unit: '' }
+];
+
+// Sample Packets
+const SAMPLE_USB_HEX = "22 23 01 01 00 FF BF D0 02 8F 02 94 02 C4 09 E4 0C E8 03 1A 04 4B 90 F0 78 00 00 00 21 35 22 1C 13 00 54 3F 00 00 00 00 1A 50 00 E8 83 C4 09 00 00 01 32 4B 00 00 05 F0 C6";
+const SAMPLE_OTA_HEX = "23 01 01 00 FF BF D0 02 8F 02 94 02 C4 09 E4 0C E8 03 1A 04 4B 90 F0 78 00 00 00 21 35 22 1C 13 00 54 3F 00 00 00 00 1A 50 00 E8 83 C4 09 00 00 01 32 4B 00 00 05";
+
+// Application State
+let currentMode = 'auto'; // 'auto' | 'usb' | 'ota'
+let lastDecodedResult = null;
+let currentCategoryFilter = 'all';
+let currentSearchTerm = '';
+
+// DOM Elements
+const hexInput = document.getElementById('hex-input');
+const badgeByteCount = document.getElementById('badge-byte-count');
+const badgeDetectedMode = document.getElementById('badge-detected-mode');
+const badgeStatus = document.getElementById('badge-status');
+const hexByteGrid = document.getElementById('hex-byte-grid');
+const hexMapStats = document.getElementById('hex-map-stats');
+const tableBody = document.getElementById('decoded-table-body');
+const searchFilter = document.getElementById('search-filter');
+const categoryFilters = document.getElementById('category-filters');
+const specModal = document.getElementById('spec-modal');
+const toastEl = document.getElementById('toast');
+const toastMsg = document.getElementById('toast-message');
+
+// KPI Elements
+const kpiMsgType = document.getElementById('kpi-msg-type');
+const kpiMsgSub = document.getElementById('kpi-msg-sub');
+const kpiNodeAddr = document.getElementById('kpi-node-addr');
+const kpiParentAddr = document.getElementById('kpi-parent-addr');
+const kpiRoomTemp = document.getElementById('kpi-room-temp');
+const kpiSetTemp = document.getElementById('kpi-set-temp');
+const kpiTh1Val = document.getElementById('kpi-th1-val');
+const kpiTh2Val = document.getElementById('kpi-th2-val');
+const kpiTh1Raw = document.getElementById('kpi-th1-raw');
+const kpiTh2Raw = document.getElementById('kpi-th2-raw');
+const kpiThermistorsSub = document.getElementById('kpi-thermistors-sub');
+const kpiDamperPos = document.getElementById('kpi-damper-pos');
+const kpiCfmPos = document.getElementById('kpi-cfm-pos');
+const kpiSignal = document.getElementById('kpi-signal');
+const kpiCmSignal = document.getElementById('kpi-cm-signal');
+const kpiPowerSource = document.getElementById('kpi-power-source');
+const kpiRelaysSub = document.getElementById('kpi-relays-sub');
+
+// --- Helper Functions ---
+function showToast(msg) {
+  toastMsg.textContent = msg;
+  toastEl.classList.add('show');
+  setTimeout(() => toastEl.classList.remove('show'), 2500);
+}
+
+function cleanHex(str) {
+  return str.replace(/[^0-9a-fA-F]/g, '');
+}
+
+function parseHexToBytes(hexString) {
+  const clean = cleanHex(hexString);
+  const bytes = [];
+  for (let i = 0; i < clean.length; i += 2) {
+    if (i + 1 < clean.length) {
+      bytes.push(parseInt(clean.substr(i, 2), 16));
+    }
+  }
+  return { bytes, isOdd: clean.length % 2 !== 0 };
+}
+
+function formatHexBytes(bytes) {
+  return bytes.map(b => b.toString(16).padStart(2, '0').toUpperCase()).join(' ');
+}
+
+// --- Decoder Logic ---
+function decodeBuffer(bytes, modeSelection) {
+  let isUsb = false;
+  if (modeSelection === 'usb') {
+    isUsb = true;
+  } else if (modeSelection === 'ota') {
+    isUsb = false;
+  } else {
+    // Auto detection
+    if (bytes.length >= 57 && bytes[0] === 34) {
+      isUsb = true; // 34 is CM_TO_CCU_OVER_USB_SN_REGULAR_UPDATE
+    } else if (bytes.length === 57) {
+      isUsb = true;
+    } else if (bytes.length === 54) {
+      isUsb = false;
+    } else if (bytes[0] === 34 && bytes.length > 30) {
+      isUsb = true;
+    } else {
+      isUsb = false;
+    }
+  }
+
+  const expectedLength = isUsb ? 57 : 54;
+  const decodedObj = {
+    isUsb,
+    modeTitle: isUsb ? 'USB (CmToCcuOverUsbSnRegularUpdateMessage_t)' : 'OTA (SnToCmOverAirSnRegularUpdateMessage_t)',
+    totalBytes: bytes.length,
+    expectedBytes: expectedLength,
+    fields: []
+  };
+
+  let offset = 0;
+
+  function readU8(name, category, desc, formatFn, subFn) {
+    if (offset >= bytes.length) return null;
+    const val = bytes[offset];
+    const rawHex = val.toString(16).padStart(2, '0').toUpperCase();
+    const field = {
+      name,
+      category,
+      desc,
+      offset,
+      size: 1,
+      rawHex,
+      rawVal: val,
+      decodedVal: formatFn ? formatFn(val) : String(val),
+      decodedSub: subFn ? subFn(val) : null
+    };
+    decodedObj.fields.push(field);
+    offset += 1;
+    return val;
+  }
+
+  function readI8(name, category, desc, formatFn) {
+    if (offset >= bytes.length) return null;
+    let val = bytes[offset];
+    if (val > 127) val -= 256;
+    const rawHex = bytes[offset].toString(16).padStart(2, '0').toUpperCase();
+    const field = {
+      name,
+      category,
+      desc,
+      offset,
+      size: 1,
+      rawHex,
+      rawVal: val,
+      decodedVal: formatFn ? formatFn(val) : String(val)
+    };
+    decodedObj.fields.push(field);
+    offset += 1;
+    return val;
+  }
+
+  function readU16(name, category, desc, formatFn, subFn) {
+    if (offset >= bytes.length) return null;
+    if (offset + 1 >= bytes.length) {
+      // 1 byte partial
+      const b0 = bytes[offset];
+      const rawHex = b0.toString(16).padStart(2, '0').toUpperCase();
+      decodedObj.fields.push({
+        name,
+        category,
+        desc: desc + ' (Partial 1 byte)',
+        offset,
+        size: 1,
+        rawHex,
+        rawVal: b0,
+        decodedVal: `0x${b0.toString(16).toUpperCase()} (Incomplete)`
+      });
+      offset += 1;
+      return null;
+    }
+
+    const b0 = bytes[offset];
+    const b1 = bytes[offset + 1];
+    const val = b0 | (b1 << 8); // Little Endian
+    const rawHex = b0.toString(16).padStart(2, '0').toUpperCase() + ' ' + b1.toString(16).padStart(2, '0').toUpperCase();
+    const field = {
+      name,
+      category,
+      desc,
+      offset,
+      size: 2,
+      rawHex,
+      rawVal: val,
+      decodedVal: formatFn ? formatFn(val) : String(val),
+      decodedSub: subFn ? subFn(val) : null
+    };
+    decodedObj.fields.push(field);
+    offset += 2;
+    return val;
+  }
+
+  // 1. USB Header
+  if (isUsb) {
+    const msgTypeVal = bytes[offset];
+    if (msgTypeVal !== undefined) {
+      const typeName = MESSAGE_TYPES[msgTypeVal] || `UNKNOWN_TYPE (${msgTypeVal})`;
+      const rawHex = msgTypeVal.toString(16).padStart(2, '0').toUpperCase();
+      decodedObj.fields.push({
+        name: 'messageType',
+        category: 'Network',
+        desc: 'USB Message Type Identifier (Enum8)',
+        offset: 0,
+        size: 1,
+        rawHex,
+        rawVal: msgTypeVal,
+        decodedVal: typeName
+      });
+      offset += 1;
+    }
+  }
+
+  // 2. OTA Fields
+  // smartNodeAddress
+  readU16('smartNodeAddress', 'Network', 'LW Mesh Address of the Smart Node', v => `${v} (0x${v.toString(16).padStart(4, '0').toUpperCase()})`);
+
+  // parentShortAddr
+  readU16('parentShortAddr', 'Network', 'Next hop router parent short address', v => `${v} (0x${v.toString(16).padStart(4, '0').toUpperCase()})`);
+
+  // lqi
+  readU8('lqi', 'Network', 'Link Quality Indicator of last received packet (0-255)');
+
+  // rssi
+  readI8('rssi', 'Network', 'Received Signal Strength Indicator of last received packet', v => `${v} dBm`);
+
+  // roomTemperature (1/10 F)
+  readU16('roomTemperature', 'Temperatures', 'Adjusted room temp (offset + measured temp) in 1/10 °F', v => {
+    const f = (v / 10).toFixed(1);
+    const c = (((v / 10) - 32) * 5 / 9).toFixed(1);
+    return `${f} °F (${c} °C)`;
+  });
+
+  // airflow1Temperature (1/10 F)
+  readU16('airflow1Temperature', 'Temperatures', 'Airflow temp 1 in 1/10 °F', v => {
+    const f = (v / 10).toFixed(1);
+    const c = (((v / 10) - 32) * 5 / 9).toFixed(1);
+    return `${f} °F (${c} °C)`;
+  });
+
+  // airflow2Temperature (1/10 F)
+  readU16('airflow2Temperature', 'Temperatures', 'Airflow temp 2 in 1/10 °F', v => {
+    const f = (v / 10).toFixed(1);
+    const c = (((v / 10) - 32) * 5 / 9).toFixed(1);
+    return `${f} °F (${c} °C)`;
+  });
+
+  // externalAnalogVoltageInput1
+  readU16('externalAnalogVoltageInput1', 'Inputs', 'External voltage sense 1 in millivolts', v => `${v} mV (${(v / 1000).toFixed(3)} V)`);
+
+  // externalAnalogVoltageInput2
+  readU16('externalAnalogVoltageInput2', 'Inputs', 'External voltage sense 2 in millivolts', v => `${v} mV (${(v / 1000).toFixed(3)} V)`);
+
+  // externalThermistorInput1
+  readU16(
+    'externalThermistorInput1',
+    'Inputs',
+    'External resistance sense 1 (Th1) (tens of ohms -> x10 = ohms -> converted to °F & °C)',
+    v => ThermistorUtil.formatThermistor(v),
+    v => {
+      const ohms = v * 10;
+      return `Resistance: ${ohms.toLocaleString()} Ω (${(ohms / 1000).toFixed(2)} kΩ)`;
+    }
+  );
+
+  // externalThermistorInput2
+  readU16(
+    'externalThermistorInput2',
+    'Inputs',
+    'External resistance sense 2 (Th2) (tens of ohms -> x10 = ohms -> converted to °F & °C)',
+    v => ThermistorUtil.formatThermistor(v),
+    v => {
+      const ohms = v * 10;
+      return `Resistance: ${ohms.toLocaleString()} Ω (${(ohms / 1000).toFixed(2)} kΩ)`;
+    }
+  );
+
+  // damperPosition
+  readU8('damperPosition', 'Actuator', 'Damper position % open', v => `${v}%`);
+
+  // setTemperature (2x deg F)
+  readU8('setTemperature', 'Temperatures', 'Set temperature in 2x degrees Fahrenheit', v => {
+    const f = (v / 2).toFixed(1);
+    const c = (((v / 2) - 32) * 5 / 9).toFixed(1);
+    return `${f} °F (${c} °C)`;
+  });
+
+  // hvacSupplyVoltage
+  readU8(
+    'hvacSupplyVoltage',
+    'Flags',
+    'HVAC Supply Voltage: received in deciVolts (dV / 10 = V)',
+    v => `${(v / 10).toFixed(1)} V`,
+    v => `Raw: ${v} dV (deciVolts)`
+  );
+
+  // motor RPMs
+  readU8('measuredMotor1ForwardRpm', 'Actuator', 'Motor 1 Forward RPM in 1/10s of RPM', v => `${(v / 10).toFixed(1)} RPM`);
+  readU8('measuredMotor1ReverseRpm', 'Actuator', 'Motor 1 Reverse RPM in 1/10s of RPM', v => `${(v / 10).toFixed(1)} RPM`);
+  readU8('measuredMotor2ForwardRpm', 'Actuator', 'Motor 2 Forward RPM in 1/10s of RPM', v => `${(v / 10).toFixed(1)} RPM`);
+  readU8('measuredMotor2ReverseRpm', 'Actuator', 'Motor 2 Reverse RPM in 1/10s of RPM', v => `${(v / 10).toFixed(1)} RPM`);
+
+  // sensorReadings (6 readings of 2 bytes each)
+  for (let i = 0; i < 6; i++) {
+    if (offset + 1 < bytes.length) {
+      const b0 = bytes[offset];
+      const b1 = bytes[offset + 1];
+      const word = b0 | (b1 << 8);
+      const sType = word & 0x0F;
+      const sData = (word >> 4) & 0x0FFF;
+      const rawHex = b0.toString(16).padStart(2, '0').toUpperCase() + ' ' + b1.toString(16).padStart(2, '0').toUpperCase();
+      
+      const sTypeInfo = SENSOR_TYPES[sType] || { name: `UNKNOWN_${sType}`, label: `unknown_${sType}`, port: null, unit: '' };
+      
+      let decodedVal = '';
+      let decodedSub = '';
+      
+      if (sType === 0) {
+        decodedVal = `NONE: ${sData} (No Sensor)`;
+        decodedSub = `Type ID: 0 (NONE) | Port: None | Word: 0x${word.toString(16).padStart(4, '0').toUpperCase()}`;
+      } else {
+        let displayData = `${sData}`;
+        if (sType === 1) { // HUMIDITY
+          displayData = sData > 100 ? `${(sData / 10).toFixed(1)} %` : `${sData} %`;
+        } else if (sType === 7) { // OCCUPANCY
+          displayData = `${sData} (${sData === 1 ? 'Occupied' : 'Unoccupied'})`;
+        } else if (sTypeInfo.unit) {
+          displayData = `${sData} ${sTypeInfo.unit}`;
+        }
+        decodedVal = `${sTypeInfo.name} ("${sTypeInfo.label}"): ${displayData}`;
+        const portStr = sTypeInfo.port ? ` | Port: ${sTypeInfo.port}` : '';
+        decodedSub = `Type ID: ${sType} (${sTypeInfo.name}) | Raw Data: ${sData} (0x${sData.toString(16).toUpperCase()})${portStr}`;
+      }
+
+      decodedObj.fields.push({
+        name: `sensorReadings[${i}]`,
+        category: 'Sensors',
+        desc: `Sensor Reading #${i + 1} (${sTypeInfo.name} - 4b type, 12b data)`,
+        offset,
+        size: 2,
+        rawHex,
+        rawVal: { type: sType, typeName: sTypeInfo.name, typeLabel: sTypeInfo.label, port: sTypeInfo.port, data: sData, word },
+        decodedVal,
+        decodedSub,
+        sensorType: sType,
+        sensorTypeName: sTypeInfo.name,
+        sensorData: sData
+      });
+      offset += 2;
+    } else if (offset < bytes.length) {
+      // 1 trailing byte
+      readU8(`sensorReadings[${i}]`, 'Sensors', `Sensor Reading #${i + 1} (Incomplete byte)`);
+    }
+  }
+
+  // Flags byte (Packed bitfields)
+  if (offset < bytes.length) {
+    const flagsByte = bytes[offset];
+    const bStatus = flagsByte & 0x03;
+    const bStatusDesc = ['00: Failsafe mode (outline)', '01: 33% full (1 bar)', '10: 100% full (2 bars)', '11: Reserved'][bStatus];
+    const cMode = (flagsByte >> 2) & 0x01;
+    const cModeDesc = cMode === 1 ? '1: Heating mode' : '0: Cooling mode';
+    const extPwr = (flagsByte >> 3) & 0x01;
+    const extPwrDesc = extPwr === 1 ? '1: External DC power' : '0: Battery power';
+    const nType = (flagsByte >> 4) & 0x01;
+    const nTypeDesc = nType === 1 ? '1: Router' : '0: End node';
+    const d1Err = (flagsByte >> 5) & 0x01;
+    const d1ErrDesc = d1Err === 1 ? '1: Error' : '0: No error';
+    const d2Err = (flagsByte >> 6) & 0x01;
+    const d2ErrDesc = d2Err === 1 ? '1: Error' : '0: No error';
+
+    decodedObj.fields.push({
+      name: 'flags (Status Bitfields)',
+      category: 'Flags',
+      desc: 'Packed bitfields: battery(2b), condMode(1b), extPower(1b), nodeType(1b), d1Err(1b), d2Err(1b)',
+      offset,
+      size: 1,
+      rawHex: flagsByte.toString(16).padStart(2, '0').toUpperCase(),
+      rawVal: flagsByte,
+      decodedVal: `Battery: ${bStatusDesc.split(' ')[1]} | Mode: ${cMode ? 'Heating' : 'Cooling'} | Power: ${extPwr ? 'DC' : 'Battery'} | Node: ${nType ? 'Router' : 'EndNode'}`,
+      isBitfield: true,
+      bitfields: [
+        { label: 'batteryStatus (bits 0..1)', val: bStatus, text: bStatusDesc },
+        { label: 'conditioningMode (bit 2)', val: cMode, text: cModeDesc },
+        { label: 'externalPower (bit 3)', val: extPwr, text: extPwrDesc },
+        { label: 'nodeType (bit 4)', val: nType, text: nTypeDesc },
+        { label: 'damper1CalibrationError (bit 5)', val: d1Err, text: d1ErrDesc },
+        { label: 'damper2CalibrationError (bit 6)', val: d2Err, text: d2ErrDesc }
+      ]
+    });
+    offset += 1;
+  }
+
+  // damperPositionCfmLoop
+  readU8('damperPositionCfmLoop', 'Actuator', 'Damper position CFM loop (0 to 100%)', v => `${v}%`);
+
+  // reheatPositionAfterDat
+  readU8('reheatPositionAfterDat', 'Actuator', 'Reheat position after DAT (0 to 100%)', v => `${v}%`);
+
+  // myStatUniValues[3] (Unsigned16[3])
+  for (let i = 0; i < 3; i++) {
+    if (offset + 1 < bytes.length) {
+      const b0 = bytes[offset];
+      const b1 = bytes[offset + 1];
+      const val = b0 | (b1 << 8);
+      const isThermistor = (val & 0x8000) !== 0;
+      const dataVal = val & 0x7FFF;
+      const rawHex = b0.toString(16).padStart(2, '0').toUpperCase() + ' ' + b1.toString(16).padStart(2, '0').toUpperCase();
+      const typeStr = isThermistor ? 'Thermistor' : 'Voltage';
+      let formatted = '';
+      let subText = '';
+      if (isThermistor) {
+        const ohms = dataVal * 10;
+        formatted = `Thermistor: ${ThermistorUtil.formatThermistor(dataVal)}`;
+        subText = `Resistance: ${ohms.toLocaleString()} Ω (${(ohms / 1000).toFixed(2)} kΩ)`;
+      } else {
+        formatted = `Voltage: ${dataVal} mV (${(dataVal / 1000).toFixed(3)} V)`;
+      }
+
+      decodedObj.fields.push({
+        name: `myStatUniValues[${i}]`,
+        category: 'Inputs',
+        desc: `Universal Input UNI #${i + 1} (MSB bit 15: 1 thermistor, 0 voltage)`,
+        offset,
+        size: 2,
+        rawHex,
+        rawVal: val,
+        decodedVal: formatted,
+        decodedSub: subText,
+        uniType: typeStr,
+        uniData: dataVal
+      });
+      offset += 2;
+    } else if (offset < bytes.length) {
+      readU8(`myStatUniValues[${i}]`, 'Inputs', `Universal Input UNI #${i + 1} (Partial byte)`);
+    }
+  }
+
+  // doorWindowSensorStatus
+  readU8('doorWindowSensorStatus', 'Sensors', 'Door / Window sensor status', v => `${v} (${v === 0 ? 'Closed / Normal' : 'Open / Triggered'})`);
+
+  // aOutValue[4]
+  for (let i = 0; i < 4; i++) {
+    readU8(`aOutValue[${i}]`, 'Edge AO/Relay Status', `Analog Output feedback value #${i + 1}`);
+  }
+
+  // relayStatusBitmap
+  if (offset < bytes.length) {
+    const rbm = bytes[offset];
+    const relayStates = [];
+    for (let b = 0; b < 8; b++) {
+      relayStates.push({ relayNum: b + 1, active: ((rbm >> b) & 1) === 1 });
+    }
+    const activeRelays = relayStates.filter(r => r.active).map(r => `R${r.relayNum}`).join(', ') || 'None';
+    decodedObj.fields.push({
+      name: 'relayStatusBitmap',
+      category: 'Edge AO/Relay Status',
+      desc: 'Relay status bitmap (8 relays: Bit 0 = Relay 1 ... Bit 7 = Relay 8)',
+      offset,
+      size: 1,
+      rawHex: rbm.toString(16).padStart(2, '0').toUpperCase(),
+      rawVal: rbm,
+      decodedVal: `0x${rbm.toString(16).padStart(2, '0').toUpperCase()} (Active: ${activeRelays})`,
+      isRelayBitmap: true,
+      relays: relayStates
+    });
+    offset += 1;
+  }
+
+  // USB Trailer
+  if (isUsb) {
+    // cmLqi
+    readU8('cmLqi', 'Network', 'LQI of received data packet @ CM');
+    // cmRssi
+    readI8('cmRssi', 'Network', 'RSSI of received data packet @ CM in dBm', v => `${v} dBm`);
+  }
+
+  // Check extra bytes
+  if (offset < bytes.length) {
+    const extraHex = bytes.slice(offset).map(b => b.toString(16).padStart(2, '0').toUpperCase()).join(' ');
+    decodedObj.fields.push({
+      name: 'Trailing Extra Bytes',
+      category: 'Network',
+      desc: `Payload has ${bytes.length - offset} unexpected extra byte(s) beyond message structure`,
+      offset,
+      size: bytes.length - offset,
+      rawHex: extraHex,
+      rawVal: bytes.slice(offset),
+      decodedVal: `[${bytes.length - offset} extra bytes: ${extraHex}]`
+    });
+  }
+
+  return decodedObj;
+}
+
+// --- UI Update Functions ---
+function updateUI() {
+  const rawText = hexInput.value.trim();
+  const { bytes, isOdd } = parseHexToBytes(rawText);
+
+  // Update Byte Count Badge
+  badgeByteCount.textContent = `${bytes.length} bytes (${bytes.length * 2}${isOdd ? '+1' : ''} nibbles)`;
+  if (bytes.length === 57 || bytes.length === 54) {
+    badgeByteCount.className = 'badge badge-green';
+  } else if (bytes.length > 0) {
+    badgeByteCount.className = 'badge badge-amber';
+  } else {
+    badgeByteCount.className = 'badge badge-blue';
+  }
+
+  // Status Badge
+  if (isOdd) {
+    badgeStatus.textContent = 'Warning: Odd hex digits (incomplete last byte)';
+    badgeStatus.className = 'badge badge-amber';
+  } else if (bytes.length === 0) {
+    badgeStatus.textContent = 'Ready';
+    badgeStatus.className = 'badge badge-blue';
+  } else {
+    badgeStatus.textContent = 'Decoded Successfully';
+    badgeStatus.className = 'badge badge-green';
+  }
+
+  if (bytes.length === 0) {
+    resetKPIs();
+    renderHexMap([]);
+    renderTable([]);
+    lastDecodedResult = null;
+    return;
+  }
+
+  // Decode
+  const result = decodeBuffer(bytes, currentMode);
+  lastDecodedResult = result;
+
+  // Update Mode Badge
+  badgeDetectedMode.textContent = result.isUsb ? 'USB Packet Mode (57B)' : 'OTA Packet Mode (54B)';
+  badgeDetectedMode.className = result.isUsb ? 'badge badge-purple' : 'badge badge-cyan';
+
+  // Update KPIs
+  updateKPIs(result);
+
+  // Update Hex Map
+  renderHexMap(bytes, result.fields);
+
+  // Update Table
+  renderTable(result.fields);
+}
+
+function resetKPIs() {
+  kpiMsgType.textContent = '--';
+  kpiMsgSub.textContent = 'Awaiting input';
+  kpiNodeAddr.textContent = '--';
+  kpiParentAddr.textContent = 'Parent: --';
+  kpiRoomTemp.textContent = '--';
+  kpiSetTemp.textContent = 'Set Temp: --';
+  kpiTh1Val.textContent = '--';
+  kpiTh1Val.title = '';
+  kpiTh2Val.textContent = '--';
+  kpiTh2Val.title = '';
+  if (kpiTh1Raw) kpiTh1Raw.textContent = 'Raw Th1: --';
+  if (kpiTh2Raw) kpiTh2Raw.textContent = 'Raw Th2: --';
+  kpiDamperPos.textContent = '--';
+  kpiCfmPos.textContent = 'CFM: --';
+  kpiSignal.textContent = '--';
+  kpiCmSignal.textContent = 'CM: --';
+  kpiPowerSource.textContent = '--';
+  kpiRelaysSub.textContent = 'Relays: --';
+}
+
+function updateKPIs(result) {
+  const fMap = {};
+  result.fields.forEach(f => fMap[f.name] = f);
+
+  // Message Type
+  if (fMap['messageType']) {
+    kpiMsgType.textContent = fMap['messageType'].decodedVal;
+    kpiMsgSub.textContent = `Type ID: ${fMap['messageType'].rawVal} (0x${fMap['messageType'].rawHex})`;
+  } else {
+    kpiMsgType.textContent = 'OTA Message';
+    kpiMsgSub.textContent = 'SnToCmOverAirSnRegularUpdate';
+  }
+
+  // Node Addr & Parent Addr
+  if (fMap['smartNodeAddress']) {
+    const snDec = fMap['smartNodeAddress'].rawVal;
+    const snHex = '0x' + snDec.toString(16).padStart(4, '0').toUpperCase();
+    kpiNodeAddr.textContent = `${snDec}`;
+    
+    if (fMap['parentShortAddr']) {
+      const pDec = fMap['parentShortAddr'].rawVal;
+      const pHex = '0x' + pDec.toString(16).padStart(4, '0').toUpperCase();
+      kpiParentAddr.textContent = `Parent: ${pDec} | Raw: ${snHex} (Parent: ${pHex})`;
+    } else {
+      kpiParentAddr.textContent = `Raw Hex: ${snHex}`;
+    }
+  }
+
+  // Room Temp
+  if (fMap['roomTemperature']) {
+    kpiRoomTemp.textContent = fMap['roomTemperature'].decodedVal.split(' ')[0] + ' °F';
+    const setVal = fMap['setTemperature'] ? fMap['setTemperature'].decodedVal.split(' ')[0] + ' °F' : '--';
+    kpiSetTemp.textContent = `Set Temp: ${setVal} | ${fMap['roomTemperature'].decodedVal.split('(')[1]?.replace(')', '') || ''}`;
+  }
+
+  // Thermistors (Th1 & Th2)
+  if (fMap['externalThermistorInput1'] || fMap['externalThermistorInput2']) {
+    const th1 = fMap['externalThermistorInput1'];
+    const th2 = fMap['externalThermistorInput2'];
+
+    let th1Sub = '--';
+    let th2Sub = '--';
+
+    if (th1) {
+      const ohms1 = th1.rawVal * 10;
+      const degF1 = ThermistorUtil.getThermistorValueToTemp(ohms1);
+      const degC1 = ((degF1 - 32) * 5) / 9;
+      const cStr1 = Math.abs(degC1 - Math.round(degC1)) < 0.05 ? Math.round(degC1) : degC1.toFixed(1);
+      kpiTh1Val.textContent = `${degF1.toFixed(1)}\u00A0°F ~ ${cStr1}\u00A0°C`;
+      kpiTh1Val.title = `Th1: ${degF1.toFixed(1)} °F ~ ${cStr1} °C (Raw: ${th1.rawVal})`;
+      th1Sub = `${th1.rawVal} (${(ohms1 / 1000).toFixed(1)}kΩ)`;
+      if (kpiTh1Raw) kpiTh1Raw.textContent = `Raw Th1: ${th1Sub}`;
+    } else {
+      kpiTh1Val.textContent = '--';
+      kpiTh1Val.title = '';
+      if (kpiTh1Raw) kpiTh1Raw.textContent = 'Raw Th1: --';
+    }
+
+    if (th2) {
+      const ohms2 = th2.rawVal * 10;
+      const degF2 = ThermistorUtil.getThermistorValueToTemp(ohms2);
+      const degC2 = ((degF2 - 32) * 5) / 9;
+      const cStr2 = Math.abs(degC2 - Math.round(degC2)) < 0.05 ? Math.round(degC2) : degC2.toFixed(1);
+      kpiTh2Val.textContent = `${degF2.toFixed(1)}\u00A0°F ~ ${cStr2}\u00A0°C`;
+      kpiTh2Val.title = `Th2: ${degF2.toFixed(1)} °F ~ ${cStr2} °C (Raw: ${th2.rawVal})`;
+      th2Sub = `${th2.rawVal} (${(ohms2 / 1000).toFixed(1)}kΩ)`;
+      if (kpiTh2Raw) kpiTh2Raw.textContent = `Raw Th2: ${th2Sub}`;
+    } else {
+      kpiTh2Val.textContent = '--';
+      kpiTh2Val.title = '';
+      if (kpiTh2Raw) kpiTh2Raw.textContent = 'Raw Th2: --';
+    }
+  } else {
+    kpiTh1Val.textContent = '--';
+    kpiTh1Val.title = '';
+    kpiTh2Val.textContent = '--';
+    kpiTh2Val.title = '';
+    if (kpiTh1Raw) kpiTh1Raw.textContent = 'Raw Th1: --';
+    if (kpiTh2Raw) kpiTh2Raw.textContent = 'Raw Th2: --';
+  }
+
+  // Damper
+  if (fMap['damperPosition']) {
+    kpiDamperPos.textContent = fMap['damperPosition'].decodedVal;
+    const cfm = fMap['damperPositionCfmLoop'] ? fMap['damperPositionCfmLoop'].decodedVal : '--';
+    kpiCfmPos.textContent = `CFM Loop: ${cfm}`;
+  }
+
+  // Signal
+  if (fMap['lqi'] && fMap['rssi']) {
+    kpiSignal.textContent = `${fMap['rssi'].decodedVal}`;
+    const cmSig = fMap['cmRssi'] ? `CM: ${fMap['cmRssi'].decodedVal} (LQI ${fMap['cmLqi']?.rawVal ?? '--'})` : `LQI: ${fMap['lqi'].rawVal}`;
+    kpiCmSignal.textContent = cmSig;
+  }
+
+  // Power & Relays
+  if (fMap['flags (Status Bitfields)']) {
+    const extPwr = (fMap['flags (Status Bitfields)'].rawVal >> 3) & 1;
+    const bat = fMap['flags (Status Bitfields)'].rawVal & 3;
+    const batStr = ['Failsafe', '33%', '100%', 'Res'][bat];
+    kpiPowerSource.textContent = extPwr ? '⚡ DC Power' : `🔋 Battery (${batStr})`;
+    
+    const rbm = fMap['relayStatusBitmap'];
+    if (rbm && rbm.relays) {
+      const active = rbm.relays.filter(r => r.active).map(r => r.relayNum).join(',');
+      kpiRelaysSub.textContent = `Relays ON: ${active || 'None'}`;
+    } else {
+      kpiRelaysSub.textContent = 'Relays: --';
+    }
+  }
+}
+
+// --- Hex Map Renderer ---
+function renderHexMap(bytes, fields = []) {
+  hexByteGrid.innerHTML = '';
+  if (bytes.length === 0) {
+    hexByteGrid.innerHTML = '<span style="color: var(--text-muted);">Enter hexadecimal data to inspect bytes...</span>';
+    hexMapStats.textContent = '0 / 0 bytes mapped';
+    return;
+  }
+
+  hexMapStats.textContent = `${bytes.length} bytes mapped`;
+
+  // Build byte-to-field mapping
+  const byteToField = new Array(bytes.length).fill(null);
+  fields.forEach(f => {
+    for (let i = 0; i < f.size; i++) {
+      if (f.offset + i < bytes.length) {
+        byteToField[f.offset + i] = f;
+      }
+    }
+  });
+
+  bytes.forEach((b, idx) => {
+    const chip = document.createElement('div');
+    chip.className = 'byte-chip';
+    chip.dataset.idx = idx;
+
+    const f = byteToField[idx];
+    if (f) {
+      chip.dataset.fieldName = f.name;
+    }
+
+    chip.innerHTML = `
+      <span class="byte-hex">${b.toString(16).padStart(2, '0').toUpperCase()}</span>
+      <span class="byte-idx">${idx}</span>
+    `;
+
+    // Tooltip & Hover interaction
+    chip.title = f 
+      ? `Byte ${idx} (0x${idx.toString(16).padStart(2, '0').toUpperCase()}): ${f.name} [${f.category}]\nValue: ${f.decodedVal}`
+      : `Byte ${idx} (0x${idx.toString(16).padStart(2, '0').toUpperCase()})`;
+
+    chip.addEventListener('mouseenter', () => {
+      highlightFieldAndBytes(f ? f.name : null);
+    });
+
+    chip.addEventListener('mouseleave', () => {
+      clearHighlights();
+    });
+
+    chip.addEventListener('click', () => {
+      if (f) {
+        scrollToTableRow(f.name);
+      }
+    });
+
+    hexByteGrid.appendChild(chip);
+  });
+}
+
+function highlightFieldAndBytes(fieldName) {
+  if (!fieldName) return;
+
+  // Highlight Chips
+  document.querySelectorAll('.byte-chip').forEach(c => {
+    if (c.dataset.fieldName === fieldName) {
+      c.classList.add('active-field');
+    } else {
+      c.classList.remove('active-field');
+    }
+  });
+
+  // Highlight Table Row
+  document.querySelectorAll('table.decoded-table tbody tr').forEach(r => {
+    if (r.dataset.fieldName === fieldName) {
+      r.classList.add('row-highlight');
+    } else {
+      r.classList.remove('row-highlight');
+    }
+  });
+}
+
+function clearHighlights() {
+  document.querySelectorAll('.byte-chip').forEach(c => c.classList.remove('active-field'));
+  document.querySelectorAll('table.decoded-table tbody tr').forEach(r => r.classList.remove('row-highlight'));
+}
+
+function scrollToTableRow(fieldName) {
+  const row = document.querySelector(`table.decoded-table tbody tr[data-field-name="${fieldName}"]`);
+  if (row) {
+    row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    row.classList.add('row-highlight');
+    setTimeout(() => {
+      row.classList.remove('row-highlight');
+    }, 1500);
+  }
+}
+
+// --- Table Renderer ---
+function renderTable(fields) {
+  tableBody.innerHTML = '';
+  if (!fields || fields.length === 0) {
+    tableBody.innerHTML = `
+      <tr>
+        <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 2rem;">
+          No hexadecimal data decoded yet. Paste a hex payload above or click "Sample USB".
+        </td>
+      </tr>
+    `;
+    return;
+  }
+
+  const sTerm = currentSearchTerm.toLowerCase();
+
+  fields.forEach(f => {
+    // Category filter
+    if (currentCategoryFilter !== 'all' && f.category !== currentCategoryFilter) {
+      return;
+    }
+
+    // Search filter
+    if (sTerm) {
+      const matchName = f.name.toLowerCase().includes(sTerm);
+      const matchDesc = f.desc.toLowerCase().includes(sTerm);
+      const matchVal = String(f.decodedVal).toLowerCase().includes(sTerm);
+      const matchHex = f.rawHex.toLowerCase().includes(sTerm);
+      if (!matchName && !matchDesc && !matchVal && !matchHex) {
+        return;
+      }
+    }
+
+    const tr = document.createElement('tr');
+    tr.dataset.fieldName = f.name;
+
+    // Category class
+    let catClass = 'cat-network';
+    if (f.category === 'Temperatures') catClass = 'cat-temp';
+    else if (f.category === 'Inputs') catClass = 'cat-analog';
+    else if (f.category === 'Actuator') catClass = 'cat-damper';
+    else if (f.category === 'Sensors') catClass = 'cat-sensors';
+    else if (f.category === 'Flags') catClass = 'cat-flags';
+    else if (f.category === 'Edge AO/Relay Status') catClass = 'cat-relays';
+
+    // Detailed decoded value HTML
+    let decodedHtml = `<div>${f.decodedVal}</div>`;
+    if (f.decodedSub) {
+      decodedHtml += `<div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 2px;">${f.decodedSub}</div>`;
+    }
+
+    // Special rich displays
+    if (f.isBitfield && f.bitfields) {
+      decodedHtml += '<div class="bit-boxes">';
+      f.bitfields.forEach(bf => {
+        decodedHtml += `
+          <div class="bit-box">
+            <span class="bit-box-label">${bf.label}</span>
+            <span class="bit-box-val">${bf.text}</span>
+          </div>
+        `;
+      });
+      decodedHtml += '</div>';
+    } else if (f.isRelayBitmap && f.relays) {
+      decodedHtml += '<div class="relay-matrix">';
+      f.relays.forEach(r => {
+        decodedHtml += `
+          <div class="relay-node ${r.active ? 'active' : ''}">
+            <div class="relay-led"></div>
+            <span>R${r.relayNum}:${r.active ? 'ON' : 'OFF'}</span>
+          </div>
+        `;
+      });
+      decodedHtml += '</div>';
+    }
+
+    tr.innerHTML = `
+      <td class="col-offset">+0x${f.offset.toString(16).padStart(2, '0').toUpperCase()} <span style="color:var(--text-muted)">(${f.offset})</span></td>
+      <td class="col-type">${f.size} B</td>
+      <td class="col-name">${f.name}</td>
+      <td><span class="badge ${catClass}">${f.category}</span></td>
+      <td class="col-hex">${f.rawHex}</td>
+      <td class="col-val">${decodedHtml}</td>
+      <td style="color: var(--text-secondary); font-size: 0.8rem;">${f.desc}</td>
+    `;
+
+    // Hover interactions
+    tr.addEventListener('mouseenter', () => highlightFieldAndBytes(f.name));
+    tr.addEventListener('mouseleave', () => clearHighlights());
+
+    tableBody.appendChild(tr);
+  });
+
+  if (tableBody.children.length === 0) {
+    tableBody.innerHTML = `
+      <tr>
+        <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 2rem;">
+          No parameters match the filter "${currentSearchTerm || currentCategoryFilter}".
+        </td>
+      </tr>
+    `;
+  }
+}
+
+// --- Event Listeners ---
+hexInput.addEventListener('input', () => {
+  updateUI();
+});
+
+// Mode buttons
+document.querySelectorAll('.mode-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentMode = btn.dataset.mode;
+    updateUI();
+    showToast(`Switched mode to: ${btn.textContent}`);
+  });
+});
+
+// Quick Sample Buttons
+document.getElementById('btn-sample-usb').addEventListener('click', () => {
+  hexInput.value = SAMPLE_USB_HEX;
+  currentMode = 'auto';
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('mode-auto').classList.add('active');
+  updateUI();
+  showToast('Loaded 57-byte USB Message Sample');
+});
+
+document.getElementById('btn-sample-ota').addEventListener('click', () => {
+  hexInput.value = SAMPLE_OTA_HEX;
+  currentMode = 'auto';
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('mode-auto').classList.add('active');
+  updateUI();
+  showToast('Loaded 54-byte OTA Message Sample');
+});
+
+document.getElementById('btn-clear').addEventListener('click', () => {
+  hexInput.value = '';
+  updateUI();
+  showToast('Input Cleared');
+});
+
+document.getElementById('btn-format-hex').addEventListener('click', () => {
+  const { bytes } = parseHexToBytes(hexInput.value);
+  if (bytes.length > 0) {
+    hexInput.value = formatHexBytes(bytes);
+    showToast('Formatted Hex Bytes');
+  }
+});
+
+document.getElementById('btn-copy-hex').addEventListener('click', () => {
+  const { bytes } = parseHexToBytes(hexInput.value);
+  if (bytes.length > 0) {
+    const raw = bytes.map(b => b.toString(16).padStart(2, '0').toUpperCase()).join('');
+    navigator.clipboard.writeText(raw);
+    showToast('Clean Hex Copied to Clipboard');
+  }
+});
+
+// Category Filter Pills
+categoryFilters.querySelectorAll('.filter-pill').forEach(pill => {
+  pill.addEventListener('click', () => {
+    categoryFilters.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
+    pill.classList.add('active');
+    currentCategoryFilter = pill.dataset.cat;
+    if (lastDecodedResult) renderTable(lastDecodedResult.fields);
+  });
+});
+
+// Search input
+searchFilter.addEventListener('input', (e) => {
+  currentSearchTerm = e.target.value.trim();
+  if (lastDecodedResult) renderTable(lastDecodedResult.fields);
+});
+
+// Copy JSON
+document.getElementById('btn-copy-json').addEventListener('click', () => {
+  if (!lastDecodedResult) {
+    showToast('No decoded data to export');
+    return;
+  }
+  const exportData = {
+    metadata: {
+      mode: lastDecodedResult.modeTitle,
+      totalBytes: lastDecodedResult.totalBytes,
+      decodedAt: new Date().toISOString()
+    },
+    parameters: {}
+  };
+  lastDecodedResult.fields.forEach(f => {
+    exportData.parameters[f.name] = {
+      offset: f.offset,
+      sizeBytes: f.size,
+      category: f.category,
+      rawHex: f.rawHex,
+      rawValue: f.rawVal,
+      decodedValue: f.decodedVal,
+      description: f.desc
+    };
+  });
+  navigator.clipboard.writeText(JSON.stringify(exportData, null, 2));
+  showToast('Decoded JSON copied to clipboard');
+});
+
+// Download JSON
+document.getElementById('btn-download-json').addEventListener('click', () => {
+  if (!lastDecodedResult) {
+    showToast('No decoded data to export');
+    return;
+  }
+  const exportData = {
+    metadata: {
+      mode: lastDecodedResult.modeTitle,
+      totalBytes: lastDecodedResult.totalBytes,
+      decodedAt: new Date().toISOString()
+    },
+    parameters: {}
+  };
+  lastDecodedResult.fields.forEach(f => {
+    exportData.parameters[f.name] = {
+      offset: f.offset,
+      sizeBytes: f.size,
+      category: f.category,
+      rawHex: f.rawHex,
+      rawValue: f.rawVal,
+      decodedValue: f.decodedVal,
+      description: f.desc
+    };
+  });
+  const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `sn_regular_update_${Date.now()}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('Downloaded JSON file');
+});
+
+// Copy CSV
+document.getElementById('btn-copy-csv').addEventListener('click', () => {
+  if (!lastDecodedResult) {
+    showToast('No decoded data to export');
+    return;
+  }
+  let csv = 'Offset,Size,Name,Category,RawHex,DecodedValue,Description\n';
+  lastDecodedResult.fields.forEach(f => {
+    const cleanDecoded = String(f.decodedVal).replace(/"/g, '""');
+    const cleanDesc = String(f.desc).replace(/"/g, '""');
+    csv += `${f.offset},${f.size},"${f.name}","${f.category}","${f.rawHex}","${cleanDecoded}","${cleanDesc}"\n`;
+  });
+  navigator.clipboard.writeText(csv);
+  showToast('Table copied as CSV to clipboard');
+});
+
+// --- Excel Generator (.xlsx) ---
+function escapeXml(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function createZip(files) {
+  const encoder = new TextEncoder();
+  const table = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) {
+      c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    }
+    table[i] = c;
+  }
+
+  function crc32(bytes) {
+    let crc = 0 ^ (-1);
+    for (let i = 0; i < bytes.length; i++) {
+      crc = (crc >>> 8) ^ table[(crc ^ bytes[i]) & 0xFF];
+    }
+    return (crc ^ (-1)) >>> 0;
+  }
+
+  const encodedFiles = files.map(f => ({
+    nameBytes: encoder.encode(f.name),
+    dataBytes: encoder.encode(f.content)
+  }));
+
+  let totalSize = 0;
+  encodedFiles.forEach(f => {
+    f.crc = crc32(f.dataBytes);
+    f.localHeaderOffset = totalSize;
+    totalSize += 30 + f.nameBytes.length + f.dataBytes.length;
+  });
+
+  const cdOffset = totalSize;
+  let cdSize = 0;
+  encodedFiles.forEach(f => {
+    const len = 46 + f.nameBytes.length;
+    cdSize += len;
+    totalSize += len;
+  });
+
+  totalSize += 22; // EOCD
+
+  const buffer = new Uint8Array(totalSize);
+  const view = new DataView(buffer.buffer);
+  let pos = 0;
+
+  // 1. Write Local Headers & File Data
+  encodedFiles.forEach(f => {
+    view.setUint32(pos, 0x04034b50, true);
+    view.setUint16(pos + 4, 20, true);
+    view.setUint16(pos + 6, 0, true);
+    view.setUint16(pos + 8, 0, true); // Stored
+    view.setUint16(pos + 10, 0, true);
+    view.setUint16(pos + 12, 0, true);
+    view.setUint32(pos + 14, f.crc, true);
+    view.setUint32(pos + 18, f.dataBytes.length, true);
+    view.setUint32(pos + 22, f.dataBytes.length, true);
+    view.setUint16(pos + 26, f.nameBytes.length, true);
+    view.setUint16(pos + 28, 0, true);
+    pos += 30;
+
+    buffer.set(f.nameBytes, pos);
+    pos += f.nameBytes.length;
+
+    buffer.set(f.dataBytes, pos);
+    pos += f.dataBytes.length;
+  });
+
+  // 2. Write Central Directory Headers
+  encodedFiles.forEach(f => {
+    view.setUint32(pos, 0x02014b50, true);
+    view.setUint16(pos + 4, 20, true);
+    view.setUint16(pos + 6, 20, true);
+    view.setUint16(pos + 8, 0, true);
+    view.setUint16(pos + 10, 0, true);
+    view.setUint16(pos + 12, 0, true);
+    view.setUint16(pos + 14, 0, true);
+    view.setUint32(pos + 16, f.crc, true);
+    view.setUint32(pos + 20, f.dataBytes.length, true);
+    view.setUint32(pos + 24, f.dataBytes.length, true);
+    view.setUint16(pos + 28, f.nameBytes.length, true);
+    view.setUint16(pos + 30, 0, true);
+    view.setUint16(pos + 32, 0, true);
+    view.setUint16(pos + 34, 0, true);
+    view.setUint16(pos + 36, 0, true);
+    view.setUint32(pos + 38, 0, true);
+    view.setUint32(pos + 42, f.localHeaderOffset, true);
+    pos += 46;
+
+    buffer.set(f.nameBytes, pos);
+    pos += f.nameBytes.length;
+  });
+
+  // 3. Write End of Central Directory Record
+  view.setUint32(pos, 0x06054b50, true);
+  view.setUint16(pos + 4, 0, true);
+  view.setUint16(pos + 6, 0, true);
+  view.setUint16(pos + 8, encodedFiles.length, true);
+  view.setUint16(pos + 10, encodedFiles.length, true);
+  view.setUint32(pos + 12, cdSize, true);
+  view.setUint32(pos + 16, cdOffset, true);
+  view.setUint16(pos + 20, 0, true);
+
+  return buffer;
+}
+
+function buildXlsxFile(headers, rows) {
+  // Dynamically calculate column widths based on maximum string length in each column
+  const colWidths = headers.map((h, i) => {
+    let maxLen = h.length;
+    for (const row of rows) {
+      const cellVal = String(row[i] || '');
+      if (cellVal.length > maxLen) {
+        maxLen = cellVal.length;
+      }
+    }
+    return Math.min(Math.max(Math.ceil(maxLen * 1.15) + 3, 12), 75);
+  });
+
+  const colXml = colWidths
+    .map((w, idx) => `<col min="${idx + 1}" max="${idx + 1}" width="${w}" customWidth="1"/>`)
+    .join('');
+
+  const colLetters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
+
+  let sheetDataXml = '<sheetData>';
+  // Headers row: height 28, style 2 (bold 12px, centered, dark slate fill, white text)
+  sheetDataXml += '<row r="1" ht="28" customHeight="1">';
+  headers.forEach((h, idx) => {
+    sheetDataXml += `<c r="${colLetters[idx]}1" s="2" t="inlineStr"><is><t>${escapeXml(h)}</t></is></c>`;
+  });
+  sheetDataXml += '</row>';
+
+  // Data rows: height 20, style 0 (11px left) or style 1 (11px center)
+  rows.forEach((row, rIdx) => {
+    const rowNum = rIdx + 2;
+    sheetDataXml += `<row r="${rowNum}" ht="20" customHeight="1">`;
+    row.forEach((cellVal, cIdx) => {
+      const styleId = (cIdx === 0 || cIdx === 1 || cIdx === 3 || cIdx === 4) ? 1 : 0;
+      sheetDataXml += `<c r="${colLetters[cIdx]}${rowNum}" s="${styleId}" t="inlineStr"><is><t>${escapeXml(cellVal)}</t></is></c>`;
+    });
+    sheetDataXml += '</row>';
+  });
+  sheetDataXml += '</sheetData>';
+
+  const totalRows = rows.length + 1;
+  const lastColLetter = colLetters[headers.length - 1];
+
+  const sheetXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+    '<sheetViews>' +
+    '<sheetView tabSelected="1" workbookViewId="0">' +
+    '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>' +
+    '</sheetView>' +
+    '</sheetViews>' +
+    '<sheetFormatPr defaultRowHeight="18"/>' +
+    '<cols>' + colXml + '</cols>' +
+    sheetDataXml +
+    `<autoFilter ref="A1:${lastColLetter}${totalRows}"/>` +
+    '</worksheet>';
+
+  const stylesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<fonts count="2">' +
+    '<font><sz val="11"/><name val="Calibri"/><color rgb="FF0F172A"/></font>' + // 0: 11px normal data
+    '<font><b/><sz val="12"/><name val="Calibri"/><color rgb="FFFFFFFF"/></font>' + // 1: 12px bold header
+    '</fonts>' +
+    '<fills count="3">' +
+    '<fill><patternFill patternType="none"/></fill>' +
+    '<fill><patternFill patternType="gray125"/></fill>' +
+    '<fill><patternFill patternType="solid"><fgColor rgb="FF1E293B"/></patternFill></fill>' + // 2: dark slate header fill
+    '</fills>' +
+    '<borders count="2">' +
+    '<border><left/><right/><top/><bottom/><diagonal/></border>' +
+    '<border>' +
+    '<left style="thin"><color rgb="FFE2E8F0"/></left>' +
+    '<right style="thin"><color rgb="FFE2E8F0"/></right>' +
+    '<top style="thin"><color rgb="FFE2E8F0"/></top>' +
+    '<bottom style="thin"><color rgb="FFE2E8F0"/></bottom>' +
+    '</border>' +
+    '</borders>' +
+    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+    '<cellXfs count="3">' +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>' + // 0: data left (11px)
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' + // 1: data center (11px)
+    '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' + // 2: header (12px bold)
+    '</cellXfs>' +
+    '</styleSheet>';
+
+  const workbookXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+    '<sheets><sheet name="Decoded Parameters" sheetId="1" r:id="rId1"/></sheets>' +
+    '</workbook>';
+
+  const workbookRelsXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+    '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+    '</Relationships>';
+
+  const relsXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+    '</Relationships>';
+
+  const contentTypesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+    '<Default Extension="xml" ContentType="application/xml"/>' +
+    '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+    '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+    '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+    '</Types>';
+
+  const files = [
+    { name: '[Content_Types].xml', content: contentTypesXml },
+    { name: '_rels/.rels', content: relsXml },
+    { name: 'xl/_rels/workbook.xml.rels', content: workbookRelsXml },
+    { name: 'xl/workbook.xml', content: workbookXml },
+    { name: 'xl/styles.xml', content: stylesXml },
+    { name: 'xl/worksheets/sheet1.xml', content: sheetXml }
+  ];
+
+  return createZip(files);
+}
+
+// Download Excel (.xlsx)
+document.getElementById('btn-download-excel').addEventListener('click', () => {
+  if (!lastDecodedResult || !lastDecodedResult.fields || lastDecodedResult.fields.length === 0) {
+    showToast('No decoded data to export');
+    return;
+  }
+
+  const headers = ['Offset', 'Size', 'Parameter Name', 'Category', 'Raw Hex', 'Decoded Value', 'Description / Engineering Unit'];
+  const rows = lastDecodedResult.fields.map(f => {
+    let decVal = f.decodedVal || '';
+    if (f.decodedSub) {
+      decVal += ` [${f.decodedSub}]`;
+    }
+    return [
+      `+0x${f.offset.toString(16).padStart(2, '0').toUpperCase()} (${f.offset})`,
+      `${f.size} B`,
+      f.name,
+      f.category,
+      f.rawHex,
+      decVal,
+      f.desc
+    ];
+  });
+
+  const xlsxBuffer = buildXlsxFile(headers, rows);
+  const blob = new Blob([xlsxBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `sn_regular_update_${Date.now()}.xlsx`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('Excel file (.xlsx) downloaded successfully');
+});
+
+// Shared Theme Setup (Defaults to Dark Mode, synced across all 75F HTML tools via localStorage '75f_theme')
+const themeBtn = document.getElementById('btn-theme-toggle');
+const themeIcon = document.getElementById('theme-icon');
+let isDark = true;
+
+function getSavedSuiteTheme() {
+  try {
+    return localStorage.getItem('75f_theme') || localStorage.getItem('75f-haystack-decoder-theme') || localStorage.getItem('ccu_theme') || 'dark';
+  } catch (e) { return 'dark'; }
+}
+
+function applySuiteTheme(theme) {
+  isDark = theme !== 'light';
+  document.body.setAttribute('data-theme', isDark ? 'dark' : 'light');
+  if (themeIcon) themeIcon.textContent = isDark ? '🌙' : '☀️';
+}
+
+applySuiteTheme(getSavedSuiteTheme());
+
+if (themeBtn) {
+  themeBtn.addEventListener('click', () => {
+    const next = isDark ? 'light' : 'dark';
+    applySuiteTheme(next);
+    try { localStorage.setItem('75f_theme', next); } catch (e) {}
+    showToast(`Switched to ${isDark ? 'Dark' : 'Light'} Mode`);
+  });
+}
+
+window.addEventListener('storage', (e) => {
+  if (e.key === '75f_theme') applySuiteTheme(e.newValue === 'light' ? 'light' : 'dark');
+});
+window.addEventListener('pageshow', () => applySuiteTheme(getSavedSuiteTheme()));
+
+// Spec Modal
+document.getElementById('btn-open-spec').addEventListener('click', () => {
+  specModal.classList.add('open');
+});
+document.getElementById('btn-close-modal').addEventListener('click', () => {
+  specModal.classList.remove('open');
+});
+specModal.addEventListener('click', (e) => {
+  if (e.target === specModal) specModal.classList.remove('open');
+});
+
+// Toggle Table Height (Sticky Viewport vs Full Height)
+let isTableFullHeight = false;
+const btnToggleTableHeight = document.getElementById('btn-toggle-table-height');
+const tableResponsive = document.getElementById('decoded-table-container');
+if (btnToggleTableHeight && tableResponsive) {
+  btnToggleTableHeight.addEventListener('click', () => {
+    isTableFullHeight = !isTableFullHeight;
+    tableResponsive.classList.toggle('full-height', isTableFullHeight);
+    document.getElementById('table-height-text').textContent = isTableFullHeight ? 'Sticky Viewport' : 'Full Height';
+    document.getElementById('table-height-icon').textContent = isTableFullHeight ? '📦' : '↕️';
+  });
+}
+
+// Initial load: populate with Sample USB message
+window.addEventListener('DOMContentLoaded', () => {
+  hexInput.value = SAMPLE_USB_HEX;
+  updateUI();
+});
+</script>
+
+</body>
+</html>
