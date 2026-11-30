@@ -1790,6 +1790,20 @@
             </button>
           </div>
         </div>
+        <div class="compare-basis-group" title="Choose which tag fields to compare at point level">
+          <span class="basis-label">Tags:</span>
+          <div class="basis-pill-toggle" role="group" aria-label="Modal Tag Scope">
+            <button type="button" class="basis-pill-btn" id="btn-modal-tags-root" onclick="setDiffTagScope('root')">
+              <span>Root Tags</span>
+            </button>
+            <button type="button" class="basis-pill-btn" id="btn-modal-tags-all" onclick="setDiffTagScope('all')">
+              <span>All Tag Names</span>
+            </button>
+            <button type="button" class="basis-pill-btn active" id="btn-modal-tags-both" onclick="setDiffTagScope('both')">
+              <span>Both</span>
+            </button>
+          </div>
+        </div>
         <button class="btn btn-sm" onclick="scrollDiffModalTop()">↑ Top</button>
         <button class="btn btn-sm" onclick="closeModelDiffModal()">✕ Close</button>
       </div>
@@ -3100,6 +3114,15 @@ try {
   const savedView = localStorage.getItem('75f_diff_view_mode');
   if (savedView === 'full' || savedView === 'changesOnly') {
     diffViewMode = savedView;
+  }
+} catch (e) {}
+
+// Modal Tag Scope: 'root' (Root Tags only) | 'all' (All Tag Names only) | 'both'
+let diffTagScope = 'both';
+try {
+  const savedScope = localStorage.getItem('75f_diff_tag_scope');
+  if (savedScope === 'root' || savedScope === 'all' || savedScope === 'both') {
+    diffTagScope = savedScope;
   }
 } catch (e) {}
 
@@ -4443,6 +4466,40 @@ function syncDiffViewModeButtons() {
   });
 }
 
+function syncDiffTagScopeButtons() {
+  ['root', 'all', 'both'].forEach(s => {
+    const b = document.getElementById(`btn-modal-tags-${s}`);
+    if (b) b.classList.toggle('active', diffTagScope === s);
+  });
+}
+
+// Drop the tag field that is out of scope ('Root Tags' / 'All Tag Names') from a point's changes
+function filterChangesByTagScope(changes) {
+  if (diffTagScope === 'both') return changes;
+  const excluded = diffTagScope === 'root' ? 'All Tag Names' : 'Root Tags';
+  return changes.filter(c => c.field !== excluded);
+}
+
+function setDiffTagScope(scope) {
+  if (scope !== 'root' && scope !== 'all' && scope !== 'both') return;
+  diffTagScope = scope;
+  try {
+    localStorage.setItem('75f_diff_tag_scope', scope);
+  } catch (e) {}
+  syncDiffTagScopeButtons();
+
+  const backdrop = document.getElementById('model-diff-backdrop');
+  if (backdrop && backdrop.classList.contains('open') && activeModalRawIdx !== null) {
+    const bodyEl = document.getElementById('diff-modal-body');
+    const prevScroll = bodyEl ? bodyEl.scrollTop : 0;
+    openModelDiffModal(activeModalRawIdx);
+    if (bodyEl) bodyEl.scrollTop = prevScroll;
+  }
+
+  const labels = { root: 'Root Tags only', all: 'All Tag Names only', both: 'Root Tags + All Tag Names' };
+  showToast(`Tag comparison: ${labels[scope]}`, 'info');
+}
+
 function setDiffViewMode(mode) {
   if (mode !== 'full' && mode !== 'changesOnly') return;
   diffViewMode = mode;
@@ -4765,6 +4822,7 @@ function openModelDiffModal(rawIdx) {
   if (!row) return;
   activeModalRawIdx = rawIdx;
   syncDiffViewModeButtons();
+  syncDiffTagScopeButtons();
 
   const backdrop = document.getElementById('model-diff-backdrop');
   const titleEl = document.getElementById('diff-modal-title');
@@ -4813,7 +4871,11 @@ function openModelDiffModal(rawIdx) {
   `;
 
   if (row.deepDiff) {
-    const { metadataDiffs, pointDiffs, tagDiffs, ptsCountA, ptsCountB } = row.deepDiff;
+    const { metadataDiffs, tagDiffs, ptsCountA, ptsCountB } = row.deepDiff;
+    // Apply tag scope (Root Tags / All Tag Names / Both); hide points left with no changes
+    const pointDiffs = row.deepDiff.pointDiffs
+      .map(pd => ({ ...pd, changes: filterChangesByTagScope(pd.changes) }))
+      .filter(pd => pd.changes.length > 0);
 
     if (metadataDiffs.length > 0) {
       html += `
