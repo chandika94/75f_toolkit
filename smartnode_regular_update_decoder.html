@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>75F Toolkit — SmartNode Regular Update Decoder</title>
+  <title>75F Toolkit - SmartNode Regular Update Decoder</title>
   <style>
     :root {
       --bg-primary: #0f172a;
@@ -294,6 +294,10 @@
 
     .card-body {
       padding: 1.25rem;
+    }
+
+    .collapsed {
+      display: none !important;
     }
 
     /* Input Section */
@@ -956,7 +960,7 @@
         <p>Interactive Hex Parser for <code>CmToCcuOverUsbSnRegularUpdateMessage_t</code> &amp; <code>SnToCmOverAirSnRegularUpdateMessage_t</code></p>
       </div>
     </div>
-    <div class="header-actions">
+    <div class="header-actions collapsed" id="header-actions">
       <button class="btn" id="btn-open-spec" title="View Struct Reference &amp; Protocol Info">
         📖 Struct Reference
       </button>
@@ -975,12 +979,11 @@
           <button class="mode-btn" data-mode="usb" id="mode-usb">USB Message (57 B)</button>
           <button class="mode-btn" data-mode="ota" id="mode-ota">OTA Message (54 B)</button>
         </div>
-        <button class="btn btn-sm" id="btn-sample-usb" title="Load sample 57-byte USB packet">Sample USB</button>
-        <button class="btn btn-sm" id="btn-sample-ota" title="Load sample 54-byte OTA packet">Sample OTA</button>
         <button class="btn btn-sm" id="btn-clear" title="Clear input">Clear</button>
+        <button class="btn btn-sm collapsed" id="btn-toggle-input" title="Collapse/Expand Hex Input">▲ Collapse</button>
       </div>
     </div>
-    <div class="card-body">
+    <div class="card-body" id="input-card-body">
       <textarea id="hex-input" class="hex-textarea" spellcheck="false" placeholder="Paste hexadecimal string here (e.g. 22 23 01 01 00 FF BF D0 02 8F 02 ... or continuous hex with 0x prefixes)"></textarea>
       
       <div class="input-status-bar">
@@ -996,6 +999,9 @@
       </div>
     </div>
   </div>
+
+  <!-- Decoded Workspace (hidden until valid hex payload is entered) -->
+  <div id="decoded-workspace" class="collapsed" style="display: flex; flex-direction: column; gap: 1.15rem;">
 
   <!-- KPI Summary Row -->
   <div class="summary-grid" id="summary-grid">
@@ -1135,7 +1141,7 @@
           <tbody id="decoded-table-body">
             <tr>
               <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 2rem;">
-                No hexadecimal data decoded yet. Paste a hex payload above or click "Sample USB".
+                No hexadecimal data decoded yet. Paste a hex payload above to decode.
               </td>
             </tr>
           </tbody>
@@ -1143,6 +1149,8 @@
       </div>
 
     </div>
+  </div>
+
   </div>
 
 </div>
@@ -1399,10 +1407,6 @@ const SENSOR_TYPES = [
   { id: 19, name: 'GENERIC_NC', label: 'Generic_NC', port: null, unit: '' },
   { id: 20, name: 'GENERIC_NO', label: 'Generic_NO', port: null, unit: '' }
 ];
-
-// Sample Packets
-const SAMPLE_USB_HEX = "22 23 01 01 00 FF BF D0 02 8F 02 94 02 C4 09 E4 0C E8 03 1A 04 4B 90 F0 78 00 00 00 21 35 22 1C 13 00 54 3F 00 00 00 00 1A 50 00 E8 83 C4 09 00 00 01 32 4B 00 00 05 F0 C6";
-const SAMPLE_OTA_HEX = "23 01 01 00 FF BF D0 02 8F 02 94 02 C4 09 E4 0C E8 03 1A 04 4B 90 F0 78 00 00 00 21 35 22 1C 13 00 54 3F 00 00 00 00 1A 50 00 E8 83 C4 09 00 00 01 32 4B 00 00 05";
 
 // Application State
 let currentMode = 'auto'; // 'auto' | 'usb' | 'ota'
@@ -1885,7 +1889,14 @@ function decodeBuffer(bytes, modeSelection) {
 }
 
 // --- UI Update Functions ---
-function updateUI() {
+function setSnInputCollapsed(collapsed) {
+  const body = document.getElementById('input-card-body');
+  const btn = document.getElementById('btn-toggle-input');
+  if (body) body.classList.toggle('collapsed', !!collapsed);
+  if (btn) btn.textContent = collapsed ? '▼ Expand' : '▲ Collapse';
+}
+
+function updateUI(autoCollapseOnLoad = null) {
   const rawText = hexInput.value.trim();
   const { bytes, isOdd } = parseHexToBytes(rawText);
 
@@ -1911,13 +1922,28 @@ function updateUI() {
     badgeStatus.className = 'badge badge-green';
   }
 
+  const decodedWorkspace = document.getElementById('decoded-workspace');
+  const headerActions = document.getElementById('header-actions');
+  const btnToggleInput = document.getElementById('btn-toggle-input');
+  const wasWorkspaceCollapsed = decodedWorkspace ? decodedWorkspace.classList.contains('collapsed') : false;
+
   if (bytes.length === 0) {
+    if (decodedWorkspace) decodedWorkspace.classList.add('collapsed');
+    if (headerActions) headerActions.classList.add('collapsed');
+    if (btnToggleInput) btnToggleInput.classList.add('collapsed');
+    setSnInputCollapsed(false);
     resetKPIs();
     renderHexMap([]);
     renderTable([]);
     lastDecodedResult = null;
     return;
   }
+
+  if (decodedWorkspace) decodedWorkspace.classList.remove('collapsed');
+  if (headerActions) headerActions.classList.remove('collapsed');
+  if (btnToggleInput) btnToggleInput.classList.remove('collapsed');
+  const shouldCollapse = autoCollapseOnLoad === true || (autoCollapseOnLoad === null && wasWorkspaceCollapsed && document.activeElement !== hexInput);
+  if (shouldCollapse) setSnInputCollapsed(true);
 
   // Decode
   const result = decodeBuffer(bytes, currentMode);
@@ -2174,7 +2200,7 @@ function renderTable(fields) {
     tableBody.innerHTML = `
       <tr>
         <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 2rem;">
-          No hexadecimal data decoded yet. Paste a hex payload above or click "Sample USB".
+          No hexadecimal data decoded yet. Paste a hex payload above to decode.
         </td>
       </tr>
     `;
@@ -2272,8 +2298,21 @@ function renderTable(fields) {
 }
 
 // --- Event Listeners ---
-hexInput.addEventListener('input', () => {
-  updateUI();
+hexInput.addEventListener('input', (e) => {
+  const isPasteOrDrop = !!(e && (e.inputType === 'insertFromPaste' || e.inputType === 'insertFromDrop'));
+  updateUI(isPasteOrDrop);
+});
+
+hexInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && parseHexToBytes(hexInput.value.trim()).bytes.length > 0) {
+    e.preventDefault();
+    updateUI(true);
+  }
+});
+
+document.getElementById('btn-toggle-input').addEventListener('click', () => {
+  const body = document.getElementById('input-card-body');
+  setSnInputCollapsed(!body.classList.contains('collapsed'));
 });
 
 // Mode buttons
@@ -2285,25 +2324,6 @@ document.querySelectorAll('.mode-btn').forEach(btn => {
     updateUI();
     showToast(`Switched mode to: ${btn.textContent}`);
   });
-});
-
-// Quick Sample Buttons
-document.getElementById('btn-sample-usb').addEventListener('click', () => {
-  hexInput.value = SAMPLE_USB_HEX;
-  currentMode = 'auto';
-  document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
-  document.getElementById('mode-auto').classList.add('active');
-  updateUI();
-  showToast('Loaded 57-byte USB Message Sample');
-});
-
-document.getElementById('btn-sample-ota').addEventListener('click', () => {
-  hexInput.value = SAMPLE_OTA_HEX;
-  currentMode = 'auto';
-  document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
-  document.getElementById('mode-auto').classList.add('active');
-  updateUI();
-  showToast('Loaded 54-byte OTA Message Sample');
 });
 
 document.getElementById('btn-clear').addEventListener('click', () => {
@@ -2696,6 +2716,12 @@ document.getElementById('btn-download-excel').addEventListener('click', () => {
   showToast('Excel file (.xlsx) downloaded successfully');
 });
 
+// Persistent User Preferences (localStorage)
+const SN_PREF_KEYS = {
+  THEME: '75f_theme',
+  TABLE_FULL_HEIGHT: '75f_sn_table_full_height'
+};
+
 // Shared Theme Setup (Defaults to Dark Mode, synced across all 75F HTML tools via localStorage '75f_theme')
 const themeBtn = document.getElementById('btn-theme-toggle');
 const themeIcon = document.getElementById('theme-icon');
@@ -2703,7 +2729,13 @@ let isDark = true;
 
 function getSavedSuiteTheme() {
   try {
-    return localStorage.getItem('75f_theme') || localStorage.getItem('75f-haystack-decoder-theme') || localStorage.getItem('ccu_theme') || 'dark';
+    const legacy = localStorage.getItem('75f-haystack-decoder-theme') || localStorage.getItem('ccu_theme');
+    if (!localStorage.getItem(SN_PREF_KEYS.THEME) && (legacy === 'light' || legacy === 'dark')) {
+      localStorage.setItem(SN_PREF_KEYS.THEME, legacy);
+    }
+    localStorage.removeItem('75f-haystack-decoder-theme');
+    localStorage.removeItem('ccu_theme');
+    return localStorage.getItem(SN_PREF_KEYS.THEME) || 'dark';
   } catch (e) { return 'dark'; }
 }
 
@@ -2719,13 +2751,13 @@ if (themeBtn) {
   themeBtn.addEventListener('click', () => {
     const next = isDark ? 'light' : 'dark';
     applySuiteTheme(next);
-    try { localStorage.setItem('75f_theme', next); } catch (e) {}
+    try { localStorage.setItem(SN_PREF_KEYS.THEME, next); } catch (e) {}
     showToast(`Switched to ${isDark ? 'Dark' : 'Light'} Mode`);
   });
 }
 
 window.addEventListener('storage', (e) => {
-  if (e.key === '75f_theme') applySuiteTheme(e.newValue === 'light' ? 'light' : 'dark');
+  if (e.key === SN_PREF_KEYS.THEME) applySuiteTheme(e.newValue === 'light' ? 'light' : 'dark');
 });
 window.addEventListener('pageshow', () => applySuiteTheme(getSavedSuiteTheme()));
 
@@ -2742,20 +2774,29 @@ specModal.addEventListener('click', (e) => {
 
 // Toggle Table Height (Sticky Viewport vs Full Height)
 let isTableFullHeight = false;
+try {
+  isTableFullHeight = localStorage.getItem(SN_PREF_KEYS.TABLE_FULL_HEIGHT) === 'true';
+} catch (e) {}
 const btnToggleTableHeight = document.getElementById('btn-toggle-table-height');
 const tableResponsive = document.getElementById('decoded-table-container');
+function applySnTableHeightUI() {
+  if (tableResponsive) tableResponsive.classList.toggle('full-height', isTableFullHeight);
+  const textEl = document.getElementById('table-height-text');
+  const iconEl = document.getElementById('table-height-icon');
+  if (textEl) textEl.textContent = isTableFullHeight ? 'Sticky Viewport' : 'Full Height';
+  if (iconEl) iconEl.textContent = isTableFullHeight ? '📦' : '↕️';
+}
+applySnTableHeightUI();
 if (btnToggleTableHeight && tableResponsive) {
   btnToggleTableHeight.addEventListener('click', () => {
     isTableFullHeight = !isTableFullHeight;
-    tableResponsive.classList.toggle('full-height', isTableFullHeight);
-    document.getElementById('table-height-text').textContent = isTableFullHeight ? 'Sticky Viewport' : 'Full Height';
-    document.getElementById('table-height-icon').textContent = isTableFullHeight ? '📦' : '↕️';
+    try { localStorage.setItem(SN_PREF_KEYS.TABLE_FULL_HEIGHT, String(isTableFullHeight)); } catch (e) {}
+    applySnTableHeightUI();
   });
 }
 
-// Initial load: populate with Sample USB message
+// Initial load: start with clean empty input
 window.addEventListener('DOMContentLoaded', () => {
-  hexInput.value = SAMPLE_USB_HEX;
   updateUI();
 });
 </script>

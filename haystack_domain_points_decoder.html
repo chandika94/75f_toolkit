@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>75F Toolkit — Haystack Domain Points Decoder</title>
+  <title>75F Toolkit - Haystack Domain Points Decoder</title>
   <style>
     :root {
       --bg-primary: #0f172a;
@@ -1380,10 +1380,9 @@
         <span class="file-meta-pill collapsed" id="loaded-file-pill"></span>
       </div>
       <div class="header-actions">
-        <button class="btn btn-sm" id="btn-load-sample" title="Load reference idroControl2PFCU sample JSON">📋 Load Sample (idroControl2PFCU)</button>
         <button class="btn btn-sm" id="btn-format-json" title="Prettify JSON in editor">✨ Format</button>
         <button class="btn btn-sm btn-danger-outline" id="btn-clear-input" title="Clear input and decoded view">🗑️ Clear</button>
-        <button class="btn btn-sm" id="btn-toggle-input">▲ Collapse</button>
+        <button class="btn btn-sm collapsed" id="btn-toggle-input">▲ Collapse</button>
       </div>
     </div>
     <div class="card-body" id="input-card-body">
@@ -1726,6 +1725,26 @@
 /* ========================================================================== */
 /* STATE                                                                      */
 /* ========================================================================== */
+const DECODER_PREF_KEYS = {
+  THEME: '75f_theme',
+  ACTIVE_TAB: '75f_decoder_active_tab',
+  PAGE_SIZE: '75f_decoder_page_size',
+  WRAP_TABS: '75f_decoder_wrap_tabs'
+};
+
+function readDecoderPref(key, fallback, allowed = null) {
+  try {
+    const val = localStorage.getItem(key);
+    if (val === null || val === undefined) return fallback;
+    if (Array.isArray(allowed) && !allowed.includes(val)) return fallback;
+    return val;
+  } catch (e) { return fallback; }
+}
+
+function writeDecoderPref(key, val) {
+  try { localStorage.setItem(key, String(val)); } catch (e) {}
+}
+
 let appState = {
   rawInputObj: null,
   models: [],
@@ -1734,14 +1753,17 @@ let appState = {
   pointByDomain: new Map(),
   modelTags: [],
   bacnetDuplicates: new Set(),
-  activeTab: 'points',
+  activeTab: readDecoderPref(DECODER_PREF_KEYS.ACTIVE_TAB, 'points', ['points', 'relations', 'bacnet', 'modeltags', 'raw']),
   activeKpi: 'ALL',
   activeQuickTag: null,
   searchTerm: '',
   sortCol: 'index',
   sortDir: 'asc',
   currentPage: 1,
-  pageSize: 50,
+  pageSize: (() => {
+    const n = parseInt(readDecoderPref(DECODER_PREF_KEYS.PAGE_SIZE, '50', ['25', '50', '100', '99999']), 10);
+    return Number.isNaN(n) ? 50 : n;
+  })(),
   selectedPointUid: null,
   // Multi-model / JAR archive state
   archiveName: '',
@@ -1751,83 +1773,7 @@ let appState = {
   modelByDomain: new Map(),
   versionsJson: null,
   navHistory: [],
-  wrapModelTabs: false
-};
-
-/* ========================================================================== */
-/* REFERENCE SAMPLE DATA (idroControl2PFCU)                                   */
-/* ========================================================================== */
-const SAMPLE_DOMAIN_JSON = {
-  "id": "691f23dce4a1786a75c98cdd",
-  "domainName": "idroControl2PFCU",
-  "name": "idroControl2PFCU",
-  "description": "TFCU 2P Profile",
-  "tags": [
-    {"name":"adjustmentFactor","kind":"NUMBER","defaultValue":0,"valueEnum":[]},
-    {"name":"auxHeatingEnergyUnit","kind":"STR","defaultValue":"EMPTY","valueEnum":[]},
-    {"name":"auxHeatingStage1Consumption","kind":"NUMBER","defaultValue":0,"valueEnum":[]},
-    {"name":"bacnetId","kind":"NUMBER","defaultValue":-1,"valueEnum":[]},
-    {"name":"bacnetType","kind":"STR","defaultValue":"Device","valueEnum":["Accumulator","Loop","BinaryInput","MultiStateInput","Device","AnalogInput","BinaryOutput","Calendar","BinaryValue","NotificationClass","AnalogValue","MultiStateValue","CharacterStringValue","StructuredView","NetworkPort","Schedule","TrendLog","MultiStateOutput","AnalogOutput","EventEnrollment","File"]},
-    {"name":"ccuRef","kind":"REF","defaultValue":null,"valueEnum":[]},
-    {"name":"control","kind":"MARKER","defaultValue":null,"valueEnum":[]},
-    {"name":"coolingCapacity","kind":"NUMBER","defaultValue":0,"valueEnum":[]},
-    {"name":"dis","kind":"STR","defaultValue":null,"valueEnum":[]},
-    {"name":"equip","kind":"MARKER","defaultValue":null,"valueEnum":[]},
-    {"name":"fanEnergyUnit","kind":"STR","defaultValue":"EMPTY","valueEnum":["btu","kWh","EMPTY"]},
-    {"name":"fanHighSpeedConsumption","kind":"NUMBER","defaultValue":0,"valueEnum":[]},
-    {"name":"fanLowSpeedConsumption","kind":"NUMBER","defaultValue":0,"valueEnum":[]},
-    {"name":"fanMediumSpeedConsumption","kind":"NUMBER","defaultValue":0,"valueEnum":[]},
-    {"name":"fcu","kind":"MARKER","defaultValue":null,"valueEnum":[]},
-    {"name":"floorRef","kind":"REF","defaultValue":null,"valueEnum":[]},
-    {"name":"gatewayRef","kind":"REF","defaultValue":null,"valueEnum":[]},
-    {"name":"group","kind":"STR","defaultValue":null,"valueEnum":[]},
-    {"name":"heatingCapacity","kind":"NUMBER","defaultValue":0,"valueEnum":[]},
-    {"name":"id","kind":"REF","defaultValue":null,"valueEnum":[]},
-    {"name":"idro","kind":"MARKER","defaultValue":null,"valueEnum":[]},
-    {"name":"installedDate","kind":"STR","defaultValue":"EMPTY","valueEnum":[]},
-    {"name":"manufacturer","kind":"STR","defaultValue":"EMPTY","valueEnum":[]},
-    {"name":"modelName","kind":"STR","defaultValue":"EMPTY","valueEnum":[]},
-    {"name":"modulatingFanConsumption","kind":"NUMBER","defaultValue":0,"valueEnum":[]},
-    {"name":"modulatingValveConsumption","kind":"NUMBER","defaultValue":0,"valueEnum":[]},
-    {"name":"node","kind":"MARKER","defaultValue":null,"valueEnum":[]},
-    {"name":"pipe2","kind":"MARKER","defaultValue":null,"valueEnum":[]},
-    {"name":"powerFactor","kind":"NUMBER","defaultValue":0,"valueEnum":[]},
-    {"name":"priorityLevel","kind":"STR","defaultValue":null,"valueEnum":[]},
-    {"name":"profile","kind":"STR","defaultValue":"idroControl2PFCU","valueEnum":[]},
-    {"name":"roomRef","kind":"REF","defaultValue":null,"valueEnum":[]},
-    {"name":"serialNumber","kind":"STR","defaultValue":"EMPTY","valueEnum":[]},
-    {"name":"serviceLastDate","kind":"STR","defaultValue":"EMPTY","valueEnum":[]},
-    {"name":"siteRef","kind":"REF","defaultValue":null,"valueEnum":[]},
-    {"name":"standalone","kind":"MARKER","defaultValue":null,"valueEnum":[]},
-    {"name":"supplyVoltage","kind":"NUMBER","defaultValue":0,"valueEnum":[]},
-    {"name":"valveConsumption","kind":"NUMBER","defaultValue":0,"valueEnum":[]},
-    {"name":"valveEnergyUnit","kind":"STR","defaultValue":"EMPTY","valueEnum":[]},
-    {"name":"zone","kind":"MARKER","defaultValue":null,"valueEnum":[]}
-  ],
-  "tagNames": ["adjustmentFactor","auxHeatingEnergyUnit","auxHeatingStage1Consumption","bacnetId","bacnetType","ccuRef","control","coolingCapacity","dis","equip","fanEnergyUnit","fanHighSpeedConsumption","fanLowSpeedConsumption","fanMediumSpeedConsumption","fcu","floorRef","gatewayRef","group","heatingCapacity","id","idro","installedDate","manufacturer","modelName","modulatingFanConsumption","modulatingValveConsumption","node","pipe2","powerFactor","priorityLevel","profile","roomRef","serialNumber","serviceLastDate","siteRef","standalone","supplyVoltage","valveConsumption","valveEnergyUnit","zone"],
-  "points": [
-    {"id":"62e7635ba841cb7abb470513","name":"Digital 1 Output Enable","domainName":"digital1OutputEnable","description":"Digital 1 Output Enable","tags":[{"name":"config","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"dis","kind":"STR","defaultValue":null,"valueEnum":[]},{"name":"enable","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"equipRef","kind":"REF","defaultValue":null,"valueEnum":[]},{"name":"floorRef","kind":"REF","defaultValue":null,"valueEnum":[]},{"name":"group","kind":"STR","defaultValue":null,"valueEnum":[]},{"name":"id","kind":"REF","defaultValue":null,"valueEnum":[]},{"name":"kind","kind":"STR","defaultValue":null,"valueEnum":["Marker","Bool","NA","Number","Str","Uri","Ref","DateTime","Coord","XStr","List","Dict","Grid"]},{"name":"output","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"pipe2","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"point","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"relay","kind":"STR","defaultValue":"1","valueEnum":[]},{"name":"roomRef","kind":"REF","defaultValue":null,"valueEnum":[]},{"name":"siteRef","kind":"REF","defaultValue":null,"valueEnum":[]},{"name":"sp","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"standalone","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"tz","kind":"STR","defaultValue":null,"valueEnum":[]},{"name":"writable","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"zone","kind":"MARKER","defaultValue":null,"valueEnum":[]}],"tagNames":["output","floorRef","zone","relay","roomRef","standalone","equipRef","group","pipe2","config","dis","enable","id","kind","point","siteRef","sp","tz","writable"],"rootTagNames":["config","enable","sp","writable"],"kind":"NUMBER","valueConstraint":{"allowedValues":[{"index":0,"value":"false","dis":"False"},{"index":1,"value":"true","dis":"True"}],"constraintType":"MULTI_STATE"},"presentationData":{},"defaultValue":0,"defaultUnit":"","isGpc36":false,"hisInterpolate":"NONE","configuration":{"configType":"BASE"},"devicePointAssociation":{"deviceId":"691f1612e4a1786a75c98cdb","devicePointDomainName":"digital1Out"},"descriptiveTags":[{"name":"config","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"enable","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"group","kind":"STR","defaultValue":null,"valueEnum":[]},{"name":"output","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"pipe2","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"relay","kind":"STR","defaultValue":"1","valueEnum":[]},{"name":"sp","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"standalone","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"writable","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"zone","kind":"MARKER","defaultValue":null,"valueEnum":[]}]},
-    {"id":"62e765fda841cb7abb470514","name":"Digital 1 Output Association","domainName":"digital1OutputAssociation","description":"Digital 1 Output Association","tags":[{"name":"association","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"config","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"dis","kind":"STR","defaultValue":null,"valueEnum":[]},{"name":"equipRef","kind":"REF","defaultValue":null,"valueEnum":[]},{"name":"floorRef","kind":"REF","defaultValue":null,"valueEnum":[]},{"name":"group","kind":"STR","defaultValue":null,"valueEnum":[]},{"name":"id","kind":"REF","defaultValue":null,"valueEnum":[]},{"name":"kind","kind":"STR","defaultValue":null,"valueEnum":["Marker","Bool","NA","Number","Str","Uri","Ref","DateTime","Coord","XStr","List","Dict","Grid"]},{"name":"output","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"pipe2","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"point","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"relay","kind":"STR","defaultValue":"1","valueEnum":[]},{"name":"roomRef","kind":"REF","defaultValue":null,"valueEnum":[]},{"name":"siteRef","kind":"REF","defaultValue":null,"valueEnum":[]},{"name":"sp","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"standalone","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"tz","kind":"STR","defaultValue":null,"valueEnum":[]},{"name":"writable","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"zone","kind":"MARKER","defaultValue":null,"valueEnum":[]}],"tagNames":["output","floorRef","zone","relay","roomRef","standalone","equipRef","group","pipe2","association","config","dis","id","kind","point","siteRef","sp","tz","writable"],"rootTagNames":["association","config","sp","writable"],"kind":"NUMBER","valueConstraint":{"allowedValues":[{"index":0,"value":"fanLowSpeedVentilation","dis":"Fan Low Speed - Ventilation"},{"index":1,"value":"fanLowSpeed","dis":"Fan Low Speed"},{"index":2,"value":"fanMediumSpeed","dis":"Fan Medium Speed"},{"index":3,"value":"fanHighSpeed","dis":"Fan High Speed"},{"index":4,"value":"waterValve","dis":"Water Valve"},{"index":5,"value":"fanEnable","dis":"Fan Enable"},{"index":6,"value":"occupiedEnable","dis":"Occupied Enable"},{"index":7,"value":"faDamper","dis":"FA Damper"},{"index":8,"value":"humidifierEnable","dis":"Humidifier"},{"index":9,"value":"dehumidifierEnable","dis":"Dehumidifier"},{"index":10,"value":"externallyMapped","dis":"Externally Mapped"}],"constraintType":"MULTI_STATE"},"presentationData":{},"defaultValue":1,"defaultUnit":"","isGpc36":false,"hisInterpolate":"NONE","configuration":{"conditions":[{"domainName":"digital1OutputEnable","value":1,"comparisonType":"EQUALS","dependentConfigType":"BASE","operator":"NONE"}],"configType":"ASSOCIATION"},"devicePointAssociation":null,"descriptiveTags":[{"name":"association","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"config","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"group","kind":"STR","defaultValue":null,"valueEnum":[]},{"name":"output","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"pipe2","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"relay","kind":"STR","defaultValue":"1","valueEnum":[]},{"name":"sp","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"standalone","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"writable","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"zone","kind":"MARKER","defaultValue":null,"valueEnum":[]}]},
-    {"id":"62f3321d9052a86060a7e4bd","name":"Discharge Air Temperature","domainName":"dischargeAirTemp","description":"Supply Air Temperature","tags":[{"name":"air","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"bacnetId","kind":"NUMBER","defaultValue":129,"valueEnum":[]},{"name":"bacnetType","kind":"STR","defaultValue":"AnalogValue","valueEnum":["Accumulator","Loop","BinaryInput","MultiStateInput","Device","AnalogInput","BinaryOutput","Calendar","BinaryValue","NotificationClass","AnalogValue","MultiStateValue","CharacterStringValue","StructuredView","NetworkPort","Schedule","TrendLog","MultiStateOutput","AnalogOutput","EventEnrollment","File"]},{"name":"cur","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"dis","kind":"STR","defaultValue":null,"valueEnum":[]},{"name":"discharge","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"equipRef","kind":"REF","defaultValue":null,"valueEnum":[]},{"name":"floorRef","kind":"REF","defaultValue":null,"valueEnum":[]},{"name":"group","kind":"STR","defaultValue":null,"valueEnum":[]},{"name":"his","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"id","kind":"REF","defaultValue":null,"valueEnum":[]},{"name":"kind","kind":"STR","defaultValue":null,"valueEnum":["Marker","Bool","NA","Number","Str","Uri","Ref","DateTime","Coord","XStr","List","Dict","Grid"]},{"name":"logical","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"pipe2","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"point","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"roomRef","kind":"REF","defaultValue":null,"valueEnum":[]},{"name":"sensor","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"siteRef","kind":"REF","defaultValue":null,"valueEnum":[]},{"name":"standalone","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"temp","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"tz","kind":"STR","defaultValue":null,"valueEnum":[]},{"name":"zone","kind":"MARKER","defaultValue":null,"valueEnum":[]}],"tagNames":["cur","bacnetType","floorRef","his","zone","roomRef","standalone","bacnetId","equipRef","logical","group","pipe2","air","dis","discharge","id","kind","point","sensor","siteRef","temp","tz"],"rootTagNames":["air","discharge","sensor","temp"],"kind":"NUMBER","valueConstraint":{"minValue":-58,"maxValue":302,"constraintType":"NUMERIC"},"presentationData":{"tagValueIncrement":0.1},"defaultValue":null,"defaultUnit":"°F","isGpc36":false,"hisInterpolate":"COV","configuration":{"configType":"ASSOCIATED"},"devicePointAssociation":null,"descriptiveTags":[{"name":"air","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"bacnetId","kind":"NUMBER","defaultValue":129,"valueEnum":[]},{"name":"bacnetType","kind":"STR","defaultValue":"AnalogValue","valueEnum":["Accumulator","Loop","BinaryInput","MultiStateInput","Device","AnalogInput","BinaryOutput","Calendar","BinaryValue","NotificationClass","AnalogValue","MultiStateValue","CharacterStringValue","StructuredView","NetworkPort","Schedule","TrendLog","MultiStateOutput","AnalogOutput","EventEnrollment","File"]},{"name":"cur","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"discharge","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"group","kind":"STR","defaultValue":null,"valueEnum":[]},{"name":"his","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"logical","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"pipe2","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"sensor","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"standalone","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"temp","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"zone","kind":"MARKER","defaultValue":null,"valueEnum":[]}]},
-    {"id":"62f32fc19052a86060a7e4bc","name":"Current Temp","domainName":"currentTemp","description":"Current Temp","tags":[{"name":"air","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"bacnetId","kind":"NUMBER","defaultValue":14,"valueEnum":[]},{"name":"bacnetType","kind":"STR","defaultValue":"AnalogValue","valueEnum":["Accumulator","Loop","BinaryInput","MultiStateInput","Device","AnalogInput","BinaryOutput","Calendar","BinaryValue","NotificationClass","AnalogValue","MultiStateValue","CharacterStringValue","StructuredView","NetworkPort","Schedule","TrendLog","MultiStateOutput","AnalogOutput","EventEnrollment","File"]},{"name":"cur","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"dis","kind":"STR","defaultValue":null,"valueEnum":[]},{"name":"equipRef","kind":"REF","defaultValue":null,"valueEnum":[]},{"name":"floorRef","kind":"REF","defaultValue":null,"valueEnum":[]},{"name":"group","kind":"STR","defaultValue":null,"valueEnum":[]},{"name":"his","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"id","kind":"REF","defaultValue":null,"valueEnum":[]},{"name":"kind","kind":"STR","defaultValue":null,"valueEnum":["Marker","Bool","NA","Number","Str","Uri","Ref","DateTime","Coord","XStr","List","Dict","Grid"]},{"name":"logical","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"pipe2","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"point","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"roomRef","kind":"REF","defaultValue":null,"valueEnum":[]},{"name":"sensor","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"siteRef","kind":"REF","defaultValue":null,"valueEnum":[]},{"name":"space","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"standalone","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"temp","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"tz","kind":"STR","defaultValue":null,"valueEnum":[]},{"name":"zone","kind":"MARKER","defaultValue":null,"valueEnum":[]}],"tagNames":["cur","bacnetType","floorRef","his","roomRef","standalone","bacnetId","equipRef","logical","space","group","pipe2","air","dis","id","kind","point","sensor","siteRef","temp","tz","zone"],"rootTagNames":["air","sensor","temp","zone"],"kind":"NUMBER","valueConstraint":{"minValue":-58,"maxValue":302,"constraintType":"NUMERIC"},"presentationData":{"tagValueIncrement":0.1},"defaultValue":null,"defaultUnit":"°F","isGpc36":false,"hisInterpolate":"COV","configuration":{"configType":"BASE"},"devicePointAssociation":{"deviceId":"691f1612e4a1786a75c98cdb","devicePointDomainName":"currentTemp"},"descriptiveTags":[{"name":"air","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"bacnetId","kind":"NUMBER","defaultValue":14,"valueEnum":[]},{"name":"bacnetType","kind":"STR","defaultValue":"AnalogValue","valueEnum":["Accumulator","Loop","BinaryInput","MultiStateInput","Device","AnalogInput","BinaryOutput","Calendar","BinaryValue","NotificationClass","AnalogValue","MultiStateValue","CharacterStringValue","StructuredView","NetworkPort","Schedule","TrendLog","MultiStateOutput","AnalogOutput","EventEnrollment","File"]},{"name":"cur","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"group","kind":"STR","defaultValue":null,"valueEnum":[]},{"name":"his","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"logical","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"pipe2","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"sensor","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"space","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"standalone","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"temp","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"zone","kind":"MARKER","defaultValue":null,"valueEnum":[]}]},
-    {"id":"62ded58cb877ba4d67083cd4","name":"Pressure Sensor","domainName":"zonePressureSensor","description":"Pressure Sensor","tags":[{"name":"air","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"bacnetId","kind":"NUMBER","defaultValue":69,"valueEnum":[]},{"name":"bacnetType","kind":"STR","defaultValue":"AnalogValue","valueEnum":["Accumulator","Loop","BinaryInput","MultiStateInput","Device","AnalogInput","BinaryOutput","Calendar","BinaryValue","NotificationClass","AnalogValue","MultiStateValue","CharacterStringValue","StructuredView","NetworkPort","Schedule","TrendLog","MultiStateOutput","AnalogOutput","EventEnrollment","File"]},{"name":"cur","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"dis","kind":"STR","defaultValue":null,"valueEnum":[]},{"name":"equipRef","kind":"REF","defaultValue":null,"valueEnum":[]},{"name":"floorRef","kind":"REF","defaultValue":null,"valueEnum":[]},{"name":"his","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"id","kind":"REF","defaultValue":null,"valueEnum":[]},{"name":"kind","kind":"STR","defaultValue":null,"valueEnum":["Marker","Bool","NA","Number","Str","Uri","Ref","DateTime","Coord","XStr","List","Dict","Grid"]},{"name":"logical","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"pipe2","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"point","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"pressure","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"roomRef","kind":"REF","defaultValue":null,"valueEnum":[]},{"name":"sensor","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"siteRef","kind":"REF","defaultValue":null,"valueEnum":[]},{"name":"standalone","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"tz","kind":"STR","defaultValue":null,"valueEnum":[]},{"name":"zone","kind":"MARKER","defaultValue":null,"valueEnum":[]}],"tagNames":["cur","bacnetType","his","floorRef","roomRef","standalone","bacnetId","equipRef","logical","pipe2","air","dis","id","kind","point","pressure","sensor","siteRef","tz","zone"],"rootTagNames":["air","pressure","sensor","zone"],"kind":"NUMBER","valueConstraint":{"minValue":0,"maxValue":2,"constraintType":"NUMERIC"},"presentationData":{"tagValueIncrement":0.1},"defaultValue":null,"defaultUnit":"inH₂O","isGpc36":false,"hisInterpolate":"COV","configuration":{"sensorType":"PRESSURE","value":0,"comparisonType":"GREATER_THAN","configType":"DYNAMIC_SENSOR"},"devicePointAssociation":{"deviceId":"64de5456a7b60445be10adba","devicePointDomainName":"pressureSensor"},"descriptiveTags":[{"name":"air","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"bacnetId","kind":"NUMBER","defaultValue":69,"valueEnum":[]},{"name":"bacnetType","kind":"STR","defaultValue":"AnalogValue","valueEnum":["Accumulator","Loop","BinaryInput","MultiStateInput","Device","AnalogInput","BinaryOutput","Calendar","BinaryValue","NotificationClass","AnalogValue","MultiStateValue","CharacterStringValue","StructuredView","NetworkPort","Schedule","TrendLog","MultiStateOutput","AnalogOutput","EventEnrollment","File"]},{"name":"cur","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"his","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"logical","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"pipe2","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"pressure","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"sensor","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"standalone","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"zone","kind":"MARKER","defaultValue":null,"valueEnum":[]}]},
-    {"id":"62e8b42aa841cb7abb470538","name":"Standalone Temperature Proportional Range","domainName":"standaloneTemperatureProportionalRange","description":"This tuner point defines the band of temperature, or range of temperature, over which the output of the controller is proportional. Example controlling the damper opertions","tags":[{"name":"cur","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"dis","kind":"STR","defaultValue":null,"valueEnum":[]},{"name":"equipRef","kind":"REF","defaultValue":null,"valueEnum":[]},{"name":"floorRef","kind":"REF","defaultValue":null,"valueEnum":[]},{"name":"his","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"id","kind":"REF","defaultValue":null,"valueEnum":[]},{"name":"kind","kind":"STR","defaultValue":null,"valueEnum":["Marker","Bool","NA","Number","Str","Uri","Ref","DateTime","Coord","XStr","List","Dict","Grid"]},{"name":"pipe2","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"point","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"pspread","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"roomRef","kind":"REF","defaultValue":null,"valueEnum":[]},{"name":"siteRef","kind":"REF","defaultValue":null,"valueEnum":[]},{"name":"sp","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"standalone","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"temp","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"tuner","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"tunerGroup","kind":"STR","defaultValue":"generic","valueEnum":[]},{"name":"tz","kind":"STR","defaultValue":null,"valueEnum":[]},{"name":"writable","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"zone","kind":"MARKER","defaultValue":null,"valueEnum":[]}],"tagNames":["cur","temp","his","zone","standalone","equipRef","pipe2","dis","floorRef","id","kind","point","pspread","roomRef","siteRef","sp","tuner","tunerGroup","tz","writable"],"rootTagNames":["pspread","sp","tuner","tunerGroup","writable"],"kind":"NUMBER","valueConstraint":{"minValue":0,"maxValue":10,"constraintType":"NUMERIC"},"presentationData":{"tagValueIncrement":1},"defaultValue":2,"defaultUnit":"°F","isGpc36":false,"hisInterpolate":"COV","configuration":{"configType":"BASE"},"devicePointAssociation":null,"descriptiveTags":[{"name":"cur","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"his","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"pipe2","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"pspread","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"sp","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"standalone","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"temp","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"tuner","kind":"MARKER","defaultValue":null,"valueEnum":[]},{"name":"tunerGroup","kind":"STR","defaultValue":"generic","valueEnum":[]},{"name":"writable","kind":"MARKER","defaultValue":null,"valueEnum":[]}]}
-  ],
-  "equips": [],
-  "associatedWithDevices": [{"modelId":"691f1612e4a1786a75c98cdb","version":{"major":0,"minor":0,"patch":13}}],
-  "associatedWithTuner": {"modelId":"657739fbd1743f797c4c2ca4","version":{"major":0,"minor":0,"patch":62}},
-  "version": {"major":0,"minor":0,"patch":82},
-  "modelType": "PROFILE",
-  "namespace": "bms75f",
-  "siteManagerUIBridge": {"exposeHisInterpolateOnPoints": true},
-  "descriptiveTags": [
-    {"name":"adjustmentFactor","kind":"NUMBER","defaultValue":0,"valueEnum":[]},
-    {"name":"control","kind":"MARKER","defaultValue":null,"valueEnum":[]},
-    {"name":"fcu","kind":"MARKER","defaultValue":null,"valueEnum":[]},
-    {"name":"idro","kind":"MARKER","defaultValue":null,"valueEnum":[]},
-    {"name":"pipe2","kind":"MARKER","defaultValue":null,"valueEnum":[]},
-    {"name":"profile","kind":"STR","defaultValue":"idroControl2PFCU","valueEnum":[]}
-  ]
+  wrapModelTabs: readDecoderPref(DECODER_PREF_KEYS.WRAP_TABS, 'false', ['true', 'false']) === 'true'
 };
 
 /* ========================================================================== */
@@ -2521,6 +2467,7 @@ function loadArchiveSession({ archiveName, versionsJson, models }) {
   indexArchiveModels(models);
   populateModelTypeFilter();
   activateArchiveModel(models[0].uid, { pushHistory: false });
+  setInputCollapsed(true);
 }
 
 function populateModelTypeFilter() {
@@ -2619,11 +2566,17 @@ function navigateBack() {
   if (target) showToast(`Back to ${target.domainName}`, 'info');
 }
 
+function applyModelTabsWrapUI() {
+  const strip = document.getElementById('model-tabs-strip');
+  const btn = document.getElementById('btn-toggle-wrap-tabs');
+  if (strip) strip.classList.toggle('wrapped', appState.wrapModelTabs);
+  if (btn) btn.textContent = appState.wrapModelTabs ? '⇔ Single Row' : '⇕ Wrap Tabs';
+}
+
 function toggleModelTabsWrap() {
   appState.wrapModelTabs = !appState.wrapModelTabs;
-  const strip = document.getElementById('model-tabs-strip');
-  strip.classList.toggle('wrapped', appState.wrapModelTabs);
-  document.getElementById('btn-toggle-wrap-tabs').textContent = appState.wrapModelTabs ? '⇔ Single Row' : '⇕ Wrap Tabs';
+  writeDecoderPref(DECODER_PREF_KEYS.WRAP_TABS, appState.wrapModelTabs);
+  applyModelTabsWrapUI();
 }
 
 function renderJarModelsBar() {
@@ -2793,6 +2746,7 @@ function openVersionsCatalogModal() {
 function renderAll() {
   const workspace = document.getElementById('decoded-workspace');
   workspace.classList.remove('collapsed');
+  document.getElementById('btn-toggle-input')?.classList.remove('collapsed');
 
   renderModelMetadata();
   populateFilterDropdowns();
@@ -3673,6 +3627,7 @@ function closePointDrawer() {
 /* ========================================================================== */
 function switchViewTab(tabName) {
   appState.activeTab = tabName;
+  writeDecoderPref(DECODER_PREF_KEYS.ACTIVE_TAB, tabName);
   document.querySelectorAll('.view-tab-btn').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.tab === tabName);
   });
@@ -4424,6 +4379,13 @@ function showError(msg) {
   badge.textContent = 'Invalid JSON';
 }
 
+function setInputCollapsed(collapsed) {
+  const body = document.getElementById('input-card-body');
+  const btn = document.getElementById('btn-toggle-input');
+  if (body) body.classList.toggle('collapsed', !!collapsed);
+  if (btn) btn.textContent = collapsed ? '▼ Expand' : '▲ Collapse';
+}
+
 function clearError() {
   const banner = document.getElementById('error-banner');
   banner.textContent = '';
@@ -4513,6 +4475,7 @@ function decodeInputText() {
 
     renderJarModelsBar();
     renderAll();
+    setInputCollapsed(true);
     showToast(`Decoded ${decoded.points.length} Haystack domain point(s)`, 'success');
   } catch (err) {
     showError(`Decoding Error: ${err.message}`);
@@ -4571,7 +4534,13 @@ async function handleFileUpload(file) {
   // Shared Theme persistence (synced across all 75F HTML tools via localStorage '75f_theme')
   function getSavedSuiteTheme() {
     try {
-      return localStorage.getItem('75f_theme') || localStorage.getItem('75f-haystack-decoder-theme') || localStorage.getItem('ccu_theme') || 'dark';
+      const legacy = localStorage.getItem('75f-haystack-decoder-theme') || localStorage.getItem('ccu_theme');
+      if (!localStorage.getItem(DECODER_PREF_KEYS.THEME) && (legacy === 'light' || legacy === 'dark')) {
+        localStorage.setItem(DECODER_PREF_KEYS.THEME, legacy);
+      }
+      localStorage.removeItem('75f-haystack-decoder-theme');
+      localStorage.removeItem('ccu_theme');
+      return localStorage.getItem(DECODER_PREF_KEYS.THEME) || 'dark';
     } catch (e) { return 'dark'; }
   }
   function applySuiteTheme(theme) {
@@ -4582,31 +4551,29 @@ async function handleFileUpload(file) {
   }
   applySuiteTheme(getSavedSuiteTheme());
 
+  // Restore persisted UI preferences
+  applyModelTabsWrapUI();
+  switchViewTab(appState.activeTab);
+  const pageSizeEl = document.getElementById('page-size-select');
+  if (pageSizeEl) pageSizeEl.value = String(appState.pageSize);
+
   document.getElementById('btn-theme-toggle').addEventListener('click', () => {
     const next = document.body.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     applySuiteTheme(next);
-    try { localStorage.setItem('75f_theme', next); } catch (e) {}
+    writeDecoderPref(DECODER_PREF_KEYS.THEME, next);
   });
   window.addEventListener('storage', e => {
-    if (e.key === '75f_theme') applySuiteTheme(e.newValue === 'light' ? 'light' : 'dark');
+    if (e.key === DECODER_PREF_KEYS.THEME) applySuiteTheme(e.newValue === 'light' ? 'light' : 'dark');
   });
   window.addEventListener('pageshow', () => applySuiteTheme(getSavedSuiteTheme()));
 
-  // Decode / Sample / Format / Clear / Collapse
+  // Decode / Format / Clear / Collapse
   document.getElementById('btn-decode').addEventListener('click', decodeInputText);
   document.getElementById('json-input').addEventListener('keydown', e => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
       e.preventDefault();
       decodeInputText();
     }
-  });
-
-  document.getElementById('btn-load-sample').addEventListener('click', () => {
-    document.getElementById('json-input').value = JSON.stringify(SAMPLE_DOMAIN_JSON, null, 2);
-    const pill = document.getElementById('loaded-file-pill');
-    pill.textContent = '📋 Built-in Sample (idroControl2PFCU)';
-    pill.classList.remove('collapsed');
-    decodeInputText();
   });
 
   document.getElementById('btn-format-json').addEventListener('click', () => {
@@ -4626,6 +4593,8 @@ async function handleFileUpload(file) {
     document.getElementById('file-input').value = '';
     document.getElementById('loaded-file-pill').classList.add('collapsed');
     document.getElementById('decoded-workspace').classList.add('collapsed');
+    document.getElementById('btn-toggle-input')?.classList.add('collapsed');
+    setInputCollapsed(false);
     document.getElementById('jar-models-bar').classList.add('collapsed');
     appState.archiveName = '';
     appState.archiveModels = [];
@@ -4645,8 +4614,7 @@ async function handleFileUpload(file) {
 
   document.getElementById('btn-toggle-input').addEventListener('click', () => {
     const body = document.getElementById('input-card-body');
-    const isCollapsed = body.classList.toggle('collapsed');
-    document.getElementById('btn-toggle-input').textContent = isCollapsed ? '▼ Expand' : '▲ Collapse';
+    setInputCollapsed(!body.classList.contains('collapsed'));
   });
 
   // File Upload & Drag-and-Drop
@@ -4726,6 +4694,7 @@ async function handleFileUpload(file) {
   // Pagination
   document.getElementById('page-size-select').addEventListener('change', e => {
     appState.pageSize = Number(e.target.value);
+    writeDecoderPref(DECODER_PREF_KEYS.PAGE_SIZE, appState.pageSize);
     appState.currentPage = 1;
     renderPointsTable();
   });
