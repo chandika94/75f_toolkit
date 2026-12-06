@@ -210,3 +210,13 @@ test('a stalled portal tab does not block a responsive tab of the same portal', 
   assert.deepEqual(order, [2, 1]);
   assert.equal(result.byEnv.prod.status, 'ok');
 });
+
+test('downloadable token_bridge_extension.zip matches the extension sources', () => {
+  const { buildPackage, listPackageFiles, OUTPUT_PATH } = require('./build_package.js');
+  const files = listPackageFiles();
+  assert.ok(files.includes('manifest.json'));
+  assert.ok(!files.includes('bridge.test.js'));
+  assert.ok(fs.existsSync(OUTPUT_PATH), 'Run: node token_bridge_extension\\build_package.js');
+  assert.ok(buildPackage().equals(fs.readFileSync(OUTPUT_PATH)),
+    'token_bridge_extension.zip is stale. Run: node token_bridge_extension\\build_package.js');
+});

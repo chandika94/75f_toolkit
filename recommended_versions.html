@@ -998,6 +998,214 @@
       color: var(--text-primary);
     }
 
+    /* Portal Token Bridge */
+    .auth-header-controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .auth-header-controls .divider {
+      width: 1px;
+      height: 18px;
+      background-color: var(--border-color);
+    }
+
+    .bridge-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-primary);
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .bridge-strip[data-state="connected"] {
+      border-color: rgba(16, 185, 129, 0.4);
+      background-color: var(--accent-green-bg);
+    }
+
+    .bridge-strip[data-state="missing"] {
+      border-color: rgba(245, 158, 11, 0.4);
+      background-color: var(--accent-amber-bg);
+    }
+
+    .bridge-identity {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .bridge-icon {
+      width: 32px;
+      height: 32px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      font-size: 16px;
+      background-color: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+    }
+
+    .bridge-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .bridge-desc {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 1px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .bridge-strip[data-state="connected"] .status-dot {
+      background-color: var(--accent-green);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25);
+    }
+
+    .bridge-strip[data-state="missing"] .status-dot {
+      background-color: var(--accent-amber);
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25);
+    }
+
+    .bridge-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .bridge-strip[data-state="connected"] .bridge-download-quick { display: none; }
+
+    .bridge-setup {
+      display: grid;
+      grid-template-columns: minmax(220px, 280px) 1fr;
+      gap: 12px;
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-primary);
+    }
+
+    @media (max-width: 900px) {
+      .bridge-setup { grid-template-columns: 1fr; }
+    }
+
+    .bridge-download-card {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 14px;
+      border-radius: 8px;
+      border: 1px dashed rgba(59, 130, 246, 0.5);
+      background-color: var(--accent-blue-bg);
+    }
+
+    .bridge-download-card h4 {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .bridge-download-card p {
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+
+    .bridge-download-card .btn {
+      padding: 8px 12px;
+      font-size: 13px;
+    }
+
+    .bridge-steps {
+      list-style: none;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+      counter-reset: bridge-step;
+    }
+
+    .bridge-steps li {
+      position: relative;
+      padding: 10px 12px 10px 42px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-secondary);
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--text-secondary);
+      counter-increment: bridge-step;
+    }
+
+    .bridge-steps li::before {
+      content: counter(bridge-step);
+      position: absolute;
+      left: 12px;
+      top: 10px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 800;
+      color: #ffffff;
+      background-color: var(--accent-blue);
+    }
+
+    .bridge-steps li strong { color: var(--text-primary); }
+
+    .bridge-steps code, .bridge-download-card code {
+      font-size: 11px;
+      padding: 1px 4px;
+      border-radius: 4px;
+      background-color: var(--code-bg);
+      border: 1px solid var(--border-color);
+      overflow-wrap: anywhere;
+    }
+
+    .bridge-strip.guide-open .bridge-download-quick { display: none; }
+
+    .bridge-step-title {
+      display: block;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 2px;
+    }
+
+    .bridge-step-optional {
+      display: inline-block;
+      white-space: nowrap;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin-left: 4px;
+    }
+
     /* Modal */
     .modal-backdrop {
       position: fixed;
@@ -1161,58 +1369,54 @@
         <span>🔐 Bearer JWT Token &amp; Live Decoder</span>
         <span class="card-subtitle">Decodes client-side only • Sent as <code>Authorization: Bearer &lt;token&gt;</code> + <code>75f-application: INTERNAL</code></span>
       </div>
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-        <span id="bridge-status-badge" class="badge badge-neutral" title="Chrome/Edge extension bridge status">🔌 Bridge: Checking...</span>
-        <button type="button" class="btn btn-xs btn-primary" id="btn-auto-pull-portals" title="Automatically read localStorage['bearer_token'] from open 75F Prod, Carrier, and Airoverse portal tabs">⚡ Auto-Pull from Open Portals</button>
-        <button type="button" class="btn btn-xs" id="btn-toggle-bridge-help" title="How to enable zero-paste automatic extraction">Extension Setup</button>
-        <div class="segmented" role="group" aria-label="Token Input Mode">
-          <button type="button" id="mode-shared-btn" class="active">Shared Token (All Envs)</button>
-          <button type="button" id="mode-per-env-btn">Per-Environment Tokens</button>
-        </div>
+      <div class="auth-header-controls">
         <label class="check-inline" title="Optionally remember token(s) in browser localStorage">
           <input type="checkbox" id="chk-remember-tokens">
           Remember in browser
         </label>
-        <button type="button" class="btn btn-xs" id="btn-toggle-auth-collapse">Collapse</button>
+        <span class="divider" aria-hidden="true"></span>
+        <button type="button" class="btn btn-sm" id="btn-toggle-auth-collapse">Collapse</button>
       </div>
     </div>
     <div class="card-body" id="auth-card-body">
-      <div id="bridge-setup-drawer" class="alert-banner alert-info collapsed" style="flex-direction:column;gap:6px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px;flex-wrap:wrap;">
-          <strong>🔌 Zero-Paste Portal Token Bridge Setup (<code>token_bridge_extension/</code>)</strong>
-          <button type="button" class="btn btn-xs" id="btn-close-bridge-help">Dismiss</button>
+      <div class="bridge-strip" id="bridge-strip" data-state="checking">
+        <div class="bridge-identity">
+          <span class="bridge-icon" aria-hidden="true">🔌</span>
+          <div>
+            <div class="bridge-title">
+              <span class="status-dot" aria-hidden="true"></span>
+              Portal Token Bridge
+              <span id="bridge-status-badge" class="badge badge-neutral" title="Chrome/Edge extension bridge status">Checking…</span>
+            </div>
+            <div class="bridge-desc" id="bridge-status-desc">Looking for the Chrome/Edge extension…</div>
+          </div>
         </div>
-        <div style="font-size:12px;color:var(--text-secondary);line-height:1.5;">
-          1. Open <code>chrome://extensions</code> (or <code>edge://extensions</code>) and enable <strong>Developer mode</strong>.<br>
-          2. Click <strong>Load unpacked</strong> and select the <code>token_bridge_extension/</code> folder in this repository.<br>
-          3. Click <strong>Details</strong> on <em>75F Toolkit - Portal Token Bridge</em>, turn ON <strong>Allow access to file URLs</strong>, click <strong>Reload</strong> on the extension, then reload this tab.<br>
-          4. Keep your portal tabs open &amp; signed in (<code>altius.75f.io</code>, <code>supportui.carrierclimavision.com</code>, <code>portal.airoverse.com</code>) — tokens will auto-extract without pasting.
+        <div class="bridge-actions">
+          <a class="btn btn-sm btn-primary bridge-download-quick" href="token_bridge_extension.zip" download="token_bridge_extension.zip" title="Download the Chrome/Edge extension package (.zip)">⬇ Download Extension</a>
+          <button type="button" class="btn btn-sm" id="btn-auto-pull-portals" title="Automatically read localStorage['bearer_token'] from open 75F Prod, Carrier, and Airoverse portal tabs">⚡ Auto-Pull from Portals</button>
+          <button type="button" class="btn btn-sm" id="btn-toggle-bridge-help" aria-expanded="false" aria-controls="bridge-setup-drawer" title="How to install the extension">Setup Guide ▾</button>
         </div>
+      </div>
+      <div id="bridge-setup-drawer" class="bridge-setup collapsed">
+        <div class="bridge-download-card">
+          <h4>📦 Extension Package</h4>
+          <p>Chrome / Edge (Manifest V3). Reads <code>bearer_token</code> from open, signed-in portal tabs and fills the token fields here. Tokens stay in your browser.</p>
+          <a class="btn btn-primary" id="btn-download-bridge-ext" href="token_bridge_extension.zip" download="token_bridge_extension.zip" title="Download the Chrome/Edge extension package (.zip)">⬇ Download token_bridge_extension.zip</a>
+          <button type="button" class="btn btn-sm" id="btn-close-bridge-help">Hide Guide</button>
+        </div>
+        <ol class="bridge-steps">
+          <li><span class="bridge-step-title">Download &amp; extract</span>Extract the zip. Keep the <code>token_bridge_extension</code> folder; the browser loads the extension from it.</li>
+          <li><span class="bridge-step-title">Enable Developer mode</span>Open <code>chrome://extensions</code> or <code>edge://extensions</code> and turn on <strong>Developer mode</strong>.</li>
+          <li><span class="bridge-step-title">Load unpacked</span>Click <strong>Load unpacked</strong> and select the extracted folder (the one containing <code>manifest.json</code>).</li>
+          <li><span class="bridge-step-title">Allow file URLs<span class="bridge-step-optional">local file only</span></span>If this page is opened as <code>file:///</code>, open <strong>Details</strong> and turn on <strong>Allow access to file URLs</strong>. Then reload the extension and this tab.</li>
+          <li><span class="bridge-step-title">Sign in to portals</span>Keep <code>altius.75f.io</code>, <code>supportui.carrierclimavision.com</code> or <code>portal.airoverse.com</code> open and signed in. Tokens fill in automatically.</li>
+        </ol>
       </div>
       <div class="auth-grid">
         <!-- Left: Token Input(s) -->
         <div class="token-panel">
-          <!-- Shared Mode -->
-          <div id="shared-token-wrap" class="token-input-wrap">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                <label for="input-shared-token" style="font-size:12px;font-weight:700;">JWT Bearer Token</label>
-                <span id="shared-token-badge" class="badge badge-neutral">No Token</span>
-              </div>
-              <div class="token-input-row">
-                <button type="button" class="btn btn-xs" id="btn-mask-shared">👁️ Show</button>
-                <button type="button" class="btn btn-xs" id="btn-paste-shared">📋 Paste</button>
-                <button type="button" class="btn btn-xs" id="btn-clear-shared">✕ Clear</button>
-              </div>
-            </div>
-            <textarea id="input-shared-token" class="textarea token-masked" rows="4" spellcheck="false" placeholder="Paste your 75F JWT token here (with or without 'Bearer ' prefix)..."></textarea>
-            <div style="font-size:11px;color:var(--text-muted);">
-              Tip: Tokens are decoded locally in your browser to inspect <code>exp</code>, <code>iat</code>, user email, and 75F role flags.
-            </div>
-          </div>
-
-          <!-- Per-Env Mode -->
-          <div id="per-env-token-wrap" class="collapsed" style="display:flex;flex-direction:column;gap:10px;">
+          <!-- Per-Environment Tokens -->
+          <div id="per-env-token-wrap" style="display:flex;flex-direction:column;gap:10px;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
               <span style="font-size:12px;font-weight:700;">Environment-Specific JWT Tokens</span>
               <div style="display:flex;gap:5px;flex-wrap:wrap;">
@@ -1678,6 +1882,7 @@
   const PREF_KEYS = {
     THEME: '75f_theme',
     REMEMBER_TOKENS: '75f_vm_remember_tokens',
+    // Legacy keys from the removed shared-token mode; cleared on load.
     TOKEN_MODE: '75f_vm_token_mode',
     SHARED_TOKEN: '75f_vm_shared_token',
     ENV_TOKENS: '75f_vm_env_tokens',
@@ -1690,9 +1895,7 @@
   // Application State
   // =========================================================================
   const state = {
-    tokenMode: 'shared', // 'shared' | 'per-env'
     rememberTokens: false,
-    sharedToken: '',
     envTokens: { prod: '', carrier: '', airoverse: '' },
     maskTokens: true,
     activeJwtInspectEnv: 'prod',
@@ -1837,17 +2040,9 @@
     const tok = normalizeToken(raw);
     if (!tok) return;
     if (!state.envTokens[matchedEnv.key]) state.envTokens[matchedEnv.key] = tok;
-    if (!state.sharedToken) {
-      state.sharedToken = tok;
-      const sharedInp = document.getElementById('input-shared-token');
-      if (sharedInp) sharedInp.value = tok;
-    }
   }
 
   function getEffectiveToken(envKey) {
-    if (state.tokenMode === 'shared') {
-      return normalizeToken(state.sharedToken);
-    }
     return normalizeToken(state.envTokens[envKey] || '');
   }
 
@@ -2083,18 +2278,7 @@
   }
 
   function updateAllTokenStatusIndicators() {
-    // 1. Shared token input badge & border
-    const sharedMeta = getTokenStatusMeta(state.sharedToken);
-    const sharedBadge = document.getElementById('shared-token-badge');
-    const sharedInput = document.getElementById('input-shared-token');
-    if (sharedBadge) {
-      sharedBadge.className = `badge ${sharedMeta.badgeCls}`;
-      sharedBadge.textContent = sharedMeta.badgeText;
-      sharedBadge.title = sharedMeta.title;
-    }
-    applyTokenStateClass(sharedInput, sharedMeta.inputCls);
-
-    // 2. Per-env token input badges, input borders, env selector pills & env cards
+    // 1. Per-env token input badges, input borders, env selector pills & env cards
     const selectorEl = document.getElementById('jwt-env-selector');
     ENV_CONFIGS.forEach(env => {
       const effectiveTok = getEffectiveToken(env.key);
@@ -2130,9 +2314,9 @@
       }
     });
 
-    // 3. Active JWT Inspector banner, badge, countdown, and progress bar
-    const inspectEnv = state.tokenMode === 'shared' ? 'prod' : state.activeJwtInspectEnv;
-    const rawToken = state.tokenMode === 'shared' ? state.sharedToken : (state.envTokens[inspectEnv] || '');
+    // 2. Active JWT Inspector banner, badge, countdown, and progress bar
+    const inspectEnv = state.activeJwtInspectEnv;
+    const rawToken = state.envTokens[inspectEnv] || '';
     const meta = getTokenStatusMeta(rawToken);
     if (meta.timing) {
       const t = meta.timing;
@@ -2160,33 +2344,27 @@
   }
 
   function renderJwtInspector() {
-    const inspectEnv = state.tokenMode === 'shared' ? 'prod' : state.activeJwtInspectEnv;
-    const rawToken = state.tokenMode === 'shared'
-      ? state.sharedToken
-      : (state.envTokens[inspectEnv] || '');
+    const inspectEnv = state.activeJwtInspectEnv;
+    const rawToken = state.envTokens[inspectEnv] || '';
     const decoded = decodeJwt(rawToken);
     const container = document.getElementById('jwt-decoded-content');
     const copyBtn = document.getElementById('btn-copy-jwt-payload');
     const rawPre = document.getElementById('jwt-raw-pre');
 
-    // Update env selector pills in per-env mode
+    // Env selector pills
     const selectorEl = document.getElementById('jwt-env-selector');
-    if (state.tokenMode === 'per-env') {
-      selectorEl.classList.remove('collapsed');
-      selectorEl.innerHTML = ENV_CONFIGS.map(env => {
-        const meta = getTokenStatusMeta(state.envTokens[env.key] || '');
-        const activeCls = state.activeJwtInspectEnv === env.key ? 'active' : '';
-        return `<button type="button" class="${activeCls} ${meta.pillCls}" data-inspect-env="${env.key}" title="${escapeHtml(env.label)}: ${escapeHtml(meta.badgeText)}"><span class="env-pill-dot">${meta.dot}</span> ${escapeHtml(env.label)}</button>`;
-      }).join('');
-      selectorEl.querySelectorAll('button').forEach(btn => {
-        btn.addEventListener('click', () => {
-          state.activeJwtInspectEnv = btn.getAttribute('data-inspect-env');
-          renderJwtInspector();
-        });
+    selectorEl.classList.remove('collapsed');
+    selectorEl.innerHTML = ENV_CONFIGS.map(env => {
+      const meta = getTokenStatusMeta(state.envTokens[env.key] || '');
+      const activeCls = state.activeJwtInspectEnv === env.key ? 'active' : '';
+      return `<button type="button" class="${activeCls} ${meta.pillCls}" data-inspect-env="${env.key}" title="${escapeHtml(env.label)}: ${escapeHtml(meta.badgeText)}"><span class="env-pill-dot">${meta.dot}</span> ${escapeHtml(env.label)}</button>`;
+    }).join('');
+    selectorEl.querySelectorAll('button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.activeJwtInspectEnv = btn.getAttribute('data-inspect-env');
+        renderJwtInspector();
       });
-    } else {
-      selectorEl.classList.add('collapsed');
-    }
+    });
 
     if (decoded.empty) {
       copyBtn.disabled = true;
@@ -4377,8 +4555,9 @@
     state.rememberTokens = readStorage(PREF_KEYS.REMEMBER_TOKENS, 'false') === 'true';
     document.getElementById('chk-remember-tokens').checked = state.rememberTokens;
 
-    const savedMode = readStorage(PREF_KEYS.TOKEN_MODE, 'shared');
-    if (savedMode === 'per-env') state.tokenMode = 'per-env';
+    // Shared-token mode was removed; drop any leftover persisted values.
+    removeStorage(PREF_KEYS.TOKEN_MODE);
+    removeStorage(PREF_KEYS.SHARED_TOKEN);
 
     const savedAppHeader = readStorage(PREF_KEYS.APP_HEADER, 'INTERNAL');
     if (['INTERNAL', 'CCU', 'FACILISIGHT'].includes(savedAppHeader)) {
@@ -4400,29 +4579,24 @@
     } catch (e) { /* ignore */ }
 
     if (state.rememberTokens) {
-      state.sharedToken = readStorage(PREF_KEYS.SHARED_TOKEN, '');
       try {
         const et = JSON.parse(readStorage(PREF_KEYS.ENV_TOKENS, '{}'));
         ENV_CONFIGS.forEach(e => {
           if (et[e.key]) state.envTokens[e.key] = et[e.key];
         });
       } catch (e) { /* ignore */ }
-      document.getElementById('input-shared-token').value = state.sharedToken;
     }
   }
 
   function savePreferences() {
     writeStorage(PREF_KEYS.REMEMBER_TOKENS, String(state.rememberTokens));
-    writeStorage(PREF_KEYS.TOKEN_MODE, state.tokenMode);
     writeStorage(PREF_KEYS.APP_HEADER, document.getElementById('select-app-header').value);
     writeStorage(PREF_KEYS.ENV_URLS, JSON.stringify(state.envBaseUrls));
     writeStorage(PREF_KEYS.ENV_ENABLED, JSON.stringify(state.envEnabled));
 
     if (state.rememberTokens) {
-      writeStorage(PREF_KEYS.SHARED_TOKEN, state.sharedToken);
       writeStorage(PREF_KEYS.ENV_TOKENS, JSON.stringify(state.envTokens));
     } else {
-      removeStorage(PREF_KEYS.SHARED_TOKEN);
       removeStorage(PREF_KEYS.ENV_TOKENS);
     }
   }
@@ -4460,13 +4634,12 @@
 
     if (pulledCount > 0) {
       if (silent && !changed) return;
-      state.tokenMode = 'per-env';
       if (firstUpdatedEnv && !state.envTokens[state.activeJwtInspectEnv]) {
         state.activeJwtInspectEnv = firstUpdatedEnv;
       }
       savePreferences();
       renderPerEnvTokenInputs();
-      syncTokenModeUI();
+      refreshTokenViews();
       if (!silent) {
         showToast(`Auto-pulled ${pulledCount} portal token(s) (${summaryParts.join(' • ')})`, 'success');
       }
@@ -4477,16 +4650,35 @@
 
   function updateBridgeStatusBadge(connected) {
     state.bridgeConnected = connected;
+    const strip = document.getElementById('bridge-strip');
     const badge = document.getElementById('bridge-status-badge');
+    const desc = document.getElementById('bridge-status-desc');
+    const pullBtn = document.getElementById('btn-auto-pull-portals');
     if (!badge) return;
+    if (strip) strip.dataset.state = connected ? 'connected' : 'missing';
+    pullBtn?.classList.toggle('btn-primary', connected);
     if (connected) {
       badge.className = 'badge badge-green';
-      badge.textContent = '🔌 Bridge: Connected';
+      badge.textContent = 'Connected';
       badge.title = '75F Portal Token Bridge extension is active';
+      if (desc) desc.textContent = 'Tokens sync automatically from open, signed-in portal tabs.';
     } else {
-      badge.className = 'badge badge-neutral';
-      badge.textContent = '🔌 Bridge: Not Detected';
-      badge.title = 'Click Extension Setup to enable zero-paste automatic extraction';
+      badge.className = 'badge badge-amber';
+      badge.textContent = 'Not installed';
+      badge.title = 'Open the Setup Guide to install the extension';
+      if (desc) desc.textContent = 'Install the extension once to fill tokens automatically. No pasting needed.';
+    }
+  }
+
+  function setBridgeGuideOpen(open) {
+    const drawer = document.getElementById('bridge-setup-drawer');
+    const toggle = document.getElementById('btn-toggle-bridge-help');
+    if (!drawer) return;
+    drawer.classList.toggle('collapsed', !open);
+    document.getElementById('bridge-strip')?.classList.toggle('guide-open', open);
+    if (toggle) {
+      toggle.textContent = open ? 'Hide Guide ▴' : 'Setup Guide ▾';
+      toggle.setAttribute('aria-expanded', String(open));
     }
   }
 
@@ -4501,8 +4693,8 @@
       if (state.bridgeConnected) {
         window.postMessage({ source: '75f-recommended-versions', type: 'PULL_PORTAL_TOKENS' }, '*');
       } else if (!silent) {
-        document.getElementById('bridge-setup-drawer')?.classList.remove('collapsed');
-        showToast('Extension bridge not detected — load token_bridge_extension/ and allow file URLs', 'error');
+        setBridgeGuideOpen(true);
+        showToast('Extension bridge not detected — download & install it from the Setup Guide', 'error');
       }
     }, 450);
   }
@@ -4513,7 +4705,7 @@
       const { type, payload, error, automatic } = event.data;
       if (type === 'BRIDGE_READY') {
         updateBridgeStatusBadge(true);
-        document.getElementById('bridge-setup-drawer')?.classList.add('collapsed');
+        setBridgeGuideOpen(false);
         if (!state.bridgeAutoPulledOnce) {
           state.bridgeAutoPulledOnce = true;
           requestPortalTokensFromBridge(true);
@@ -4534,12 +4726,7 @@
     }, 900);
   }
 
-  function syncTokenModeUI() {
-    const isShared = state.tokenMode === 'shared';
-    document.getElementById('mode-shared-btn').classList.toggle('active', isShared);
-    document.getElementById('mode-per-env-btn').classList.toggle('active', !isShared);
-    document.getElementById('shared-token-wrap').classList.toggle('collapsed', !isShared);
-    document.getElementById('per-env-token-wrap').classList.toggle('collapsed', isShared);
+  function refreshTokenViews() {
     renderJwtInspector();
     renderEnvCardsTokenBadges();
   }
@@ -4548,39 +4735,11 @@
   // Event Wiring & Init
   // =========================================================================
   function wireEvents() {
-    // Token mode toggle
-    document.getElementById('mode-shared-btn').addEventListener('click', () => {
-      state.tokenMode = 'shared';
-      savePreferences();
-      syncTokenModeUI();
-    });
-    document.getElementById('mode-per-env-btn').addEventListener('click', () => {
-      state.tokenMode = 'per-env';
-      savePreferences();
-      renderPerEnvTokenInputs();
-      syncTokenModeUI();
-    });
-
     // Remember tokens toggle
     document.getElementById('chk-remember-tokens').addEventListener('change', (e) => {
       state.rememberTokens = e.target.checked;
       savePreferences();
       showToast(state.rememberTokens ? 'Tokens will be remembered in localStorage' : 'Cleared saved tokens from localStorage', 'info');
-    });
-
-    // Shared token input
-    const sharedInp = document.getElementById('input-shared-token');
-    sharedInp.addEventListener('input', () => {
-      state.sharedToken = normalizeToken(sharedInp.value);
-      savePreferences();
-      renderJwtInspector();
-      renderEnvCardsTokenBadges();
-    });
-
-    document.getElementById('btn-mask-shared').addEventListener('click', (e) => {
-      state.maskTokens = !state.maskTokens;
-      sharedInp.classList.toggle('token-masked', state.maskTokens);
-      e.target.textContent = state.maskTokens ? '👁️ Show' : '🙈 Hide';
     });
 
     document.getElementById('btn-mask-env').addEventListener('click', (e) => {
@@ -4594,29 +4753,6 @@
         () => showToast('Copied DevTools snippet — run it in Console (F12) on the portal tab', 'success'),
         () => showToast('Clipboard write blocked', 'error')
       );
-    });
-
-    document.getElementById('btn-paste-shared').addEventListener('click', async () => {
-      try {
-        const text = await navigator.clipboard.readText();
-        const norm = normalizeToken(text);
-        sharedInp.value = norm;
-        state.sharedToken = norm;
-        savePreferences();
-        renderJwtInspector();
-        renderEnvCardsTokenBadges();
-        showToast('Token pasted and decoded', 'success');
-      } catch (err) {
-        showToast('Clipboard read permission denied — paste directly in box', 'error');
-      }
-    });
-
-    document.getElementById('btn-clear-shared').addEventListener('click', () => {
-      sharedInp.value = '';
-      state.sharedToken = '';
-      savePreferences();
-      renderJwtInspector();
-      renderEnvCardsTokenBadges();
     });
 
     // JWT Inspector controls
@@ -4645,10 +4781,10 @@
       requestPortalTokensFromBridge(false);
     });
     document.getElementById('btn-toggle-bridge-help').addEventListener('click', () => {
-      document.getElementById('bridge-setup-drawer').classList.toggle('collapsed');
+      setBridgeGuideOpen(document.getElementById('bridge-setup-drawer').classList.contains('collapsed'));
     });
     document.getElementById('btn-close-bridge-help').addEventListener('click', () => {
-      document.getElementById('bridge-setup-drawer').classList.add('collapsed');
+      setBridgeGuideOpen(false);
     });
 
     document.getElementById('btn-toggle-advanced').addEventListener('click', () => {
@@ -4766,7 +4902,7 @@
     updateTargetSelectors();
     renderPerEnvTokenInputs();
     renderEnvUrlOverrides();
-    syncTokenModeUI();
+    refreshTokenViews();
     renderEnvCards();
     renderAllDataViews();
     wireEvents();

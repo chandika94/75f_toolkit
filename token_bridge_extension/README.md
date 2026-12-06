@@ -10,10 +10,33 @@ The bridge checks tokens every 5 seconds while Recommended Versions is visible, 
 - **Airoverse**: `https://portal.airoverse.com`
 
 ## Setup (Unpacked Extension)
-1. Open `chrome://extensions` (or `edge://extensions`) and enable **Developer mode**.
-2. Click **Load unpacked** and select this `token_bridge_extension/` folder.
-3. Click **Details** on **75F Toolkit - Portal Token Bridge** and enable **Allow access to file URLs** (required by Chromium for `file:///.../recommended_versions.html` tabs).
-4. Open/sign in to the portals you want (`altius.75f.io`, `supportui.carrierclimavision.com`, `portal.airoverse.com`), then open `recommended_versions.html` and click **⚡ Auto-Pull from Open Portals** (or it will auto-pull when enabled).
+1. Download the package from the **Extension Setup** panel in Recommended Versions ([hosted page](https://chandika94.github.io/75f_toolkit/recommended_versions.html)), or directly: [token_bridge_extension.zip](https://chandika94.github.io/75f_toolkit/token_bridge_extension.zip). Extract it. If you cloned this repository, you can use this folder instead.
+2. Open `chrome://extensions` (or `edge://extensions`) and enable **Developer mode**.
+3. Click **Load unpacked** and select the extracted `token_bridge_extension` folder (the one containing `manifest.json`).
+4. If you open `recommended_versions.html` as a local `file:///` page, click **Details** on **75F Toolkit - Portal Token Bridge** and enable **Allow access to file URLs**. The hosted `https://` page does not need this.
+5. Open/sign in to the portals you want (`altius.75f.io`, `supportui.carrierclimavision.com`, `portal.airoverse.com`), then open `recommended_versions.html` and click **⚡ Auto-Pull from Open Portals** (or it will auto-pull when enabled).
+
+## Building the Download Package
+GitHub Pages serves `token_bridge_extension.zip` from the repository root on `main`. The **Download Extension** button in Recommended Versions links to that file. It must be committed, or the hosted download returns 404.
+
+After changing any file in this folder (including this README and `manifest.json`):
+1. Bump `version` in `manifest.json` if the change affects users.
+2. From the repository root, rebuild the package:
+   ```powershell
+   node token_bridge_extension\build_package.js
+   ```
+3. Run the tests. They fail if the zip does not match the source files:
+   ```powershell
+   node --test token_bridge_extension\bridge.test.js
+   ```
+4. Commit the source changes **and** the updated `token_bridge_extension.zip` together, then push to `main`.
+5. After Pages redeploys (about 1 minute), confirm https://chandika94.github.io/75f_toolkit/token_bridge_extension.zip downloads.
+
+Notes:
+- The package contains a top-level `token_bridge_extension/` folder. It leaves out `bridge.test.js` and `build_package.js`.
+- The build is deterministic. Text files are normalized to LF and entries use fixed timestamps, so the zip only changes when the extension content changes, regardless of `core.autocrlf`.
+- `.gitattributes` marks `*.zip` as binary so git never alters it.
+- Users who already installed an older version must download the new zip, replace their extracted folder, and click **Reload** on the extension in `chrome://extensions` / `edge://extensions`.
 
 ## Edge Troubleshooting
 1. Open `edge://extensions`, click **Developer mode**, and enable **Allow access to file URLs** for this extension.
