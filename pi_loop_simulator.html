@@ -1,0 +1,2315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>75F Toolkit - PI Loop Simulator</title>
+  <style>
+    :root {
+      --bg-primary: #0f172a;
+      --bg-secondary: #1e293b;
+      --bg-tertiary: #334155;
+      --bg-card: #1e293b;
+      --bg-hover: #273549;
+      --border-color: #334155;
+      --border-focus: #3b82f6;
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-blue: #3b82f6;
+      --accent-blue-hover: #2563eb;
+      --accent-green: #10b981;
+      --accent-green-bg: rgba(16, 185, 129, 0.15);
+      --accent-amber: #f59e0b;
+      --accent-amber-bg: rgba(245, 158, 11, 0.15);
+      --accent-red: #ef4444;
+      --accent-red-bg: rgba(239, 68, 68, 0.15);
+      --accent-purple: #8b5cf6;
+      --accent-cyan: #06b6d4;
+      --accent-pink: #ec4899;
+      --code-bg: #090d16;
+      --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4), 0 2px 4px -2px rgba(0, 0, 0, 0.4);
+      --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5), 0 4px 6px -4px rgba(0, 0, 0, 0.5);
+      --grid-line: rgba(148, 163, 184, 0.14);
+    }
+
+    [data-theme="light"] {
+      --bg-primary: #f1f5f9;
+      --bg-secondary: #ffffff;
+      --bg-tertiary: #e2e8f0;
+      --bg-card: #ffffff;
+      --bg-hover: #f8fafc;
+      --border-color: #cbd5e1;
+      --border-focus: #2563eb;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --accent-blue: #2563eb;
+      --accent-blue-hover: #1d4ed8;
+      --accent-green: #059669;
+      --accent-green-bg: rgba(5, 150, 105, 0.12);
+      --accent-amber: #d97706;
+      --accent-amber-bg: rgba(217, 119, 6, 0.12);
+      --accent-red: #dc2626;
+      --accent-red-bg: rgba(220, 38, 38, 0.12);
+      --accent-purple: #7c3aed;
+      --accent-cyan: #0891b2;
+      --accent-pink: #db2777;
+      --code-bg: #f8fafc;
+      --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+      --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+      --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
+      --grid-line: rgba(100, 116, 139, 0.16);
+    }
+
+    [data-theme="light"] .badge-blue { background-color: rgba(37, 99, 235, 0.1); color: #1d4ed8; border-color: rgba(37, 99, 235, 0.25); }
+    [data-theme="light"] .badge-purple { background-color: rgba(124, 58, 237, 0.1); color: #6d28d9; border-color: rgba(124, 58, 237, 0.25); }
+    [data-theme="light"] .badge-cyan { background-color: rgba(8, 145, 178, 0.1); color: #0e7490; border-color: rgba(8, 145, 178, 0.25); }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.5;
+      padding: 1rem 1.25rem;
+      min-height: 100vh;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1.15rem;
+    }
+
+    /* Unified Top Suite Navigation */
+    .suite-nav-bar {
+      position: sticky;
+      top: 0;
+      z-index: 90;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: -1rem -1.25rem 0 -1.25rem;
+      padding: 8px 1.25rem;
+      background-color: var(--bg-card);
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .suite-nav-label {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      padding: 0 8px 0 4px;
+      border-right: 1px solid var(--border-color);
+      margin-right: 4px;
+      user-select: none;
+    }
+
+    .suite-nav-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+      color: var(--text-secondary);
+      border: 1px solid transparent;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .suite-nav-link:hover {
+      color: var(--text-primary);
+      background-color: var(--bg-secondary);
+      border-color: var(--border-color);
+    }
+
+    .suite-nav-link.active {
+      background-color: var(--accent-blue);
+      color: #ffffff;
+      border-color: var(--accent-blue);
+      box-shadow: var(--shadow-sm);
+      pointer-events: none;
+    }
+
+    .suite-theme-btn {
+      margin-left: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      background-color: var(--bg-secondary);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .suite-theme-btn:hover {
+      border-color: var(--accent-blue);
+      color: var(--accent-blue);
+    }
+
+    /* Unified App Header */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 12px 16px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .header-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #2563eb 0%, #06b6d4 100%);
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 15px;
+      border-radius: 8px;
+      letter-spacing: 0.4px;
+      box-shadow: 0 3px 10px rgba(37, 99, 235, 0.3);
+      user-select: none;
+    }
+
+    .brand-text h1 {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.015em;
+      line-height: 1.25;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 0;
+    }
+
+    .brand-text p {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+      line-height: 1.35;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Badges & Buttons */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.18rem 0.55rem;
+      border-radius: 9999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-tertiary);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+    .badge-blue { background-color: rgba(59, 130, 246, 0.15); color: #60a5fa; border-color: rgba(59, 130, 246, 0.3); }
+    .badge-green { background-color: var(--accent-green-bg); color: var(--accent-green); border-color: rgba(16, 185, 129, 0.35); }
+    .badge-amber { background-color: var(--accent-amber-bg); color: var(--accent-amber); border-color: rgba(245, 158, 11, 0.35); }
+    .badge-red { background-color: var(--accent-red-bg); color: var(--accent-red); border-color: rgba(239, 68, 68, 0.35); }
+    .badge-purple { background-color: rgba(139, 92, 246, 0.15); color: #a78bfa; border-color: rgba(139, 92, 246, 0.3); }
+    .badge-cyan { background-color: rgba(6, 182, 212, 0.15); color: #22d3ee; border-color: rgba(6, 182, 212, 0.3); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      font-family: inherit;
+      font-size: 0.825rem;
+      font-weight: 600;
+      padding: 0.48rem 0.88rem;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-secondary);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+    .btn:hover { background-color: var(--bg-hover); border-color: var(--text-muted); }
+    .btn-primary { background-color: var(--accent-blue); border-color: var(--accent-blue); color: #ffffff; }
+    .btn-primary:hover { background-color: var(--accent-blue-hover); border-color: var(--accent-blue-hover); }
+    .btn-green { background-color: var(--accent-green-bg); border-color: rgba(16, 185, 129, 0.45); color: var(--accent-green); }
+    .btn-amber { background-color: var(--accent-amber-bg); border-color: rgba(245, 158, 11, 0.45); color: var(--accent-amber); }
+    .btn-sm { padding: 0.32rem 0.65rem; font-size: 0.76rem; }
+
+    /* Cards */
+    .card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 0.9rem 1.25rem;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      background-color: rgba(0, 0, 0, 0.08);
+    }
+
+    [data-theme="light"] .card-header {
+      background-color: rgba(241, 245, 249, 0.7);
+    }
+
+    .card-title {
+      font-size: 0.98rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .card-body { padding: 1.15rem 1.25rem; }
+    .collapsed { display: none !important; }
+
+    /* Segmented mode buttons matching SmartNode Decoder */
+    .mode-select-group {
+      display: flex;
+      flex-wrap: wrap;
+      background-color: var(--bg-tertiary);
+      padding: 3px;
+      border-radius: 7px;
+      border: 1px solid var(--border-color);
+      gap: 2px;
+    }
+
+    .mode-btn {
+      padding: 0.36rem 0.78rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .mode-btn:hover { color: var(--text-primary); }
+    .mode-btn.active {
+      background-color: var(--accent-blue);
+      color: #ffffff;
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* Guided Presets & Controls */
+    .step-section {
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+
+    .step-label {
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-bottom: 0.35rem;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 0.55rem;
+    }
+
+    .preset-card {
+      text-align: left;
+      padding: 0.6rem 0.75rem;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      background-color: var(--code-bg);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+    }
+    .preset-card:hover { border-color: var(--accent-blue); background-color: var(--bg-hover); }
+    .preset-card.active {
+      border-color: var(--accent-blue);
+      background-color: rgba(59, 130, 246, 0.14);
+      box-shadow: 0 0 0 1px var(--accent-blue);
+    }
+    .preset-title { font-size: 0.82rem; font-weight: 700; }
+    .preset-sub { font-size: 0.72rem; color: var(--text-secondary); }
+
+    .controls-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 0.85rem;
+    }
+
+    .field { display: flex; flex-direction: column; gap: 0.28rem; }
+    .field label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .field-help { font-size: 0.71rem; color: var(--text-muted); }
+
+    input[type="number"], input[type="text"], select, textarea {
+      width: 100%;
+      font-family: inherit;
+      font-size: 0.84rem;
+      padding: 0.48rem 0.65rem;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+      background-color: var(--code-bg);
+      color: var(--text-primary);
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.22);
+    }
+    input[type="range"] { width: 100%; accent-color: var(--accent-blue); cursor: pointer; }
+
+    .slider-inline {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+    }
+    .slider-inline input[type="range"] { flex: 1; }
+    .slider-inline input[type="number"] { width: 92px; flex-shrink: 0; }
+
+    .sandbox-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.85rem 1rem;
+      border-radius: 8px;
+      background-color: var(--code-bg);
+      border: 1px solid var(--border-color);
+    }
+
+    /* Visual Signal Flow (Plain English Pipeline) */
+    .pipeline-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.75rem;
+    }
+    @media (max-width: 960px) {
+      .pipeline-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 560px) {
+      .pipeline-grid { grid-template-columns: 1fr; }
+    }
+
+    .pipe-step {
+      background-color: var(--code-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 0.75rem 0.9rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      position: relative;
+    }
+    .pipe-step-num {
+      font-size: 0.68rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+    .pipe-step-val {
+      font-size: 1.25rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+    .pipe-step-desc { font-size: 0.75rem; color: var(--text-secondary); }
+
+    .story-banner {
+      margin-top: 0.8rem;
+      padding: 0.7rem 0.95rem;
+      border-radius: 8px;
+      background-color: rgba(59, 130, 246, 0.1);
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      font-size: 0.83rem;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    /* KPI Summary Grid */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 0.75rem;
+    }
+    .kpi-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 0.85rem 1rem;
+      box-shadow: var(--shadow-sm);
+    }
+    .kpi-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+    .kpi-val { font-size: 1.35rem; font-weight: 800; margin-top: 0.15rem; font-variant-numeric: tabular-nums; }
+    .kpi-sub { font-size: 0.74rem; color: var(--text-secondary); margin-top: 0.15rem; }
+
+    /* Charts Grid */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.15rem;
+    }
+    @media (max-width: 1080px) {
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+
+    .chart-box {
+      position: relative;
+      width: 100%;
+      background-color: var(--code-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 0.5rem;
+    }
+    .chart-svg { width: 100%; height: auto; display: block; user-select: none; }
+    .chart-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.85rem;
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+      margin-bottom: 0.55rem;
+      align-items: center;
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 0.35rem; }
+    .legend-swatch { width: 12px; height: 3px; border-radius: 2px; display: inline-block; }
+    .legend-dash { width: 14px; height: 0; border-top: 2px dashed; display: inline-block; }
+
+    .tooltip-box {
+      position: absolute;
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.96);
+      color: #f8fafc;
+      border: 1px solid #475569;
+      border-radius: 6px;
+      padding: 0.5rem 0.7rem;
+      font-size: 0.75rem;
+      line-height: 1.45;
+      box-shadow: var(--shadow-lg);
+      z-index: 20;
+      display: none;
+      min-width: 185px;
+      font-variant-numeric: tabular-nums;
+    }
+    [data-theme="light"] .tooltip-box {
+      background: rgba(255, 255, 255, 0.98);
+      color: #0f172a;
+      border-color: #cbd5e1;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow: auto;
+      max-height: 390px;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.79rem;
+      font-variant-numeric: tabular-nums;
+    }
+    th, td {
+      padding: 0.48rem 0.65rem;
+      border-bottom: 1px solid var(--border-color);
+      text-align: right;
+      white-space: nowrap;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background-color: var(--bg-secondary);
+      color: var(--text-secondary);
+      font-weight: 700;
+      z-index: 2;
+    }
+    th.left, td.left { text-align: left; white-space: normal; }
+    tr:hover td { background-color: var(--bg-hover); cursor: pointer; }
+    tr.active-row td { background-color: rgba(59, 130, 246, 0.16); }
+
+    .check-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.5rem;
+      font-size: 0.8rem;
+      cursor: pointer;
+      user-select: none;
+    }
+    .check-row input { margin-top: 0.22rem; accent-color: var(--accent-blue); }
+    .check-sub { display: block; font-size: 0.71rem; color: var(--text-muted); }
+
+    .advanced-panel {
+      margin-top: 1rem;
+      padding-top: 1rem;
+      border-top: 1px dashed var(--border-color);
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
+    /* Modal matching SmartNode / PCN decoders */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(4px);
+      z-index: 200;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-content {
+      background-color: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      width: min(1220px, 95vw);
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow-lg);
+    }
+    .modal-header {
+      padding: 1.1rem 1.4rem;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .modal-title { font-size: 1.08rem; font-weight: 700; }
+    .modal-close {
+      background: none;
+      border: none;
+      font-size: 1.5rem;
+      color: var(--text-secondary);
+      cursor: pointer;
+      line-height: 1;
+    }
+    .modal-body {
+      padding: 1.25rem 1.4rem;
+      overflow-y: auto;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+    .guide-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 0.75rem;
+    }
+    .guide-box {
+      background-color: var(--code-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 0.75rem 0.9rem;
+    }
+    .guide-box h3 { font-size: 0.85rem; color: var(--text-primary); margin-bottom: 0.3rem; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      background-color: var(--bg-tertiary);
+      color: var(--text-primary);
+      padding: 0.7rem 1.15rem;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      box-shadow: var(--shadow-lg);
+      font-size: 0.84rem;
+      font-weight: 600;
+      z-index: 1000;
+      transform: translateY(100px);
+      opacity: 0;
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+
+    @media (max-width: 768px) {
+      body { padding: 0.75rem; }
+      .header-actions { width: 100%; justify-content: flex-start; }
+    }
+  </style>
+</head>
+<body data-theme="dark">
+
+<div class="container">
+
+  <!-- Unified 75F Toolkit Navigation -->
+  <nav class="suite-nav-bar" aria-label="75F Developer Tools">
+    <span class="suite-nav-label">75F Tools</span>
+    <a href="./haystack_domain_points_decoder.html" class="suite-nav-link"><span>📍</span> Points Decoder</a>
+    <a href="./haystack_domain_models_comparison.html" class="suite-nav-link"><span>📊</span> Models Comparison</a>
+    <a href="./remote_ccu_logs_analyzer.html" class="suite-nav-link"><span>🧠</span> Remote CCU Logs Analyzer</a>
+    <a href="./smartnode_regular_update_decoder.html" class="suite-nav-link"><span>🔄</span> SmartNode Decoder</a>
+    <a href="./pcn_settings_decoder.html" class="suite-nav-link"><span>🔌</span> PCN &amp; Connect Modbus Decoder</a>
+    <a href="./timezone_comparison.html" class="suite-nav-link"><span>🌐</span> TZ Comparison</a>
+    <a href="./recommended_versions.html" class="suite-nav-link"><span>🚀</span> Recommended Versions</a>
+    <a href="./pi_loop_simulator.html" class="suite-nav-link active" aria-current="page"><span>🎛️</span> PI Loop Simulator</a>
+    <button type="button" class="suite-theme-btn" id="btn-theme-toggle" title="Toggle Light/Dark Theme">
+      <span id="theme-icon">🌙</span> Theme
+    </button>
+  </nav>
+
+  <!-- Unified App Header -->
+  <header>
+    <div class="header-brand">
+      <div class="brand-logo">75F</div>
+      <div class="brand-text">
+        <h1>
+          PI Loop Simulator
+          <span class="badge badge-blue" id="activeRepoBadge">CCU Java</span>
+          <span class="badge badge-purple">CM4 C</span>
+          <span class="badge badge-cyan">SmartNode / Commonv1</span>
+        </h1>
+        <p>Understand and test how 75F PI loops calculate output % from Target vs. Sensor readings across CCU, CM4, and SmartNode firmware.</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="btn" id="btn-open-guide">📖 PI Guide &amp; Code Matrix</button>
+      <button type="button" class="btn btn-sm" id="btnExportCsv">⬇️ Export CSV</button>
+      <button type="button" class="btn btn-sm" id="btnExportJson">⬇️ Export JSON</button>
+      <button type="button" class="btn btn-sm btn-amber" id="btnResetSim">↺ Reset</button>
+    </div>
+  </header>
+
+  <!-- Card 1: Guided Setup & Controls -->
+  <section class="card">
+    <div class="card-header">
+      <div class="card-title">
+        <span>1. Pick a Profile &amp; Test Mode</span>
+        <span class="badge badge-green" id="modeSubtitle">Interactive Step-by-Step Lab</span>
+      </div>
+      <div class="mode-select-group" id="simModeTabs">
+        <button type="button" class="mode-btn active" data-mode="interactive">🎛️ Interactive Sandbox</button>
+        <button type="button" class="mode-btn" data-mode="closed">🏠 Room / Duct Auto-Sim</button>
+        <button type="button" class="mode-btn" data-mode="open">📈 Test Waveforms</button>
+        <button type="button" class="mode-btn" data-mode="replay">📋 Paste CCU / Node Logs</button>
+      </div>
+    </div>
+
+    <div class="card-body">
+      <div class="step-section">
+
+        <!-- Step 1: Presets -->
+        <div>
+          <div class="step-label"><span>Step A — Choose a 75F Use Case (auto-fills realistic settings)</span></div>
+          <div class="preset-grid" id="presetGrid"></div>
+        </div>
+
+        <!-- Step 2: Engine + Compare + 4 Core Tuners -->
+        <div class="controls-row">
+          <div class="field">
+            <label for="primaryEngine">Code Implementation (Device)</label>
+            <select id="primaryEngine"></select>
+            <span class="field-help" id="engineDescHelp">Select which 75F repo formula runs</span>
+          </div>
+          <div class="field">
+            <label for="compareEngine">Compare Against (Optional)</label>
+            <select id="compareEngine"></select>
+            <span class="field-help">Overlays a dashed curve to spot CCU vs firmware differences</span>
+          </div>
+          <div class="field">
+            <label for="kpInput">Proportional Gain (Kp) <span class="badge badge-blue" id="kpNativeHint">0.50</span></label>
+            <input type="number" id="kpInput" step="0.05" min="0" max="5" value="0.5">
+            <span class="field-help">Immediate reaction strength (e.g. 0.5 = 50%)</span>
+          </div>
+          <div class="field">
+            <label for="kiInput">Integral Gain (Ki) <span class="badge badge-blue" id="kiNativeHint">0.50</span></label>
+            <input type="number" id="kiInput" step="0.05" min="0" max="5" value="0.5">
+            <span class="field-help">Catch-up memory strength over time (e.g. 0.5 = 50%)</span>
+          </div>
+          <div class="field">
+            <label for="pSpreadInput">Proportional Spread <span class="badge badge-cyan" id="pSpreadHint">±2.0</span></label>
+            <input type="number" id="pSpreadInput" step="0.1" min="0.05" value="2.0">
+            <span class="field-help">Error size where P-term reaches 100% (e.g. 2.0°F)</span>
+          </div>
+          <div class="field">
+            <label for="iTimeoutInput">Integral Time (iTimeout) <span class="badge badge-purple" id="tickIntervalLabel">60s/tick</span></label>
+            <input type="number" id="iTimeoutInput" step="1" min="1" value="30">
+            <span class="field-help">Cycles/minutes for integral memory to reach full strength</span>
+          </div>
+        </div>
+
+        <!-- Step 3A: Interactive Sandbox (Default) -->
+        <div id="pane-interactive" class="mode-pane">
+          <div class="sandbox-bar">
+            <div style="flex:1; min-width:230px;" class="field">
+              <label for="intSp">Target (Setpoint) <span class="badge badge-blue" id="intSpBadge">72.0</span></label>
+              <input type="number" id="intSp" step="0.1" value="72.0">
+            </div>
+            <div style="flex:2; min-width:280px;" class="field">
+              <label for="intPv">Current Sensor Reading (PV) <span class="badge badge-green" id="intPvBadge">75.0</span></label>
+              <div class="slider-inline">
+                <input type="range" id="intPvSlider" min="50" max="100" step="0.1" value="75.0">
+                <input type="number" id="intPv" step="0.1" value="75.0">
+              </div>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:0.45rem; align-items:center;">
+              <button type="button" id="btnStep1" class="btn btn-primary">▶ Run 1 Cycle</button>
+              <button type="button" id="btnStep5" class="btn btn-green">⏩ Run 5 Cycles</button>
+              <button type="button" id="btnStep20" class="btn">⚡ Run 20 Cycles</button>
+              <button type="button" id="btnStepReset" class="btn btn-sm">Clear History</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 3B: Room / Duct Auto-Sim -->
+        <div id="pane-closed" class="mode-pane collapsed">
+          <div class="controls-row">
+            <div class="field">
+              <label for="clSp1">Target Setpoint</label>
+              <input type="number" id="clSp1" step="0.1" value="72.0">
+            </div>
+            <div class="field">
+              <label for="clPvInit">Starting Sensor Reading</label>
+              <input type="number" id="clPvInit" step="0.1" value="75.0">
+            </div>
+            <div class="field">
+              <label for="clResponseSpeed">Room / Duct Speed</label>
+              <select id="clResponseSpeed">
+                <option value="fast">Fast (Airflow / Pressure — settles quickly)</option>
+                <option value="medium" selected>Medium (Typical VAV / Zone)</option>
+                <option value="slow">Slow (Large Thermal Zone)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="clTicks">Cycles to Simulate</label>
+              <input type="number" id="clTicks" min="10" max="400" value="90">
+            </div>
+            <div class="field">
+              <label for="clSpStepTick">Change Target at Cycle (0=off)</label>
+              <input type="number" id="clSpStepTick" min="0" value="45">
+            </div>
+            <div class="field">
+              <label for="clSp2">New Target After Change</label>
+              <input type="number" id="clSp2" step="0.1" value="71.0">
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 3C: Open-Loop Waveforms -->
+        <div id="pane-open" class="mode-pane collapsed">
+          <div class="controls-row">
+            <div class="field">
+              <label for="olShape">Sensor Pattern</label>
+              <select id="olShape">
+                <option value="step">Sudden Step (Error jumps at Cycle N)</option>
+                <option value="ramp">Gradual Ramp (Sensor drifts up/down)</option>
+                <option value="sine">Sine Wave (Oscillating sensor)</option>
+                <option value="pulse">Pulse &amp; Return (Test integral windup)</option>
+                <option value="zeroCross">Zero-Crossing Square Wave</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="olSp">Target Setpoint (SP)</label>
+              <input type="number" id="olSp" step="0.1" value="72.0">
+            </div>
+            <div class="field">
+              <label for="olPvStart">Start Sensor Reading</label>
+              <input type="number" id="olPvStart" step="0.1" value="72.0">
+            </div>
+            <div class="field">
+              <label for="olPvPeak">Peak / Step Sensor Reading</label>
+              <input type="number" id="olPvPeak" step="0.1" value="75.0">
+            </div>
+            <div class="field">
+              <label for="olTicks">Total Cycles</label>
+              <input type="number" id="olTicks" min="10" max="400" value="60">
+            </div>
+            <div class="field">
+              <label for="olPeriod">Step Cycle / Wave Period</label>
+              <input type="number" id="olPeriod" min="2" value="10">
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 3D: Log / CSV Replay -->
+        <div id="pane-replay" class="mode-pane collapsed">
+          <div class="field">
+            <label for="replayText">Paste CCU `PlcProfile` Logs, SmartNode `target = ... measured = ...` Logs, or CSV (`sp,pv`)</label>
+            <textarea id="replayText" rows="5" class="mono" placeholder="PlcProfile, processVariable: 75.5, targetValue: 72.0
+PlcProfile, processVariable: 74.8, targetValue: 72.0
+OR simple CSV:
+72.0, 75.5"></textarea>
+          </div>
+          <div style="display:flex; gap:0.5rem; margin-top:0.5rem;">
+            <button type="button" id="btnLoadSampleReplay" class="btn btn-sm">Load Sample CCU Log</button>
+            <button type="button" id="btnRunReplay" class="btn btn-primary btn-sm">Parse &amp; Simulate</button>
+          </div>
+        </div>
+
+        <!-- Collapsible Advanced & Firmware Settings -->
+        <div>
+          <button type="button" id="btnToggleAdvanced" class="btn btn-sm">⚙️ Show Advanced &amp; Firmware Settings</button>
+          <div id="advancedPanel" class="advanced-panel collapsed">
+            <div class="controls-row">
+              <div class="field">
+                <label for="tickSecInput">Cycle Period (sec/tick)</label>
+                <input type="number" id="tickSecInput" step="1" min="1" value="60">
+              </div>
+              <div class="field">
+                <label for="intScaleInput">C Firmware Int Scale</label>
+                <input type="number" id="intScaleInput" step="1" min="1" value="10">
+              </div>
+              <div class="field">
+                <label for="minOutInput">Analog / Damper Min (%)</label>
+                <input type="number" id="minOutInput" step="1" min="0" max="100" value="0">
+              </div>
+              <div class="field">
+                <label for="maxOutInput">Analog / Damper Max (%)</label>
+                <input type="number" id="maxOutInput" step="1" min="0" max="100" value="100">
+              </div>
+              <div class="field">
+                <label for="clAmbient">Plant Ambient / Equilibrium</label>
+                <input type="number" id="clAmbient" step="0.1" value="78.0">
+              </div>
+              <div class="field">
+                <label for="clPlantGain">Plant Full-Output Shift</label>
+                <input type="number" id="clPlantGain" step="0.5" value="-9.0">
+              </div>
+              <div class="field">
+                <label for="clTau">Plant Time Constant (τ)</label>
+                <input type="number" id="clTau" step="1" min="1" value="15">
+              </div>
+              <div class="field">
+                <label for="clDeadtime">Plant Deadtime (cycles)</label>
+                <input type="number" id="clDeadtime" min="0" max="10" value="1">
+              </div>
+              <div class="field">
+                <label for="clDistTick">Disturbance Cycle (0=off)</label>
+                <input type="number" id="clDistTick" min="0" value="70">
+              </div>
+              <div class="field">
+                <label for="clDistAmt">Disturbance Size</label>
+                <input type="number" id="clDistAmt" step="0.2" value="2.5">
+              </div>
+            </div>
+
+            <div class="controls-row">
+              <label class="check-row"><input type="checkbox" id="chkInvert"><span><strong>Invert Error Polarity</strong><span class="check-sub">Swaps SP − PV vs PV − SP (Cooling vs Heating)</span></span></label>
+              <label class="check-row"><input type="checkbox" id="chkMidpoint"><span><strong>Midpoint 50% at Zero Error</strong><span class="check-sub">50 + output/2 (PLC / DAB / Valve midpoint)</span></span></label>
+              <label class="check-row"><input type="checkbox" id="chkNegCumErr" checked><span><strong>Allow Negative Integral Memory</strong><span class="check-sub">Unchecked prevents negative integral windup</span></span></label>
+              <label class="check-row"><input type="checkbox" id="chkNegPropErr" checked><span><strong>Allow Negative P-Term</strong><span class="check-sub">Unchecked clamps proportional term ≥ 0</span></span></label>
+              <label class="check-row"><input type="checkbox" id="chkFirmwareQuirks" checked><span><strong>Faithful Firmware Quirks</strong><span class="check-sub">Models C zero-error wipe, uint16 cast, CCU setter quirk</span></span></label>
+            </div>
+
+            <div class="controls-row">
+              <div class="field">
+                <label class="check-row"><input type="checkbox" id="chkRelay1"><span>Enable Relay 1 Hysteresis</span></label>
+                <div style="display:flex; gap:0.5rem;">
+                  <input type="number" id="r1OnInput" min="0" max="100" value="50" title="Relay 1 ON >= %">
+                  <input type="number" id="r1OffInput" min="0" max="100" value="25" title="Relay 1 OFF <= %">
+                </div>
+                <span class="field-help">Left: ON ≥ % | Right: OFF ≤ %</span>
+              </div>
+              <div class="field">
+                <label class="check-row"><input type="checkbox" id="chkRelay2"><span>Enable Relay 2 Hysteresis</span></label>
+                <div style="display:flex; gap:0.5rem;">
+                  <input type="number" id="r2OnInput" min="0" max="100" value="80" title="Relay 2 ON >= %">
+                  <input type="number" id="r2OffInput" min="0" max="100" value="60" title="Relay 2 OFF <= %">
+                </div>
+                <span class="field-help">Left: ON ≥ % | Right: OFF ≤ %</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Card 2: Plain-English Live Calculation Pipeline -->
+  <section class="card">
+    <div class="card-header">
+      <div class="card-title">
+        <span>2. What the PI Loop Just Calculated</span>
+        <span class="badge badge-blue" id="selectedTickBadge">Cycle #0</span>
+      </div>
+      <span class="badge badge-amber" id="compareStatusLabel">Single engine</span>
+    </div>
+    <div class="card-body">
+      <div class="pipeline-grid" id="pipelineGrid"></div>
+      <div class="story-banner" id="storyBanner"></div>
+    </div>
+  </section>
+
+  <!-- KPI Summary Grid -->
+  <div class="summary-grid" id="kpiGrid"></div>
+
+  <!-- Card 3: Charts -->
+  <div class="charts-grid">
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title"><span>Sensor Reading vs. Target</span></div>
+        <span class="field-help">Shaded band = ±Proportional Spread</span>
+      </div>
+      <div class="card-body">
+        <div class="chart-legend" id="legendChart1"></div>
+        <div class="chart-box" id="chart1Box">
+          <svg id="chart1Svg" class="chart-svg" viewBox="0 0 700 240"></svg>
+          <div id="tooltip1" class="tooltip-box"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title"><span>Loop Output % &amp; P / I Breakdown</span></div>
+        <span class="field-help">Click any point to inspect that cycle</span>
+      </div>
+      <div class="card-body">
+        <div class="chart-legend" id="legendChart2"></div>
+        <div class="chart-box" id="chart2Box">
+          <svg id="chart2Svg" class="chart-svg" viewBox="0 0 700 240"></svg>
+          <div id="tooltip2" class="tooltip-box"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Card 4: Cycle-by-Cycle Telemetry Table -->
+  <section class="card">
+    <div class="card-header">
+      <div class="card-title"><span>3. Cycle-by-Cycle Trace</span></div>
+      <span class="field-help">Click any row to highlight it in Step 2 above</span>
+    </div>
+    <div class="card-body">
+      <div class="table-wrap">
+        <table>
+          <thead id="telemetryHead"></thead>
+          <tbody id="telemetryBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<!-- Reference & Beginner Guide Modal -->
+<div class="modal-overlay" id="guideModal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <div class="modal-title">📖 How 75F PI Loops Work &amp; Cross-Repo Matrix</div>
+      <button type="button" class="modal-close" id="btnCloseGuide" aria-label="Close">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="guide-grid">
+        <div class="guide-box">
+          <h3>1. Error (How far from target?)</h3>
+          <p>Compares <strong>Target (Setpoint)</strong> and <strong>Sensor (PV)</strong>, capped at <strong>±Proportional Spread</strong> so huge spikes don't break the math.</p>
+        </div>
+        <div class="guide-box">
+          <h3>2. P-Term (Immediate Push)</h3>
+          <p><span class="mono">(Error / Spread) × Kp</span>. Reacts immediately right now. If error is half of Spread and Kp is 0.5, P contributes 25%.</p>
+        </div>
+        <div class="guide-box">
+          <h3>3. I-Term (Catch-Up Memory)</h3>
+          <p>Adds a small slice of error every cycle divided by <strong>iTimeout</strong>. Even if error is small, I slowly ramps output up until target is reached.</p>
+        </div>
+        <div class="guide-box">
+          <h3>4. Output % &amp; Hardware</h3>
+          <p><strong>P + I</strong> produces <strong>0–100%</strong> (or centered at 50% in Midpoint mode), then scales to Damper Min/Max, 0–10V, or Relay ON/OFF.</p>
+        </div>
+      </div>
+
+      <div class="table-wrap" style="max-height:420px;">
+        <table>
+          <thead>
+            <tr>
+              <th class="left">Repo &amp; Source File</th>
+              <th class="left">Where It Runs</th>
+              <th class="left">Error Sign</th>
+              <th class="left">Integral Clamp</th>
+              <th class="left">Important Quirks / Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="left"><strong>CCU Java</strong><br><span class="mono">GenericPIController.java</span></td>
+              <td class="left">PlcProfile, DabProfile, ValvePIController, DualDuct</td>
+              <td class="left"><span class="mono">SP − PV</span> (swap args to invert)</td>
+              <td class="left"><span class="mono">±(pSpread × Ki)</span></td>
+              <td class="left"><span class="mono">setNegativeProportionalErrNeeded()</span> mutates <span class="mono">isNegativeCumulativeErrNeeded</span>.</td>
+            </tr>
+            <tr>
+              <td class="left"><strong>CCU Java</strong><br><span class="mono">ControlLoop.java</span></td>
+              <td class="left">VavProfile, BypassDamper, AdvAHU, StatLoop, DCWB</td>
+              <td class="left"><span class="mono">SP − PV</span></td>
+              <td class="left">Inherits <span class="mono">GenericPIController</span></td>
+              <td class="left">Caps upper output at 100%, callers clamp &lt; 0 to 0.</td>
+            </tr>
+            <tr>
+              <td class="left"><strong>CCU Java</strong><br><span class="mono">SystemPILoopController.java</span></td>
+              <td class="left">DabSystemController, VavSystemController</td>
+              <td class="left"><span class="mono">SP − PV</span></td>
+              <td class="left">Non-negative accum (<span class="mono">cumErr &gt;= 0</span>)</td>
+              <td class="left">Always clamps output <span class="mono">[0, 100]</span>.</td>
+            </tr>
+            <tr>
+              <td class="left"><strong>CM4 C</strong><br><span class="mono">picontrol_loop.c</span></td>
+              <td class="left">AdvAHU SAT Cooling/Heating &amp; DSP (1s loop)</td>
+              <td class="left">Cool: <span class="mono">PV−SP</span>, Heat/DSP: <span class="mono">SP−PV</span></td>
+              <td class="left"><span class="mono">[0, Ki × 100]</span></td>
+              <td class="left">16-bit integer math, rounds <span class="mono">% 100 &gt;= 50</span> up, clamps negative CV to 0.</td>
+            </tr>
+            <tr>
+              <td class="left"><strong>Commonv1 C</strong><br><span class="mono">sn_profile_generic_pi.c</span></td>
+              <td class="left">SmartNode/HelioNode PLC (30s) &amp; Bypass (10s)</td>
+              <td class="left">Default: <span class="mono">PV−SP</span> (opposite CCU!)</td>
+              <td class="left"><span class="mono">[0, range×100]</span> (or ± if midpoint)</td>
+              <td class="left">Error == 0 wipes integral; line 551 casts <span class="mono">int16_t</span> to <span class="mono">uint16_t</span>.</td>
+            </tr>
+            <tr>
+              <td class="left"><strong>Commonv1 C</strong><br><span class="mono">sn_profile_vav.c</span></td>
+              <td class="left">VAV Temp, TrueCFM, Reheat DAT (1s loop)</td>
+              <td class="left">Cool: <span class="mono">PV−SP</span>, Heat/CFM: <span class="mono">SP−PV</span></td>
+              <td class="left"><span class="mono">[0, range × 100]</span></td>
+              <td class="left">Clean signed integer math, <span class="mono">intervalFactor = 60</span>.</td>
+            </tr>
+            <tr>
+              <td class="left"><strong>Commonv1 C</strong><br><span class="mono">sn_profile_dynamic_airflow_balancing.c</span></td>
+              <td class="left">DAB Zone Damper (Standalone/Failsafe)</td>
+              <td class="left"><span class="mono">PV − SP</span> (0.1°F)</td>
+              <td class="left">Freezes at <span class="mono">min/maxDamperOpen</span></td>
+              <td class="left">Resets integral to 0 when error flips sign.</td>
+            </tr>
+            <tr>
+              <td class="left"><strong>SmartNode C</strong><br><span class="mono">sn_profile_lighting_control.c</span></td>
+              <td class="left">Lighting Control (1s loop)</td>
+              <td class="left"><span class="mono">SP − PV</span> (lux)</td>
+              <td class="left"><span class="mono">[−range, +range]</span></td>
+              <td class="left">Dynamic range = <span class="mono">clamp(SP, 100, 2000)</span>; Kp=0.3, Ki=0.7, Ti=15.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// =============================================================================
+// 1. ENGINE DEFINITIONS & PRESETS (75F Multi-Repo PI Implementations)
+// =============================================================================
+const PI_ENGINES = {
+  CCU_GENERIC_PI: {
+    id: 'CCU_GENERIC_PI',
+    name: 'CCU — GenericPIController.java (PlcProfile / DAB / Valve)',
+    repo: 'ccu',
+    repoLabel: 'CCU Java',
+    badgeClass: 'badge-blue',
+    defaultTickSec: 60,
+    isIntegerC: false,
+    description: 'Standard Java floating-point PI loop (60s/cycle).',
+    quirkNote: 'setNegativeProportionalErrNeeded() mutates isNegativeCumulativeErrNeeded in CCU source.'
+  },
+  CCU_CONTROL_LOOP: {
+    id: 'CCU_CONTROL_LOOP',
+    name: 'CCU — ControlLoop.java (VAV / Bypass / AdvAHU / Stat)',
+    repo: 'ccu',
+    repoLabel: 'CCU Java',
+    badgeClass: 'badge-blue',
+    defaultTickSec: 60,
+    isIntegerC: false,
+    description: 'Wrapper returning min(cv * 100 / pSpread, 100) for VAV, Bypass, AdvAHU, and Stat.',
+    quirkNote: 'Caps upper output at 100%; caller clamps negative values to 0.'
+  },
+  CCU_SYSTEM_PI: {
+    id: 'CCU_SYSTEM_PI',
+    name: 'CCU — SystemPILoopController.java (DAB / VAV System)',
+    repo: 'ccu',
+    repoLabel: 'CCU Java',
+    badgeClass: 'badge-blue',
+    defaultTickSec: 60,
+    isIntegerC: false,
+    description: 'System-level PI loop with non-negative integral accumulation and [0, 100] clamp.',
+    quirkNote: 'Resets negative integral accumulator when cumErr < 0.'
+  },
+  CM4_PICONTROL: {
+    id: 'CM4_PICONTROL',
+    name: 'CM4 — picontrol_loop.c (AdvAHU SAT / Static Pressure)',
+    repo: 'cm4',
+    repoLabel: 'CM4 C',
+    badgeClass: 'badge-purple',
+    defaultTickSec: 1,
+    isIntegerC: true,
+    description: '16-bit integer C firmware loop running every 1s in central_plant_manager.c.',
+    quirkNote: 'Clamps cumulativeError [0, Ki*100] and rounds % 100 >= 50 up.'
+  },
+  SN_GENERIC_PI: {
+    id: 'SN_GENERIC_PI',
+    name: 'SmartNode/Commonv1 — sn_profile_generic_pi.c (PLC / Bypass)',
+    repo: 'commonv1',
+    repoLabel: 'Commonv1 C',
+    badgeClass: 'badge-cyan',
+    defaultTickSec: 30,
+    isIntegerC: true,
+    description: 'Node-side Generic PI (30s) & Bypass Damper (10s). Default non-inverted polarity is PV - SP.',
+    quirkNote: 'Wipes integral when error == 0; line 551 casts int16_t to uint16_t.'
+  },
+  SN_VAV_PI: {
+    id: 'SN_VAV_PI',
+    name: 'SmartNode/Commonv1 — sn_profile_vav.c (VAV Temp / CFM / DAT)',
+    repo: 'commonv1',
+    repoLabel: 'Commonv1 C',
+    badgeClass: 'badge-cyan',
+    defaultTickSec: 1,
+    isIntegerC: true,
+    description: '1s C integer VAV loop (intervalFactor = 60) with [0, range*100] integral clamp.',
+    quirkNote: 'Clean signed integer division scaled by 60 ticks/minute.'
+  },
+  SN_DAB_PI: {
+    id: 'SN_DAB_PI',
+    name: 'SmartNode/Commonv1 — sn_profile_dynamic_airflow_balancing.c',
+    repo: 'commonv1',
+    repoLabel: 'Commonv1 C',
+    badgeClass: 'badge-cyan',
+    defaultTickSec: 60,
+    isIntegerC: true,
+    description: 'DAB midpoint damper loop (minDamperOpen..maxDamperOpen) with limit anti-windup.',
+    quirkNote: 'Resets integral to 0 when error flips sign.'
+  },
+  SN_LIGHTING_PI: {
+    id: 'SN_LIGHTING_PI',
+    name: 'SmartNode — sn_profile_lighting_control.c (Daylight Harvesting)',
+    repo: 'smart-node',
+    repoLabel: 'SmartNode C',
+    badgeClass: 'badge-amber',
+    defaultTickSec: 1,
+    isIntegerC: false,
+    description: 'Float C lux controller (Kp=0.3, Ki=0.7, Ti=15, dynamic spread = clamp(SP,100,2000)).',
+    quirkNote: 'Proportional spread automatically tracks desired lux clamped [100, 2000].'
+  }
+};
+
+const PI_PRESETS = [
+  {
+    id: 'vav_cool',
+    label: '❄️ Cooling Zone (VAV)',
+    sub: '75°F → 72°F target',
+    unit: '°F',
+    engine: 'CCU_CONTROL_LOOP',
+    compare: 'SN_VAV_PI',
+    kp: 0.2, ki: 0.8, pSpread: 2.0, iTimeout: 30, tickSec: 60, intScale: 10,
+    minOut: 0, maxOut: 100, invert: true, midpoint: false, negCum: false, negProp: true,
+    sp1: 72.0, pvInit: 75.0, ambient: 78.0, plantGain: -9.0, tau: 15, spStepTick: 45, sp2: 71.0, distTick: 70, distAmt: 2.5
+  },
+  {
+    id: 'plc_heat',
+    label: '🔥 Heating / CCU PLC',
+    sub: '69°F → 72°F target',
+    unit: '°F',
+    engine: 'CCU_GENERIC_PI',
+    compare: 'SN_GENERIC_PI',
+    kp: 0.5, ki: 0.5, pSpread: 2.0, iTimeout: 30, tickSec: 60, intScale: 10,
+    minOut: 0, maxOut: 100, invert: false, midpoint: false, negCum: true, negProp: true,
+    sp1: 72.0, pvInit: 69.0, ambient: 66.0, plantGain: 10.0, tau: 12, spStepTick: 40, sp2: 73.0, distTick: 65, distAmt: -2.0
+  },
+  {
+    id: 'bypass_damper',
+    label: '💨 Bypass Pressure',
+    sub: '1.25 → 0.80 in.wc',
+    unit: 'in.wc',
+    engine: 'CCU_CONTROL_LOOP',
+    compare: 'SN_GENERIC_PI',
+    kp: 0.5, ki: 0.5, pSpread: 0.4, iTimeout: 30, tickSec: 60, intScale: 100,
+    minOut: 0, maxOut: 100, invert: false, midpoint: false, negCum: true, negProp: true,
+    sp1: 0.80, pvInit: 1.25, ambient: 1.40, plantGain: -1.1, tau: 8, spStepTick: 35, sp2: 0.70, distTick: 60, distAmt: 0.35
+  },
+  {
+    id: 'vav_cfm',
+    label: '🌀 VAV TrueCFM',
+    sub: '200 → 450 CFM',
+    unit: 'CFM',
+    engine: 'CCU_CONTROL_LOOP',
+    compare: 'SN_VAV_PI',
+    kp: 0.5, ki: 0.5, pSpread: 200, iTimeout: 30, tickSec: 60, intScale: 1,
+    minOut: 0, maxOut: 100, invert: false, midpoint: false, negCum: true, negProp: true,
+    sp1: 450, pvInit: 200, ambient: 100, plantGain: 650, tau: 5, spStepTick: 30, sp2: 550, distTick: 60, distAmt: -120
+  },
+  {
+    id: 'cm4_sat_cool',
+    label: '🧊 CM4 AdvAHU SAT',
+    sub: '62°F → 55°F (1s C loop)',
+    unit: '°F',
+    engine: 'CM4_PICONTROL',
+    compare: 'CCU_CONTROL_LOOP',
+    kp: 0.5, ki: 0.5, pSpread: 2.0, iTimeout: 15, tickSec: 1, intScale: 10,
+    minOut: 0, maxOut: 100, invert: true, midpoint: false, negCum: false, negProp: true,
+    sp1: 55.0, pvInit: 62.0, ambient: 68.0, plantGain: -18.0, tau: 10, spStepTick: 40, sp2: 53.0, distTick: 65, distAmt: 4.0
+  },
+  {
+    id: 'dab_midpoint',
+    label: '⚖️ DAB Midpoint Damper',
+    sub: '40–80% damper balance',
+    unit: '°F',
+    engine: 'SN_DAB_PI',
+    compare: 'CCU_GENERIC_PI',
+    kp: 0.5, ki: 0.5, pSpread: 2.0, iTimeout: 30, tickSec: 60, intScale: 10,
+    minOut: 40, maxOut: 80, invert: false, midpoint: true, negCum: true, negProp: true,
+    sp1: 72.0, pvInit: 74.5, ambient: 76.0, plantGain: -8.0, tau: 12, spStepTick: 45, sp2: 71.0, distTick: 70, distAmt: 2.0
+  },
+  {
+    id: 'system_pi',
+    label: '🏢 System DAB/VAV PI',
+    sub: 'Load 2.2 → 0 target',
+    unit: '°F',
+    engine: 'CCU_SYSTEM_PI',
+    compare: 'NONE',
+    kp: 0.5, ki: 0.5, pSpread: 2.0, iTimeout: 15, tickSec: 60, intScale: 10,
+    minOut: 0, maxOut: 100, invert: true, midpoint: false, negCum: false, negProp: true,
+    sp1: 0.0, pvInit: 2.2, ambient: 3.0, plantGain: -4.5, tau: 10, spStepTick: 40, sp2: 0.0, distTick: 60, distAmt: 1.5
+  },
+  {
+    id: 'sn_lighting',
+    label: '💡 SmartNode Lighting',
+    sub: '220 → 500 lux',
+    unit: 'lux',
+    engine: 'SN_LIGHTING_PI',
+    compare: 'NONE',
+    kp: 0.3, ki: 0.7, pSpread: 500, iTimeout: 15, tickSec: 1, intScale: 1,
+    minOut: 0, maxOut: 100, invert: false, midpoint: false, negCum: true, negProp: true,
+    sp1: 500, pvInit: 220, ambient: 150, plantGain: 550, tau: 6, spStepTick: 35, sp2: 700, distTick: 65, distAmt: -150
+  }
+];
+
+// =============================================================================
+// 2. PURE SIMULATION CORE (Testable in Node.js via vm)
+// =============================================================================
+function clampVal(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function truncDiv(a, b) { return b === 0 ? 0 : Math.trunc(a / b); }
+function toInt16(v) { const n = (v | 0) & 0xffff; return n >= 0x8000 ? n - 0x10000 : n; }
+function toInt8(v) { const n = (v | 0) & 0xff; return n >= 0x80 ? n - 0x100 : n; }
+
+function createControllerState(engineId) {
+  return {
+    engineId,
+    cumulativeError: 0,
+    integralError: 0,
+    proportionalError: 0,
+    error: 0,
+    limitedError: 0,
+    controlVariable: 0,
+    relay1: false,
+    relay2: false,
+    tick: 0
+  };
+}
+
+function stepPiEngine(state, sp, pv, cfg) {
+  const engineId = state.engineId;
+  const kp = Number(cfg.kp) || 0;
+  const ki = Number(cfg.ki) || 0;
+  const pSpread = Math.max(1e-6, Number(cfg.pSpread) || 1);
+  const iTimeout = Math.max(1, Math.round(Number(cfg.iTimeout) || 1));
+  const scale = Math.max(1, Math.round(Number(cfg.intScale) || 1));
+  const minOut = Number(cfg.minOut ?? 0);
+  const maxOut = Number(cfg.maxOut ?? 100);
+  const invert = Boolean(cfg.invert);
+  const midpoint = Boolean(cfg.midpoint);
+  const allowNegCum = Boolean(cfg.allowNegCum);
+  const allowNegProp = Boolean(cfg.allowNegProp);
+  const quirks = Boolean(cfg.firmwareQuirks);
+
+  let error = 0, limitedError = 0, propTerm = 0, intTerm = 0, cv = 0;
+  let rawOutputPct = 0, outputPct = 0, pContribPct = 0, iContribPct = 0, note = '';
+
+  if (engineId === 'CCU_GENERIC_PI' || engineId === 'CCU_CONTROL_LOOP') {
+    error = invert ? (pv - sp) : (sp - pv);
+    limitedError = clampVal(error, -pSpread, pSpread);
+    const effectiveAllowNegProp = (quirks && engineId === 'CCU_GENERIC_PI') ? true : allowNegProp;
+    const effectiveAllowNegCum = (quirks && engineId === 'CCU_GENERIC_PI' && !allowNegProp) ? false : allowNegCum;
+
+    propTerm = effectiveAllowNegProp ? (limitedError * kp) : Math.max(limitedError * kp, 0);
+    intTerm = limitedError * ki;
+    state.cumulativeError = effectiveAllowNegCum
+      ? (state.cumulativeError + intTerm / iTimeout)
+      : (state.cumulativeError > 0 ? state.cumulativeError + intTerm / iTimeout : intTerm / iTimeout);
+
+    const intLimit = pSpread * ki;
+    state.cumulativeError = clampVal(state.cumulativeError, -intLimit, intLimit);
+    cv = propTerm + state.cumulativeError;
+
+    const factor = midpoint ? 50 : 100;
+    pContribPct = (propTerm * factor) / pSpread;
+    iContribPct = (state.cumulativeError * factor) / pSpread;
+
+    if (engineId === 'CCU_GENERIC_PI') {
+      rawOutputPct = midpoint ? (50 + (cv * 50) / pSpread) : (cv * 100) / pSpread;
+      outputPct = midpoint ? clampVal(rawOutputPct, 0, 100) : (rawOutputPct < 0 ? 0 : Math.min(rawOutputPct, 100));
+      if (quirks && !allowNegProp) note = 'CCU setter quirk active (negProp=false mutated negCum)';
+    } else {
+      rawOutputPct = midpoint ? (50 + (cv * 50) / pSpread) : Math.min((cv * 100) / pSpread, 100);
+      outputPct = clampVal(rawOutputPct, 0, 100);
+    }
+  } else if (engineId === 'CCU_SYSTEM_PI') {
+    error = invert ? (pv - sp) : (sp - pv);
+    limitedError = clampVal(error, -pSpread, pSpread);
+    propTerm = limitedError * kp;
+    intTerm = limitedError * ki;
+    state.cumulativeError = state.cumulativeError >= 0
+      ? (state.cumulativeError + intTerm / iTimeout)
+      : (intTerm / iTimeout);
+    const intLimit = pSpread * ki;
+    state.cumulativeError = clampVal(state.cumulativeError, -intLimit, intLimit);
+    cv = propTerm + state.cumulativeError;
+    pContribPct = (propTerm * 100) / pSpread;
+    iContribPct = (state.cumulativeError * 100) / pSpread;
+    rawOutputPct = (cv * 100) / pSpread;
+    outputPct = clampVal(rawOutputPct, 0, 100);
+  } else if (engineId === 'CM4_PICONTROL') {
+    const spInt = Math.round(sp * scale);
+    const pvInt = Math.round(pv * scale);
+    const pSpreadInt = Math.max(1, Math.round(pSpread * scale));
+    const kpInt = Math.round(kp * 100);
+    const kiInt = Math.round(ki * 100);
+
+    error = invert ? (pvInt - spInt) : (spInt - pvInt);
+    limitedError = clampVal(error, -pSpreadInt, pSpreadInt);
+    const errorPct = truncDiv(limitedError * 100, pSpreadInt);
+    propTerm = errorPct * kpInt;
+    state.cumulativeError = state.cumulativeError + truncDiv(errorPct * kiInt, iTimeout);
+    const intLimit = kiInt * 100;
+    if (state.cumulativeError > intLimit) state.cumulativeError = intLimit;
+    else if (state.cumulativeError < 0) state.cumulativeError = 0;
+
+    const rawSum = propTerm + state.cumulativeError;
+    cv = (rawSum % 100) >= 50 ? truncDiv(rawSum, 100) + 1 : truncDiv(rawSum, 100);
+    if (cv < 0) cv = 0;
+    pContribPct = propTerm / 100;
+    iContribPct = state.cumulativeError / 100;
+    rawOutputPct = cv;
+    outputPct = clampVal(cv, 0, 100);
+    intTerm = state.cumulativeError;
+  } else if (engineId === 'SN_GENERIC_PI') {
+    const spInt = Math.round(sp * scale);
+    const pvInt = Math.round(pv * scale);
+    const pSpreadInt = Math.max(1, Math.round(pSpread * scale));
+    const kpInt = Math.round(kp * 100);
+    const kiInt = Math.round(ki * 100);
+    const tickSec = Math.max(1, Math.round(Number(cfg.tickSec) || 30));
+    const intervalFactor = Math.max(1, Math.round(60 / tickSec));
+
+    error = invert ? (spInt - pvInt) : (pvInt - spInt);
+    limitedError = clampVal(error, -pSpreadInt, pSpreadInt);
+    if (quirks && limitedError === 0) {
+      state.cumulativeError = 0;
+      note = 'Zero-error quirk wiped IntegralError';
+    }
+    const propInc = toInt16(truncDiv(limitedError * 100, pSpreadInt));
+    const denom = Math.max(1, iTimeout * intervalFactor);
+    state.cumulativeError = toInt16(state.cumulativeError + truncDiv(limitedError * 100, denom));
+    if (state.cumulativeError > 0 && state.cumulativeError > pSpreadInt * 100) state.cumulativeError = pSpreadInt * 100;
+    if (state.cumulativeError < 0 && midpoint && state.cumulativeError < -pSpreadInt * 100) state.cumulativeError = -pSpreadInt * 100;
+    if (limitedError < 0 && !midpoint) state.cumulativeError = 0;
+
+    const intInc = toInt16(truncDiv(state.cumulativeError, pSpreadInt));
+    propTerm = propInc;
+    intTerm = intInc;
+
+    let piOut;
+    if (quirks) {
+      const pPart = Math.trunc(((propInc & 0xffff) * kpInt) / 100);
+      const iPart = Math.trunc(((intInc & 0xffff) * kiInt) / 100);
+      piOut = toInt8(pPart + iPart);
+      if (propInc < 0 || intInc < 0) note = (note ? note + '; ' : '') + 'uint16 cast wrap active';
+    } else {
+      piOut = truncDiv(propInc * kpInt, 100) + truncDiv(intInc * kiInt, 100);
+    }
+    pContribPct = truncDiv(propInc * kpInt, 100) * (midpoint ? 0.5 : 1);
+    iContribPct = truncDiv(intInc * kiInt, 100) * (midpoint ? 0.5 : 1);
+    if (midpoint) piOut = 50 + truncDiv(piOut, 2);
+    rawOutputPct = piOut;
+    cv = piOut;
+    outputPct = clampVal(piOut, 0, 100);
+  } else if (engineId === 'SN_VAV_PI') {
+    const spInt = Math.round(sp * scale);
+    const pvInt = Math.round(pv * scale);
+    const pSpreadInt = Math.max(1, Math.round(pSpread * scale));
+    const kpInt = Math.round(kp * 100);
+    const kiInt = Math.round(ki * 100);
+    const tickSec = Math.max(1, Math.round(Number(cfg.tickSec) || 1));
+    const intervalFactor = Math.max(1, Math.round(60 / tickSec));
+
+    error = invert ? (pvInt - spInt) : (spInt - pvInt);
+    limitedError = clampVal(error, -pSpreadInt, pSpreadInt);
+    const propInc = truncDiv(limitedError * 100, pSpreadInt);
+    state.cumulativeError = clampVal(
+      state.cumulativeError + truncDiv(limitedError * 100, Math.max(1, iTimeout * intervalFactor)),
+      0, pSpreadInt * 100
+    );
+    const intInc = truncDiv(state.cumulativeError, pSpreadInt);
+    propTerm = truncDiv(propInc * kpInt, 100);
+    intTerm = truncDiv(intInc * kiInt, 100);
+    pContribPct = propTerm;
+    iContribPct = intTerm;
+    cv = propTerm + intTerm;
+    rawOutputPct = cv;
+    outputPct = clampVal(cv, 0, 100);
+  } else if (engineId === 'SN_DAB_PI') {
+    const spInt = Math.round(sp * scale);
+    const pvInt = Math.round(pv * scale);
+    const pSpreadInt = Math.max(1, Math.round(pSpread * scale));
+    const kpInt = Math.round(kp * 100);
+    const kiInt = Math.round(ki * 100);
+    const damperRange = Math.max(2, Math.round(maxOut - minOut));
+    const halfRange = truncDiv(damperRange, 2);
+    const damperMidpoint = halfRange + Math.round(minOut);
+
+    error = invert ? (spInt - pvInt) : (pvInt - spInt);
+    limitedError = clampVal(error, -pSpreadInt, pSpreadInt);
+    const lastIntInc = truncDiv(state.cumulativeError * halfRange, Math.max(1, iTimeout * 10));
+    const lastIntPos = damperMidpoint + lastIntInc;
+    if (state.cumulativeError >= 0 && limitedError > 0) {
+      if (lastIntPos < maxOut) state.cumulativeError += limitedError;
+    } else if (state.cumulativeError <= 0 && limitedError < 0) {
+      if (lastIntPos > minOut) state.cumulativeError += limitedError;
+    } else {
+      state.cumulativeError = 0;
+    }
+
+    const propInc = truncDiv(limitedError * halfRange, pSpreadInt);
+    const intInc = truncDiv(state.cumulativeError * halfRange, Math.max(1, iTimeout * 10));
+    const propPos = damperMidpoint + propInc;
+    const intPos = damperMidpoint + intInc;
+    const damperPos = truncDiv(propPos * kpInt + intPos * kiInt, 100);
+
+    propTerm = propInc;
+    intTerm = intInc;
+    cv = damperPos;
+    pContribPct = damperRange > 0 ? (propInc * kpInt) / damperRange : 0;
+    iContribPct = damperRange > 0 ? (intInc * kiInt) / damperRange : 0;
+    rawOutputPct = damperRange > 0 ? ((damperPos - minOut) * 100) / damperRange : 0;
+    outputPct = clampVal(rawOutputPct, 0, 100);
+  } else if (engineId === 'SN_LIGHTING_PI') {
+    const dynRange = clampVal(sp, 100, 2000);
+    error = invert ? (pv - sp) : (sp - pv);
+    limitedError = clampVal(error, -dynRange, dynRange);
+    state.cumulativeError = clampVal(state.cumulativeError + limitedError / iTimeout, -dynRange, dynRange);
+    propTerm = limitedError * kp;
+    intTerm = state.cumulativeError * ki;
+    cv = propTerm + intTerm;
+    pContribPct = (propTerm * 100) / dynRange;
+    iContribPct = (intTerm * 100) / dynRange;
+    rawOutputPct = (cv * 100) / dynRange;
+    outputPct = clampVal(rawOutputPct, 0, 100);
+  }
+
+  const mappedAnalog = (engineId === 'SN_DAB_PI')
+    ? clampVal(cv, minOut, maxOut)
+    : minOut + (outputPct / 100) * (maxOut - minOut);
+
+  if (cfg.relay1Enable) {
+    if (outputPct >= cfg.r1On) state.relay1 = true;
+    else if (state.relay1 && outputPct <= cfg.r1Off) state.relay1 = false;
+  } else state.relay1 = false;
+
+  if (cfg.relay2Enable) {
+    if (outputPct >= cfg.r2On) state.relay2 = true;
+    else if (state.relay2 && outputPct <= cfg.r2Off) state.relay2 = false;
+  } else state.relay2 = false;
+
+  state.error = error;
+  state.limitedError = limitedError;
+  state.proportionalError = propTerm;
+  state.integralError = intTerm;
+  state.controlVariable = cv;
+
+  const row = {
+    tick: state.tick,
+    timeSec: state.tick * (Number(cfg.tickSec) || 60),
+    sp, pv, error, limitedError,
+    pTerm: propTerm, iTerm: intTerm, cumulativeError: state.cumulativeError, cv,
+    pContribPct, iContribPct, rawOutputPct, outputPct, mappedAnalog,
+    relay1: state.relay1, relay2: state.relay2, note
+  };
+  state.tick += 1;
+  return row;
+}
+
+function explainCyclePlainEnglish(row, cfg) {
+  const diff = row.pv - row.sp;
+  const dirWord = Math.abs(diff) < 1e-4
+    ? 'At target'
+    : (diff > 0 ? `${diff.toFixed(2)} above target` : `${Math.abs(diff).toFixed(2)} below target`);
+  const baseText = cfg.midpoint ? `50% midpoint + ` : '';
+  const summary = `Sensor is ${dirWord}. ${baseText}P contributes ${row.pContribPct.toFixed(1)}% and I memory adds ${row.iContribPct.toFixed(1)}% → Output = ${row.outputPct.toFixed(1)}% (Analog ${row.mappedAnalog.toFixed(1)}%).`;
+  return row.note ? `${summary} (${row.note})` : summary;
+}
+
+function runClosedLoopSimulation(cfg, plant) {
+  const totalTicks = clampVal(Math.round(plant.totalTicks || 90), 5, 500);
+  const deadtime = clampVal(Math.round(plant.deadtime || 0), 0, 15);
+  const tau = Math.max(1, Number(plant.tau) || 10);
+  const primaryState = createControllerState(cfg.primaryEngine);
+  const compareState = (cfg.compareEngine && cfg.compareEngine !== 'NONE')
+    ? createControllerState(cfg.compareEngine) : null;
+
+  let pv = Number(plant.pvInit);
+  const ambient = Number(plant.ambient);
+  const outputBuffer = Array(deadtime + 1).fill(0);
+  const rows = [], compareRows = [];
+
+  for (let t = 0; t < totalTicks; t++) {
+    const sp = (plant.spStepTick > 0 && t >= plant.spStepTick) ? Number(plant.sp2) : Number(plant.sp1);
+    const disturbance = (plant.distTick > 0 && t >= plant.distTick) ? Number(plant.distAmt) : 0;
+    const pRow = stepPiEngine(primaryState, sp, pv, cfg);
+    rows.push(pRow);
+    if (compareState) compareRows.push(stepPiEngine(compareState, sp, pv, cfg));
+
+    outputBuffer.push(pRow.outputPct / 100);
+    const delayedActuator = outputBuffer.shift();
+    const targetEq = ambient + disturbance + delayedActuator * Number(plant.plantGain);
+    pv = pv + (targetEq - pv) / tau;
+  }
+  return { rows, compareRows };
+}
+
+function generateOpenLoopSeries(ol) {
+  const n = clampVal(Math.round(ol.ticks || 60), 5, 500);
+  const sp = Number(ol.sp), pvStart = Number(ol.pvStart), pvPeak = Number(ol.pvPeak);
+  const period = Math.max(2, Math.round(ol.period || 10));
+  const series = [];
+  for (let t = 0; t < n; t++) {
+    let pv = pvStart;
+    if (ol.shape === 'step') pv = t >= period ? pvPeak : pvStart;
+    else if (ol.shape === 'ramp') pv = pvStart + ((pvPeak - pvStart) * t) / Math.max(1, n - 1);
+    else if (ol.shape === 'sine') pv = (pvStart + pvPeak) / 2 + ((pvPeak - pvStart) / 2) * Math.sin((2 * Math.PI * t) / period);
+    else if (ol.shape === 'pulse') pv = (t >= period && t < period * 3) ? pvPeak : pvStart;
+    else if (ol.shape === 'zeroCross') {
+      const half = Math.max(1, Math.floor(period / 2));
+      const amp = Math.abs(pvPeak - sp);
+      pv = (Math.floor(t / half) % 2 === 0) ? (sp + amp) : (sp - amp);
+    }
+    series.push({ sp, pv });
+  }
+  return series;
+}
+
+function runSeriesSimulation(cfg, series) {
+  const primaryState = createControllerState(cfg.primaryEngine);
+  const compareState = (cfg.compareEngine && cfg.compareEngine !== 'NONE')
+    ? createControllerState(cfg.compareEngine) : null;
+  const rows = [], compareRows = [];
+  for (const pt of series) {
+    rows.push(stepPiEngine(primaryState, pt.sp, pt.pv, cfg));
+    if (compareState) compareRows.push(stepPiEngine(compareState, pt.sp, pt.pv, cfg));
+  }
+  return { rows, compareRows };
+}
+
+function parseReplayInput(text) {
+  const lines = String(text || '').split(/\r?\n/);
+  const series = [];
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const plcMatch = line.match(/processVariable:\s*([-+]?\d+(?:\.\d+)?)\s*,\s*targetValue:\s*([-+]?\d+(?:\.\d+)?)/i);
+    if (plcMatch) { series.push({ pv: parseFloat(plcMatch[1]), sp: parseFloat(plcMatch[2]) }); continue; }
+    const snMatch = line.match(/target\s*=\s*([-+]?\d+(?:\.\d+)?)\s+measured\s*=\s*([-+]?\d+(?:\.\d+)?)/i);
+    if (snMatch) { series.push({ sp: parseFloat(snMatch[1]), pv: parseFloat(snMatch[2]) }); continue; }
+    const parts = line.split(/[,\t;]+/).map(s => s.trim()).filter(Boolean);
+    if (parts.length >= 2) {
+      const nums = parts.map(Number);
+      if (nums.length >= 3 && Number.isFinite(nums[0]) && Number.isFinite(nums[1]) && Number.isFinite(nums[2])) series.push({ sp: nums[1], pv: nums[2] });
+      else if (Number.isFinite(nums[0]) && Number.isFinite(nums[1])) series.push({ sp: nums[0], pv: nums[1] });
+    }
+  }
+  return series;
+}
+
+function computeSimulationMetrics(rows, pSpread) {
+  if (!rows || rows.length === 0) {
+    return { finalOut: 0, peakOut: 0, finalError: 0, maxAbsError: 0, saturationTicks: 0, relay1Transitions: 0, settlingTick: null, overshootPct: 0 };
+  }
+  let peakOut = -Infinity, maxAbsError = 0, saturationTicks = 0, relay1Transitions = 0, settlingTick = null;
+  const band = Math.max(1e-6, Number(pSpread) * 0.1);
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    if (r.outputPct > peakOut) peakOut = r.outputPct;
+    maxAbsError = Math.max(maxAbsError, Math.abs(r.sp - r.pv));
+    if (r.outputPct >= 99.9 || r.outputPct <= 0.1) saturationTicks++;
+    if (i > 0 && r.relay1 !== rows[i - 1].relay1) relay1Transitions++;
+  }
+  for (let i = rows.length - 1; i >= 0; i--) {
+    if (Math.abs(rows[i].sp - rows[i].pv) > band) { settlingTick = i + 1 < rows.length ? i + 1 : null; break; }
+    if (i === 0) settlingTick = 0;
+  }
+  const last = rows[rows.length - 1];
+  const initialSign = Math.sign(rows[0].sp - rows[0].pv);
+  let maxOvershoot = 0;
+  if (initialSign !== 0) {
+    for (const r of rows) {
+      const err = r.sp - r.pv;
+      if (Math.sign(err) === -initialSign) maxOvershoot = Math.max(maxOvershoot, Math.abs(err));
+    }
+  }
+  const initStep = Math.abs(rows[0].sp - rows[0].pv);
+  return {
+    finalOut: last.outputPct, peakOut, finalError: last.sp - last.pv, maxAbsError,
+    saturationTicks, relay1Transitions, settlingTick,
+    overshootPct: initStep > 1e-6 ? (maxOvershoot / initStep) * 100 : 0
+  };
+}
+
+function buildCsvExport(rows, compareRows) {
+  const hasCompare = compareRows && compareRows.length === rows.length;
+  const headers = [
+    'tick', 'timeSec', 'sp', 'pv', 'error', 'limitedError',
+    'pTerm', 'iTerm', 'cumulativeError', 'cv', 'outputPct', 'mappedAnalog', 'relay1', 'relay2', 'note'
+  ];
+  if (hasCompare) headers.push('compareOutputPct', 'outputDeltaPct');
+  const lines = [headers.join(',')];
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    const cols = [
+      r.tick, r.timeSec, r.sp.toFixed(4), r.pv.toFixed(4), r.error.toFixed(4), r.limitedError.toFixed(4),
+      r.pTerm.toFixed(4), r.iTerm.toFixed(4), r.cumulativeError.toFixed(4), r.cv.toFixed(4),
+      r.outputPct.toFixed(2), r.mappedAnalog.toFixed(2), r.relay1 ? 1 : 0, r.relay2 ? 1 : 0,
+      `"${(r.note || '').replace(/"/g, '""')}"`
+    ];
+    if (hasCompare) cols.push(compareRows[i].outputPct.toFixed(2), (r.outputPct - compareRows[i].outputPct).toFixed(2));
+    lines.push(cols.join(','));
+  }
+  return lines.join('\n');
+}
+
+// =============================================================================
+// 3. UI STATE, SUITE THEME SYNC & CHARTS
+// =============================================================================
+let simMode = 'interactive';
+let currentResult = { rows: [], compareRows: [] };
+let selectedTickIdx = 0;
+let interactivePrimary = null;
+let interactiveCompare = null;
+let interactiveRows = [];
+let interactiveCompareRows = [];
+let toastTimer = null;
+
+const $ = (id) => document.getElementById(id);
+
+function showToast(msg) {
+  const el = $('toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+}
+
+function getSavedSuiteTheme() {
+  try { return localStorage.getItem('75f_theme') || 'dark'; } catch (e) { return 'dark'; }
+}
+
+function applySuiteTheme(theme) {
+  const isDark = theme !== 'light';
+  document.body.setAttribute('data-theme', isDark ? 'dark' : 'light');
+  const icon = $('theme-icon');
+  if (icon) icon.textContent = isDark ? '🌙' : '☀️';
+}
+
+function readConfigFromUI() {
+  return {
+    primaryEngine: $('primaryEngine').value,
+    compareEngine: $('compareEngine').value,
+    kp: parseFloat($('kpInput').value) || 0,
+    ki: parseFloat($('kiInput').value) || 0,
+    pSpread: parseFloat($('pSpreadInput').value) || 1,
+    iTimeout: parseInt($('iTimeoutInput').value, 10) || 15,
+    tickSec: parseInt($('tickSecInput').value, 10) || 60,
+    intScale: parseInt($('intScaleInput').value, 10) || 10,
+    minOut: parseFloat($('minOutInput').value) || 0,
+    maxOut: parseFloat($('maxOutInput').value) || 100,
+    invert: $('chkInvert').checked,
+    midpoint: $('chkMidpoint').checked,
+    allowNegCum: $('chkNegCumErr').checked,
+    allowNegProp: $('chkNegPropErr').checked,
+    firmwareQuirks: $('chkFirmwareQuirks').checked,
+    relay1Enable: $('chkRelay1').checked,
+    r1On: parseFloat($('r1OnInput').value) || 0,
+    r1Off: parseFloat($('r1OffInput').value) || 0,
+    relay2Enable: $('chkRelay2').checked,
+    r2On: parseFloat($('r2OnInput').value) || 0,
+    r2Off: parseFloat($('r2OffInput').value) || 0
+  };
+}
+
+function updateEngineUIHints() {
+  const cfg = readConfigFromUI();
+  const eng = PI_ENGINES[cfg.primaryEngine];
+  const badge = $('activeRepoBadge');
+  badge.textContent = eng.repoLabel;
+  badge.className = 'badge ' + eng.badgeClass;
+
+  $('engineDescHelp').textContent = eng.description;
+  $('kpNativeHint').textContent = `${cfg.kp.toFixed(2)} (${Math.round(cfg.kp * 100)}%)`;
+  $('kiNativeHint').textContent = `${cfg.ki.toFixed(2)} (${Math.round(cfg.ki * 100)}%)`;
+  $('pSpreadHint').textContent = eng.isIntegerC ? `±${cfg.pSpread} (int=${Math.round(cfg.pSpread * cfg.intScale)})` : `±${cfg.pSpread}`;
+  $('tickIntervalLabel').textContent = `${cfg.tickSec}s/tick`;
+
+  const cmpEng = PI_ENGINES[cfg.compareEngine];
+  $('compareStatusLabel').textContent = cmpEng ? `Comparing vs ${cmpEng.repoLabel}` : 'Single engine';
+}
+
+function applyPreset(preset) {
+  $('primaryEngine').value = preset.engine;
+  $('compareEngine').value = preset.compare;
+  $('kpInput').value = preset.kp;
+  $('kiInput').value = preset.ki;
+  $('pSpreadInput').value = preset.pSpread;
+  $('iTimeoutInput').value = preset.iTimeout;
+  $('tickSecInput').value = preset.tickSec;
+  $('intScaleInput').value = preset.intScale;
+  $('minOutInput').value = preset.minOut;
+  $('maxOutInput').value = preset.maxOut;
+  $('chkInvert').checked = preset.invert;
+  $('chkMidpoint').checked = preset.midpoint;
+  $('chkNegCumErr').checked = preset.negCum;
+  $('chkNegPropErr').checked = preset.negProp;
+
+  $('clSp1').value = preset.sp1;
+  $('clPvInit').value = preset.pvInit;
+  $('clAmbient').value = preset.ambient;
+  $('clPlantGain').value = preset.plantGain;
+  $('clTau').value = preset.tau;
+  $('clSpStepTick').value = preset.spStepTick;
+  $('clSp2').value = preset.sp2;
+  $('clDistTick').value = preset.distTick;
+  $('clDistAmt').value = preset.distAmt;
+
+  $('olSp').value = preset.sp1;
+  $('olPvStart').value = preset.sp1;
+  $('olPvPeak').value = preset.pvInit;
+
+  $('intSp').value = preset.sp1;
+  $('intSpBadge').textContent = preset.sp1;
+  $('intPv').value = preset.pvInit;
+  $('intPvBadge').textContent = preset.pvInit;
+  const span = Math.max(5, Math.abs(preset.pvInit - preset.sp1) * 4, preset.pSpread * 5);
+  $('intPvSlider').min = (preset.sp1 - span).toFixed(2);
+  $('intPvSlider').max = (preset.sp1 + span).toFixed(2);
+  $('intPvSlider').step = preset.pSpread < 1 ? '0.02' : '0.1';
+  $('intPvSlider').value = preset.pvInit;
+
+  document.querySelectorAll('.preset-card').forEach(el => {
+    el.classList.toggle('active', el.dataset.preset === preset.id);
+  });
+
+  resetInteractive();
+  if (simMode === 'interactive') stepInteractive(5);
+  else runSimulation();
+}
+
+function resetInteractive() {
+  const cfg = readConfigFromUI();
+  interactivePrimary = createControllerState(cfg.primaryEngine);
+  interactiveCompare = (cfg.compareEngine !== 'NONE') ? createControllerState(cfg.compareEngine) : null;
+  interactiveRows = [];
+  interactiveCompareRows = [];
+}
+
+function stepInteractive(count) {
+  const cfg = readConfigFromUI();
+  if (!interactivePrimary || interactivePrimary.engineId !== cfg.primaryEngine) resetInteractive();
+  const sp = parseFloat($('intSp').value) || 0;
+  const pv = parseFloat($('intPv').value) || 0;
+  for (let i = 0; i < count; i++) {
+    interactiveRows.push(stepPiEngine(interactivePrimary, sp, pv, cfg));
+    if (interactiveCompare) interactiveCompareRows.push(stepPiEngine(interactiveCompare, sp, pv, cfg));
+  }
+  currentResult = { rows: interactiveRows, compareRows: interactiveCompareRows };
+  selectedTickIdx = Math.max(0, interactiveRows.length - 1);
+  updateEngineUIHints();
+  renderAll();
+}
+
+function runSimulation() {
+  updateEngineUIHints();
+  const cfg = readConfigFromUI();
+
+  if (simMode === 'closed') {
+    currentResult = runClosedLoopSimulation(cfg, {
+      totalTicks: parseInt($('clTicks').value, 10) || 90,
+      sp1: parseFloat($('clSp1').value) || 0,
+      pvInit: parseFloat($('clPvInit').value) || 0,
+      ambient: parseFloat($('clAmbient').value) || 0,
+      plantGain: parseFloat($('clPlantGain').value) || 0,
+      tau: parseFloat($('clTau').value) || 10,
+      spStepTick: parseInt($('clSpStepTick').value, 10) || 0,
+      sp2: parseFloat($('clSp2').value) || 0,
+      distTick: parseInt($('clDistTick').value, 10) || 0,
+      distAmt: parseFloat($('clDistAmt').value) || 0,
+      deadtime: parseInt($('clDeadtime').value, 10) || 0
+    });
+  } else if (simMode === 'open') {
+    currentResult = runSeriesSimulation(cfg, generateOpenLoopSeries({
+      shape: $('olShape').value,
+      ticks: parseInt($('olTicks').value, 10) || 60,
+      sp: parseFloat($('olSp').value) || 0,
+      pvStart: parseFloat($('olPvStart').value) || 0,
+      pvPeak: parseFloat($('olPvPeak').value) || 0,
+      period: parseInt($('olPeriod').value, 10) || 10
+    }));
+  } else if (simMode === 'interactive') {
+    if (interactiveRows.length === 0) { stepInteractive(5); return; }
+    currentResult = { rows: interactiveRows, compareRows: interactiveCompareRows };
+  } else if (simMode === 'replay') {
+    const series = parseReplayInput($('replayText').value);
+    currentResult = series.length ? runSeriesSimulation(cfg, series) : { rows: [], compareRows: [] };
+  }
+
+  selectedTickIdx = Math.max(0, currentResult.rows.length - 1);
+  renderAll();
+}
+
+function makeSvgEl(tag, attrs = {}) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+  return el;
+}
+
+function renderLineChart(svgId, tooltipId, boxId, spec) {
+  const svg = $(svgId), tooltip = $(tooltipId), box = $(boxId);
+  svg.innerHTML = '';
+  const rows = currentResult.rows;
+  if (!rows || rows.length === 0) {
+    svg.appendChild(makeSvgEl('text', { x: 350, y: 120, 'text-anchor': 'middle', fill: '#64748b', 'font-size': 13 }))
+      .textContent = 'No simulation data — click "Run 1 Cycle" or choose a mode above';
+    return;
+  }
+
+  const W = 700, H = 240, pad = { l: 48, r: 16, t: 14, b: 28 };
+  const plotW = W - pad.l - pad.r, plotH = H - pad.t - pad.b;
+
+  let yMin = spec.fixedMin ?? Infinity, yMax = spec.fixedMax ?? -Infinity;
+  if (spec.fixedMin === undefined || spec.fixedMax === undefined) {
+    for (const s of spec.series) for (const v of s.values) if (Number.isFinite(v)) { yMin = Math.min(yMin, v); yMax = Math.max(yMax, v); }
+    if (spec.band) {
+      for (const v of spec.band.upper) yMax = Math.max(yMax, v);
+      for (const v of spec.band.lower) yMin = Math.min(yMin, v);
+    }
+    if (!Number.isFinite(yMin) || !Number.isFinite(yMax)) { yMin = 0; yMax = 1; }
+    if (Math.abs(yMax - yMin) < 1e-6) { yMin -= 1; yMax += 1; }
+    const padY = (yMax - yMin) * 0.12;
+    yMin -= padY; yMax += padY;
+  }
+
+  const xOf = (i) => rows.length === 1 ? pad.l + plotW / 2 : pad.l + (i / (rows.length - 1)) * plotW;
+  const yOf = (v) => pad.t + plotH - ((v - yMin) / (yMax - yMin)) * plotH;
+
+  for (let i = 0; i <= 4; i++) {
+    const val = yMin + (i / 4) * (yMax - yMin), y = yOf(val);
+    svg.appendChild(makeSvgEl('line', { x1: pad.l, y1: y, x2: W - pad.r, y2: y, stroke: 'var(--grid-line)', 'stroke-width': 1 }));
+    const lbl = makeSvgEl('text', { x: pad.l - 6, y: y + 4, 'text-anchor': 'end', fill: '#64748b', 'font-size': 10.5 });
+    lbl.textContent = Math.abs(val) >= 100 ? val.toFixed(0) : val.toFixed(1);
+    svg.appendChild(lbl);
+  }
+
+  const xStep = Math.max(1, Math.ceil(rows.length / 8));
+  for (let i = 0; i < rows.length; i += xStep) {
+    const x = xOf(i);
+    svg.appendChild(makeSvgEl('line', { x1: x, y1: pad.t, x2: x, y2: H - pad.b, stroke: 'var(--grid-line)', 'stroke-width': 1 }));
+    const lbl = makeSvgEl('text', { x, y: H - 8, 'text-anchor': 'middle', fill: '#64748b', 'font-size': 10.5 });
+    lbl.textContent = `C${rows[i].tick}`;
+    svg.appendChild(lbl);
+  }
+
+  if (spec.band) {
+    const ptsU = spec.band.upper.map((v, i) => `${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`);
+    const ptsL = spec.band.lower.map((v, i) => `${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`).reverse();
+    svg.appendChild(makeSvgEl('polygon', { points: [...ptsU, ...ptsL].join(' '), fill: 'rgba(59, 130, 246, 0.12)' }));
+  }
+
+  for (const s of spec.series) {
+    const d = s.values.map((v, i) => `${i === 0 ? 'M' : 'L'}${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`).join(' ');
+    const attrs = { d, fill: 'none', stroke: s.color, 'stroke-width': s.width || 2.2, 'stroke-linejoin': 'round' };
+    if (s.dash) attrs['stroke-dasharray'] = s.dash;
+    svg.appendChild(makeSvgEl('path', attrs));
+  }
+
+  const selIdx = clampVal(selectedTickIdx, 0, rows.length - 1);
+  const cursorLine = makeSvgEl('line', { x1: xOf(selIdx), y1: pad.t, x2: xOf(selIdx), y2: H - pad.b, stroke: '#94a3b8', 'stroke-width': 1.2, 'stroke-dasharray': '4,3' });
+  svg.appendChild(cursorLine);
+
+  const overlay = makeSvgEl('rect', { x: pad.l, y: pad.t, width: plotW, height: plotH, fill: 'transparent', cursor: 'crosshair' });
+  overlay.addEventListener('mousemove', (ev) => {
+    const rect = svg.getBoundingClientRect();
+    const relX = ((ev.clientX - rect.left) / rect.width) * W;
+    const idx = rows.length === 1 ? 0 : clampVal(Math.round(((relX - pad.l) / plotW) * (rows.length - 1)), 0, rows.length - 1);
+    cursorLine.setAttribute('x1', xOf(idx)); cursorLine.setAttribute('x2', xOf(idx));
+    tooltip.style.display = 'block';
+    tooltip.innerHTML = spec.tooltipHtml(idx);
+    const boxRect = box.getBoundingClientRect();
+    const leftPx = ev.clientX - boxRect.left + 12;
+    tooltip.style.left = (leftPx + 195 > boxRect.width ? Math.max(8, leftPx - 210) : leftPx) + 'px';
+    tooltip.style.top = '10px';
+  });
+  overlay.addEventListener('click', (ev) => {
+    const rect = svg.getBoundingClientRect();
+    const relX = ((ev.clientX - rect.left) / rect.width) * W;
+    selectedTickIdx = rows.length === 1 ? 0 : clampVal(Math.round(((relX - pad.l) / plotW) * (rows.length - 1)), 0, rows.length - 1);
+    renderPipelineAndTableHighlight();
+    renderCharts();
+  });
+  overlay.addEventListener('mouseleave', () => {
+    tooltip.style.display = 'none';
+    cursorLine.setAttribute('x1', xOf(selIdx)); cursorLine.setAttribute('x2', xOf(selIdx));
+  });
+  svg.appendChild(overlay);
+}
+
+function renderCharts() {
+  const { rows, compareRows } = currentResult;
+  const cfg = readConfigFromUI();
+  const hasCmp = compareRows && compareRows.length === rows.length;
+
+  $('legendChart1').innerHTML = `
+    <span class="legend-item"><span class="legend-swatch" style="background:#3b82f6"></span>Target (SP)</span>
+    <span class="legend-item"><span class="legend-swatch" style="background:#10b981"></span>Sensor (PV)</span>
+    <span class="legend-item"><span class="legend-swatch" style="background:rgba(59,130,246,0.35);height:8px"></span>±Proportional Spread</span>
+  `;
+  renderLineChart('chart1Svg', 'tooltip1', 'chart1Box', {
+    band: { upper: rows.map(r => r.sp + cfg.pSpread), lower: rows.map(r => r.sp - cfg.pSpread) },
+    series: [
+      { values: rows.map(r => r.sp), color: '#3b82f6', dash: '5,4', width: 1.8 },
+      { values: rows.map(r => r.pv), color: '#10b981', width: 2.4 }
+    ],
+    tooltipHtml: (i) => `<strong>Cycle ${rows[i].tick} (${rows[i].timeSec}s)</strong><br>Target: <b>${rows[i].sp.toFixed(2)}</b><br>Sensor: <b>${rows[i].pv.toFixed(2)}</b><br>Limited Err: ${rows[i].limitedError.toFixed(2)}`
+  });
+
+  $('legendChart2').innerHTML = `
+    <span class="legend-item"><span class="legend-swatch" style="background:#f59e0b"></span>Final Output %</span>
+    <span class="legend-item"><span class="legend-swatch" style="background:#8b5cf6"></span>P (Immediate %)</span>
+    <span class="legend-item"><span class="legend-swatch" style="background:#06b6d4"></span>I (Memory %)</span>
+    ${hasCmp ? '<span class="legend-item"><span class="legend-dash" style="border-color:#ec4899"></span>Compare Engine %</span>' : ''}
+  `;
+  const ch2Series = [
+    { values: rows.map(r => r.outputPct), color: '#f59e0b', width: 2.4 },
+    { values: rows.map(r => r.pContribPct), color: '#8b5cf6', width: 1.7 },
+    { values: rows.map(r => r.iContribPct), color: '#06b6d4', width: 1.7 }
+  ];
+  if (hasCmp) ch2Series.push({ values: compareRows.map(r => r.outputPct), color: '#ec4899', dash: '6,3', width: 2.0 });
+
+  renderLineChart('chart2Svg', 'tooltip2', 'chart2Box', {
+    fixedMin: Math.min(0, ...rows.map(r => Math.min(r.pContribPct, r.iContribPct))),
+    fixedMax: 105,
+    series: ch2Series,
+    tooltipHtml: (i) => {
+      const r = rows[i];
+      const cmp = hasCmp ? `<br>Compare: <b style="color:#f472b6">${compareRows[i].outputPct.toFixed(1)}%</b>` : '';
+      return `<strong>Cycle ${r.tick}</strong><br>Output: <b>${r.outputPct.toFixed(1)}%</b><br>P (Now): ${r.pContribPct.toFixed(1)}%<br>I (Memory): ${r.iContribPct.toFixed(1)}%${cmp}`;
+    }
+  });
+}
+
+function renderPipelineAndTableHighlight() {
+  const { rows, compareRows } = currentResult;
+  const cfg = readConfigFromUI();
+  if (!rows || rows.length === 0) {
+    $('selectedTickBadge').textContent = 'No cycles';
+    $('pipelineGrid').innerHTML = '';
+    $('storyBanner').textContent = 'Click "Run 1 Cycle" above to watch how the PI loop works.';
+    return;
+  }
+  const idx = clampVal(selectedTickIdx, 0, rows.length - 1);
+  const r = rows[idx];
+  const cmpRow = (compareRows && compareRows[idx]) ? compareRows[idx] : null;
+  $('selectedTickBadge').textContent = `Cycle #${r.tick} (${r.timeSec}s)`;
+
+  $('pipelineGrid').innerHTML = `
+    <div class="pipe-step">
+      <div class="pipe-step-num">Step 1 · Error</div>
+      <div class="pipe-step-val" style="color:var(--accent-cyan)">${r.limitedError.toFixed(2)}</div>
+      <div class="pipe-step-desc">Target ${r.sp.toFixed(1)} vs Sensor ${r.pv.toFixed(1)} (raw ${r.error.toFixed(2)})</div>
+    </div>
+    <div class="pipe-step">
+      <div class="pipe-step-num">Step 2 · P (Immediate)</div>
+      <div class="pipe-step-val" style="color:var(--accent-purple)">${r.pContribPct >= 0 ? '+' : ''}${r.pContribPct.toFixed(1)}%</div>
+      <div class="pipe-step-desc">Instant reaction using Kp = ${cfg.kp}</div>
+    </div>
+    <div class="pipe-step">
+      <div class="pipe-step-num">Step 3 · I (Memory)</div>
+      <div class="pipe-step-val" style="color:var(--accent-green)">${r.iContribPct >= 0 ? '+' : ''}${r.iContribPct.toFixed(1)}%</div>
+      <div class="pipe-step-desc">Accumulated over time (iTimeout = ${cfg.iTimeout})</div>
+    </div>
+    <div class="pipe-step">
+      <div class="pipe-step-num">Step 4 · Final Command</div>
+      <div class="pipe-step-val" style="color:var(--accent-amber)">${r.outputPct.toFixed(1)}%</div>
+      <div class="pipe-step-desc">Analog/Damper: ${r.mappedAnalog.toFixed(1)}% · R1:${r.relay1 ? 'ON' : 'OFF'} R2:${r.relay2 ? 'ON' : 'OFF'}</div>
+    </div>
+  `;
+
+  const cmpNote = cmpRow ? `<span class="badge badge-purple">Compare: ${cmpRow.outputPct.toFixed(1)}% (Δ ${(r.outputPct - cmpRow.outputPct).toFixed(1)}%)</span>` : '';
+  $('storyBanner').innerHTML = `<span>💡 <strong>In plain English:</strong> ${explainCyclePlainEnglish(r, cfg)}</span>${cmpNote}`;
+
+  document.querySelectorAll('#telemetryBody tr').forEach((tr, i) => tr.classList.toggle('active-row', i === idx));
+}
+
+function renderKPIs() {
+  const { rows, compareRows } = currentResult;
+  const cfg = readConfigFromUI();
+  const m = computeSimulationMetrics(rows, cfg.pSpread);
+  const hasCmp = compareRows && compareRows.length === rows.length;
+  let maxDelta = 0;
+  if (hasCmp) for (let i = 0; i < rows.length; i++) maxDelta = Math.max(maxDelta, Math.abs(rows[i].outputPct - compareRows[i].outputPct));
+
+  const cards = [
+    { label: 'Final Output', val: `${m.finalOut.toFixed(1)}%`, sub: `Peak: ${m.peakOut.toFixed(1)}%` },
+    { label: 'Remaining Error', val: m.finalError.toFixed(2), sub: `Max |err|: ${m.maxAbsError.toFixed(2)}` },
+    { label: 'Settled At', val: m.settlingTick !== null ? `Cycle ${m.settlingTick}` : 'Not settled', sub: `Within ±${(cfg.pSpread * 0.1).toFixed(2)} of target` },
+    { label: 'Overshoot', val: `${m.overshootPct.toFixed(1)}%`, sub: `Saturated cycles: ${m.saturationTicks}` },
+    { label: 'Relay 1 Trips', val: `${m.relay1Transitions}`, sub: rows.length ? `R1 ${rows[rows.length - 1].relay1 ? 'ON' : 'OFF'} · R2 ${rows[rows.length - 1].relay2 ? 'ON' : 'OFF'}` : '—' }
+  ];
+  if (hasCmp) cards.push({ label: 'Max Engine Diff', val: `${maxDelta.toFixed(1)}%`, sub: `vs ${PI_ENGINES[cfg.compareEngine].repoLabel}` });
+
+  $('kpiGrid').innerHTML = cards.map(c => `
+    <div class="kpi-card">
+      <div class="kpi-label">${c.label}</div>
+      <div class="kpi-val">${c.val}</div>
+      <div class="kpi-sub">${c.sub}</div>
+    </div>
+  `).join('');
+}
+
+function renderTelemetryTable() {
+  const { rows, compareRows } = currentResult;
+  const hasCmp = compareRows && compareRows.length === rows.length;
+  $('telemetryHead').innerHTML = `<tr>
+    <th>Cycle</th><th>Time(s)</th><th>Target</th><th>Sensor</th><th>Limited Err</th>
+    <th>P (%)</th><th>I (%)</th><th>Output %</th><th>Analog</th>
+    ${hasCmp ? '<th>Cmp %</th><th>Δ %</th>' : ''}<th class="left">What Happened</th>
+  </tr>`;
+
+  $('telemetryBody').innerHTML = rows.map((r, i) => {
+    const cmpCols = hasCmp ? `<td>${compareRows[i].outputPct.toFixed(1)}%</td><td>${(r.outputPct - compareRows[i].outputPct).toFixed(1)}%</td>` : '';
+    const desc = r.note || (Math.abs(r.error) < 1e-4 ? 'On target' : (r.outputPct >= 100 ? 'At max 100%' : r.outputPct <= 0 ? 'At min 0%' : 'Modulating'));
+    return `<tr data-idx="${i}" class="${i === selectedTickIdx ? 'active-row' : ''}">
+      <td>${r.tick}</td><td>${r.timeSec}</td><td>${r.sp.toFixed(2)}</td><td>${r.pv.toFixed(2)}</td>
+      <td>${r.limitedError.toFixed(2)}</td><td>${r.pContribPct.toFixed(1)}%</td><td>${r.iContribPct.toFixed(1)}%</td>
+      <td><strong>${r.outputPct.toFixed(1)}%</strong></td><td>${r.mappedAnalog.toFixed(1)}%</td>
+      ${cmpCols}<td class="left">${desc}</td>
+    </tr>`;
+  }).join('');
+
+  document.querySelectorAll('#telemetryBody tr').forEach(tr => {
+    tr.addEventListener('click', () => {
+      selectedTickIdx = parseInt(tr.dataset.idx, 10) || 0;
+      renderPipelineAndTableHighlight();
+      renderCharts();
+    });
+  });
+}
+
+function renderAll() {
+  renderPipelineAndTableHighlight();
+  renderKPIs();
+  renderCharts();
+  renderTelemetryTable();
+}
+
+function downloadFile(filename, content, mime) {
+  const blob = new Blob([content], { type: mime });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+// =============================================================================
+// 4. BOOTSTRAP
+// =============================================================================
+function initSimulatorApp() {
+  applySuiteTheme(getSavedSuiteTheme());
+
+  $('btn-theme-toggle').addEventListener('click', () => {
+    const next = document.body.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    applySuiteTheme(next);
+    try { localStorage.setItem('75f_theme', next); } catch (e) {}
+    showToast(`Switched to ${next === 'dark' ? 'Dark' : 'Light'} Mode`);
+  });
+
+  const primarySel = $('primaryEngine'), compareSel = $('compareEngine');
+  compareSel.add(new Option('None (Single Engine)', 'NONE'));
+  for (const eng of Object.values(PI_ENGINES)) {
+    primarySel.add(new Option(eng.name, eng.id));
+    compareSel.add(new Option(eng.name, eng.id));
+  }
+
+  const grid = $('presetGrid');
+  for (const p of PI_PRESETS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'preset-card';
+    btn.dataset.preset = p.id;
+    btn.innerHTML = `<span class="preset-title">${p.label}</span><span class="preset-sub">${p.sub}</span>`;
+    btn.addEventListener('click', () => applyPreset(p));
+    grid.appendChild(btn);
+  }
+
+  const modeLabels = {
+    interactive: 'Interactive Step-by-Step Lab',
+    closed: 'Room / Duct Closed-Loop Simulation',
+    open: 'Open-Loop Test Waveforms',
+    replay: 'CCU / SmartNode Log Replay'
+  };
+  document.querySelectorAll('#simModeTabs .mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      simMode = btn.dataset.mode;
+      document.querySelectorAll('#simModeTabs .mode-btn').forEach(b => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('.mode-pane').forEach(p => p.classList.toggle('collapsed', p.id !== `pane-${simMode}`));
+      $('modeSubtitle').textContent = modeLabels[simMode] || '';
+      runSimulation();
+    });
+  });
+
+  $('btnToggleAdvanced').addEventListener('click', () => {
+    const panel = $('advancedPanel');
+    const isHidden = panel.classList.toggle('collapsed');
+    $('btnToggleAdvanced').textContent = isHidden ? '⚙️ Show Advanced & Firmware Settings' : '▲ Hide Advanced & Firmware Settings';
+  });
+
+  $('clResponseSpeed').addEventListener('change', () => {
+    const map = { fast: 4, medium: 12, slow: 24 };
+    $('clTau').value = map[$('clResponseSpeed').value] || 12;
+    if (simMode === 'closed') runSimulation();
+  });
+
+  const autoIds = [
+    'primaryEngine', 'compareEngine', 'kpInput', 'kiInput', 'pSpreadInput', 'iTimeoutInput',
+    'tickSecInput', 'intScaleInput', 'minOutInput', 'maxOutInput',
+    'chkInvert', 'chkMidpoint', 'chkNegCumErr', 'chkNegPropErr', 'chkFirmwareQuirks',
+    'chkRelay1', 'r1OnInput', 'r1OffInput', 'chkRelay2', 'r2OnInput', 'r2OffInput',
+    'clTicks', 'clSp1', 'clPvInit', 'clAmbient', 'clPlantGain', 'clTau', 'clSpStepTick', 'clSp2', 'clDistTick', 'clDistAmt', 'clDeadtime',
+    'olShape', 'olTicks', 'olSp', 'olPvStart', 'olPvPeak', 'olPeriod'
+  ];
+  for (const id of autoIds) {
+    $(id).addEventListener('input', () => {
+      if (id === 'primaryEngine') $('tickSecInput').value = PI_ENGINES[$('primaryEngine').value].defaultTickSec;
+      if (simMode !== 'interactive') runSimulation();
+      else updateEngineUIHints();
+    });
+    $(id).addEventListener('change', () => {
+      if (simMode !== 'interactive') runSimulation();
+    });
+  }
+
+  $('intSp').addEventListener('input', () => { $('intSpBadge').textContent = $('intSp').value; });
+  $('intPvSlider').addEventListener('input', () => { $('intPv').value = $('intPvSlider').value; $('intPvBadge').textContent = $('intPvSlider').value; });
+  $('intPv').addEventListener('input', () => { $('intPvSlider').value = $('intPv').value; $('intPvBadge').textContent = $('intPv').value; });
+  $('btnStep1').addEventListener('click', () => stepInteractive(1));
+  $('btnStep5').addEventListener('click', () => stepInteractive(5));
+  $('btnStep20').addEventListener('click', () => stepInteractive(20));
+  $('btnStepReset').addEventListener('click', () => { resetInteractive(); stepInteractive(1); });
+
+  $('btnLoadSampleReplay').addEventListener('click', () => {
+    $('replayText').value = [
+      '# CCU PlcProfile sample trajectory',
+      'PlcProfile, processVariable: 75.5, targetValue: 72.0',
+      'PlcProfile, processVariable: 75.0, targetValue: 72.0',
+      'PlcProfile, processVariable: 74.2, targetValue: 72.0',
+      'PlcProfile, processVariable: 73.5, targetValue: 72.0',
+      'PlcProfile, processVariable: 72.8, targetValue: 72.0',
+      'PlcProfile, processVariable: 72.2, targetValue: 72.0',
+      'PlcProfile, processVariable: 72.0, targetValue: 72.0',
+      'PlcProfile, processVariable: 71.7, targetValue: 72.0',
+      'PlcProfile, processVariable: 71.9, targetValue: 72.0'
+    ].join('\n');
+    runSimulation();
+  });
+  $('btnRunReplay').addEventListener('click', runSimulation);
+
+  $('btnResetSim').addEventListener('click', () => { resetInteractive(); runSimulation(); showToast('Simulation reset'); });
+  $('btnExportCsv').addEventListener('click', () => downloadFile('pi_loop_simulation.csv', buildCsvExport(currentResult.rows, currentResult.compareRows), 'text/csv'));
+  $('btnExportJson').addEventListener('click', () => downloadFile('pi_loop_simulation.json', JSON.stringify({ config: readConfigFromUI(), metrics: computeSimulationMetrics(currentResult.rows, readConfigFromUI().pSpread), rows: currentResult.rows, compareRows: currentResult.compareRows }, null, 2), 'application/json'));
+
+  $('btn-open-guide').addEventListener('click', () => $('guideModal').classList.add('open'));
+  $('btnCloseGuide').addEventListener('click', () => $('guideModal').classList.remove('open'));
+  $('guideModal').addEventListener('click', (e) => { if (e.target === $('guideModal')) $('guideModal').classList.remove('open'); });
+
+  applyPreset(PI_PRESETS[0]);
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('DOMContentLoaded', initSimulatorApp);
+}
+</script>
+</body>
+</html>
