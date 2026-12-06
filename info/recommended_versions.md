@@ -1,0 +1,24 @@
+# Recommended Versions & Artifact Explorer
+
+Tool: [recommended_versions.html](../recommended_versions.html)
+
+This page shows recommended, available and beta software versions across 75F environments.
+
+## Supported functionality
+
+- **Environments**: 75F Prod, Carrier and Airoverse.
+- **Bearer tokens**:
+  - Shows decoded JWT claims, the raw claims and a live expiry countdown in your local timezone.
+  - **Auto-Pull from Portals**: reads `bearer_token` from open portal tabs through the [Portal Token Bridge extension](../token_bridge_extension/README.md) ([download](../token_bridge_extension.zip)). Tokens update without a page reload when you log in.
+  - A setup guide and a copyable `bearer_token` snippet are available for manual entry.
+- **APIs**:
+  - `GET /artifact` for all 37 OpenAPI targets
+  - `GET /bundle` for CCU bundles, including the `ccuArtifact`, `cmArtifact`, `bacArtifact`, `homeArtifact` and `remoteArtifact` details
+- **Headers & Endpoints**: set the source header (INTERNAL, CCU, FACILISIGHT) and the number of concurrent requests, or reset to the default endpoints.
+- **Version matrix**: compare `RECOMMENDED`, `AVAILABLE`, `LATEST_BETA` and `DEPRECATED` versions side by side. Filters:
+  - Artifact type: Android or firmware
+  - Environment and status
+  - Mismatches only, or newer available than recommended
+  - Targets with artifacts only, or all targets
+- **Release notes**: shown with unsafe HTML removed.
+- **Exports**: Matrix CSV, Bundles CSV, All Artifacts CSV, Excel (`.xlsx`) and JSON. A summary can be copied.

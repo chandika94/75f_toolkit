@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>75F Toolkit - PCN Settings &amp; Modbus Decoder</title>
+  <title>75F Toolkit - PCN &amp; Connect Modbus Decoder</title>
   <style>
     :root {
       --bg-primary: #0f172a;
@@ -676,6 +676,15 @@
       background-color: rgba(59, 130, 246, 0.12) !important;
       outline: 1px solid var(--accent-blue);
     }
+    table.decoded-table tbody tr.connect-value-changed {
+      background-color: var(--accent-amber-bg);
+      box-shadow: inset 4px 0 var(--accent-amber);
+    }
+    table.decoded-table tbody tr.connect-value-changed:hover {
+      background-color: var(--byte-hl-bg);
+    }
+    .connect-change-text { color: #fcd34d; font-weight: 700; margin-top: 0.3rem; overflow-wrap: anywhere; }
+    [data-theme="light"] .connect-change-text { color: #92400e; }
     table.decoded-table td {
       padding: 0.75rem 0.9rem;
       border-bottom: 1px solid var(--border-color);
@@ -686,7 +695,20 @@
     .col-name { font-weight: 600; color: var(--text-primary); }
     .col-type { font-size: 0.725rem; color: var(--text-muted); font-family: monospace; white-space: nowrap; }
     .col-hex { font-family: monospace; font-weight: 600; color: #38bdf8; white-space: nowrap; }
+    .col-hex.connect-hex { white-space: normal; max-width: 12rem; }
     .col-val { font-weight: 600; color: var(--text-primary); }
+
+    table.decoded-table.connect-register-table th,
+    table.decoded-table.connect-register-table td,
+    table.decoded-table.connect-fields-table th,
+    table.decoded-table.connect-fields-table td { padding-left: 0.65rem; padding-right: 0.65rem; }
+    table.decoded-table.connect-register-table thead th,
+    table.decoded-table.connect-register-table .badge,
+    table.decoded-table.connect-fields-table thead th,
+    table.decoded-table.connect-fields-table .badge { white-space: normal; }
+    table.decoded-table.connect-register-table td:nth-child(9),
+    table.decoded-table.connect-fields-table td:nth-child(3),
+    table.decoded-table.connect-fields-table td:nth-child(6) { overflow-wrap: anywhere; }
 
     .cat-header { color: #60a5fa; }
     .cat-protobuf { color: #a78bfa; }
@@ -843,6 +865,8 @@
       box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.3);
       background-color: var(--bg-hover);
     }
+    .revision-row.connect-value-changed { border-left: 4px solid var(--accent-amber); }
+    .connect-changes-filter { display: inline-flex; gap: 0.35rem; align-items: center; font-size: 0.75rem; cursor: pointer; }
 
     /* Sticky Workspace View Switcher & Split Layouts (Eliminates Bottom Scrolling) */
     .workspace-tabs-bar {
@@ -1122,6 +1146,14 @@
       color: #1d4ed8;
       border-color: rgba(37, 99, 235, 0.28);
     }
+    .diff-chip.connect-change, .badge.connect-change {
+      background-color: var(--accent-amber-bg);
+      color: #fcd34d;
+      border: 1px solid var(--accent-amber);
+      overflow-wrap: anywhere;
+    }
+    [data-theme="light"] .diff-chip.connect-change,
+    [data-theme="light"] .badge.connect-change { color: #92400e; }
 
     .pagination-bar {
       display: flex;
@@ -1229,9 +1261,10 @@
     <a href="./haystack_domain_models_comparison.html" class="suite-nav-link"><span>📊</span> Models Comparison</a>
     <a href="./remote_ccu_logs_analyzer.html" class="suite-nav-link"><span>🧠</span> Remote CCU Logs Analyzer</a>
     <a href="./smartnode_regular_update_decoder.html" class="suite-nav-link"><span>🔄</span> SmartNode Decoder</a>
-    <a href="./pcn_settings_decoder.html" class="suite-nav-link active" aria-current="page"><span>🔌</span> PCN Settings Decoder</a>
+    <a href="./pcn_settings_decoder.html" class="suite-nav-link active" aria-current="page"><span>🔌</span> PCN &amp; Connect Modbus Decoder</a>
     <a href="./timezone_comparison.html" class="suite-nav-link"><span>🌐</span> TZ Comparison</a>
     <a href="./recommended_versions.html" class="suite-nav-link"><span>🚀</span> Recommended Versions</a>
+    <a href="./pi_loop_simulator.html" class="suite-nav-link"><span>🎛️</span> PI Loop Simulator</a>
     <button type="button" class="suite-theme-btn" id="btn-theme-toggle" title="Toggle Light/Dark Theme">
       <span id="theme-icon">🌙</span> Theme
     </button>
@@ -1243,12 +1276,12 @@
       <div class="brand-logo">75F</div>
       <div class="brand-text">
         <h1>
-          PCN Settings &amp; Modbus Decoder
-          <span class="badge badge-blue">Little Endian</span>
+          PCN &amp; Connect Modbus Decoder
+          <span class="badge badge-blue">PCN LE / Connect BE</span>
           <span class="badge badge-purple">Protobuf + Binary</span>
           <span class="badge badge-cyan">CRC-16 Modbus</span>
         </h1>
-        <p>Interactive CCU Log &amp; Payload Parser for <code>PCN_Settings_t [71→109]</code>, Regular Update <code>[110 / 122 / 112]</code>, Write Registers <code>[114 / 123 / 116]</code> &amp; Diagnostics <code>[72→118]</code></p>
+        <p>CCU logs &amp; payloads: PCN settings, regular updates, writes &amp; diagnostics, plus Connect Module / Connect Node Modbus RTU operations (sensor bus, UI, AO, relays, mappings, sequences &amp; reboot).</p>
       </div>
     </div>
     <div class="header-actions collapsed" id="header-actions">
@@ -1279,6 +1312,8 @@
           <option value="wrap72">72 → 118: DEVICE_TO_CM_PCN_MODBUS_SERVER_DIAGNOSTIC_MESSAGE (Wrapped Proto)</option>
           <option value="raw118">118: PCN_ConnectDiagnosticMessage_t (Raw Protobuf Only)</option>
           <option value="rawRegs">Raw Modbus Register Words (16 / 32-bit Float)</option>
+          <option value="connectRequest">Connect Modbus RTU Request (FC 03 / 04 / 16)</option>
+          <option value="connectResponse">Connect Modbus RTU Response (request context from logs)</option>
         </select>
         <label class="btn btn-sm" style="cursor: pointer;" title="Upload .txt or .log file">
           📂 Load Log File
@@ -1329,7 +1364,7 @@
     <div class="card collapsed" id="devices-card">
       <div class="card-header">
         <div class="card-title">
-          <span>PCN Devices in Log</span>
+          <span>PCN &amp; Connect Devices in Log</span>
           <span class="badge badge-blue" id="devices-count-badge">0 devices</span>
         </div>
         <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
@@ -1387,7 +1422,7 @@
         <div class="card collapsed" id="revisions-card">
           <div class="card-header">
             <div class="card-title">
-              <span>Settings Changes</span>
+              <span id="revisions-title">Settings Changes</span>
               <span class="badge badge-amber" id="revisions-count-badge">0</span>
             </div>
             <div style="display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center;">
@@ -1395,6 +1430,13 @@
                 <button type="button" class="mode-btn active" data-rev-mode="changes">Changes</button>
                 <button type="button" class="mode-btn" data-rev-mode="all">All</button>
               </div>
+              <details id="connect-transaction-filters" class="collapsed">
+                <summary class="btn btn-sm">Message types</summary>
+                <div id="connect-transaction-options" style="display:grid; gap:0.4rem; padding:0.6rem;"></div>
+              </details>
+              <label id="connect-changes-filter" class="connect-changes-filter collapsed">
+                <input type="checkbox" id="connect-changes-only"> Changed only
+              </label>
             </div>
           </div>
           <div class="card-body" style="padding: 0.9rem;">
@@ -1406,7 +1448,7 @@
         <div class="card collapsed" id="correlated-card">
           <div class="card-header">
             <div class="card-title">
-              <span>Correlated Modbus Register Map</span>
+              <span id="correlated-title">Correlated Modbus Register Map</span>
               <span class="badge badge-green" id="correlated-crc-badge">--</span>
               <span class="badge badge-blue" id="correlated-ts-badge" style="display:none;">--</span>
             </div>
@@ -1432,6 +1474,7 @@
             </div>
           </div>
           <div class="card-body">
+            <div id="connect-register-notice" class="collapsed" style="margin-bottom:0.75rem;color:var(--text-secondary);"></div>
             <div class="table-responsive">
               <table class="decoded-table" id="correlated-table">
                 <thead>
@@ -1635,6 +1678,29 @@
           </div>
         </div>
         <div class="card-body">
+          <div style="display:flex;gap:0.55rem;flex-wrap:wrap;align-items:center;margin-bottom:0.75rem;">
+            <label for="chart-time-duration">Time window</label>
+            <select id="chart-time-duration" class="mode-select">
+              <option value="all">All log data</option>
+              <option value="300000">Last 5 minutes</option>
+              <option value="900000">Last 15 minutes</option>
+              <option value="1800000">Last 30 minutes</option>
+              <option value="3600000">Last 1 hour</option>
+              <option value="21600000">Last 6 hours</option>
+              <option value="43200000">Last 12 hours</option>
+              <option value="86400000">Last 24 hours</option>
+              <option value="custom">Custom range</option>
+            </select>
+            <label for="chart-time-start">From</label>
+            <input type="datetime-local" id="chart-time-start" class="mode-select" step="0.001">
+            <label for="chart-time-end">To</label>
+            <input type="datetime-local" id="chart-time-end" class="mode-select" step="0.001">
+            <button type="button" class="btn btn-sm" id="btn-chart-time-apply">Apply</button>
+            <button type="button" class="btn btn-sm" id="btn-chart-time-prev" title="Move back by one selected duration">Previous window</button>
+            <button type="button" class="btn btn-sm" id="btn-chart-time-next" title="Move forward by one selected duration">Next window</button>
+            <button type="button" class="btn btn-sm" id="btn-chart-time-reset">Reset</button>
+          </div>
+          <p style="font-size:0.78rem;color:var(--text-secondary);" id="chart-time-help">All graphs share this window. Presets end at the latest sample for the selected device. Times use the log clock, not your browser timezone.</p>
           <div class="summary-grid" id="telemetry-kpi-grid"></div>
         </div>
       </div>
@@ -1723,7 +1789,7 @@
         <div class="card chart-card-wide" id="chart-card-regvals">
           <div class="card-header">
             <div class="card-title">
-              <span>PCN Regular Update Register Values Over Time</span>
+              <span>PCN / Connect Register Values Over Time</span>
               <span class="badge badge-cyan" id="chart-regvals-badge">--</span>
             </div>
           </div>
@@ -1833,6 +1899,41 @@ message PCN_ConnectDiagnosticMessage_t {      // Sub-message 118: DEVICE_TO_CM_P
 
 [116 / 0x74] CCU_TO_CM_OVER_USB_MODBUS_SERVER_WRITE_REGISTER (CCU → FW):
   [msgType=116 (1B)] [nodeAddress (2B LE)] [regWords... (2B each)] [crcLo (1B)] [crcHi (1B)]</div>
+      <h4 style="color: #60a5fa;">5. Connect Module / Connect Node Modbus RTU</h4>
+      <div class="code-block">Source: ConnectModbusInterface.kt / ConnectModbusSerialComm.kt / ConnectModbusResponseHandler.kt
+Requests: sendRequestAndLockComm OPERATION &lt;RTU hex&gt;
+Responses: handleModbusResponse : &lt;RTU hex&gt;
+RTU: [slave] [function] [payload] [CRC low] [CRC high]
+Addresses, integers and floats: BIG ENDIAN. CRC covers the entire frame except its tail.
+CCU handleModbusResponse logs re-serialize the parsed response with a regenerated CRC.
+CRC verification validates the logged frame, not the original serial response's wire CRC.
+Wire addresses below are used as-is (no 30001/40001 offset).
+
+READ_SENSOR_BUS_VALUES                 FC04 60037..60061 (25 signed 16-bit values)
+READ_UNIVERSAL_INPUT_MAPPED_VALUES     FC04 60200..60215 (8 float32 values)
+WRITE_RELAY_OUTPUT_MAPPED_VALUES       FC16 60316..60323 (8 signed 16-bit values)
+WRITE_ANALOG_OUTPUT_MAPPED_VALUES      FC16 60356..60363 (4 float32 values)
+WRITE_UNIVERSAL_INPUT_MAPPING_CONFIG   FC16 60200..60207 (8 association codes)
+WRITE_ANALOG_OUT_MAPPING_CONFIG        FC16 60280..60283 (4 association codes)
+WRITE_RELAY_MAPPING_CONFIG             FC16 60240..60247 (8 association codes)
+READ_DIAGNOSTIC_INFO                   FC04 60600..60646 (mixed metadata / integers)
+READ_SEQUENCE_REG_INFO                 FC03 dynamic range (float32 pairs; Point Info logs supply IDs)
+TEST_OPERATION                        FC04 60000 (slave 98)
+CONNECT_NODE_WRITE                    FC16 dynamic range (one float32 pair)
+CONNECT_MODULE_REBOOT_WRITE            FC16 60000 (value 0x72D1)
+READ_SEQUENCE_ERROR_LINE_INFO          FC04 60691..60693 (3 signed 16-bit line numbers)
+
+Sensor bus: 5 averages then 4 each of temperature, humidity, CO2, occupancy and pressure.
+Temperature/humidity: signed int16 / 10; pressure remains raw (association-dependent scaling).
+Diagnostics: metadata length at 60600 (int32), signature at 60602 (16 bytes read by CCU),
+name at 60618 (21 UTF-8 bytes read by CCU), run count at 60640 (int32),
+last/max run time at 60642/60643, status/error at 60644/60645, update state at 60646.
+Error-line numbers are a separate read; 60690 update error is outside the diagnostic block.
+
+Responses are matched to the preceding request by slave/function within the CCU 1000 ms timeout.
+Missing request, mismatched length, exceptions and CRC failures are explicit warnings.
+An unmatched standalone response cannot supply register addresses or display names.
+Write responses acknowledge address/count only; requested values are NOT readbacks.</div>
     </div>
   </div>
 </div>
@@ -1922,6 +2023,8 @@ let currentCategoryFilter = 'all';
 let currentSearchTerm = '';
 let currentCorrRoleFilter = 'all';
 let currentRevFilterMode = 'changes'; // 'changes' | 'all'
+let connectTransactionTypes = null;
+let connectChangesOnly = false;
 let currentMsgScopeFilter = 'snapshot'; // 'snapshot' | 'settings' | 'write' | 'read' | 'diag' | 'all'
 let currentMsgPage = 0;
 const MSG_PAGE_SIZE = 16;
@@ -1930,6 +2033,7 @@ let isByteMapCollapsed = false;
 let currentTelemetryEvents = []; // parsed regular update text telemetry events
 let activeDiagSlaveFilter = 'all'; // 'all' | slaveID number string
 let currentRegChartMode = 'nonzero'; // 'nonzero' | 'all'
+let chartTimeSelection = { mode: 'all' };
 let activeTelemetryModel = null;
 const chartHiddenSeries = new Map(); // canvasId -> Set(seriesKey)
 const chartRegistry = new Map(); // canvasId -> { config, renderFn }
@@ -2287,7 +2391,307 @@ function extractLogcatTimestamp(line) {
   return `${m[2]}-${mon} ${m[3]}`;
 }
 
-function parseLogcatLineFast(line, lineNumber) {
+// Addresses are the literal wire addresses used by ConnectModbusSerialComm.kt.
+// FC 04 input and FC 16 holding registers can share an address with different meanings.
+const CONNECT_OPERATIONS = {
+  READ_SENSOR_BUS_VALUES: { fc: 4, start: 60037, count: 25, type: 'sensor' },
+  READ_UNIVERSAL_INPUT_MAPPED_VALUES: { fc: 4, start: 60200, count: 16, type: 'float', prefix: 'UI' },
+  WRITE_RELAY_OUTPUT_MAPPED_VALUES: { fc: 16, start: 60316, count: 8, type: 'int16', prefix: 'Relay' },
+  WRITE_ANALOG_OUTPUT_MAPPED_VALUES: { fc: 16, start: 60356, count: 8, type: 'float', prefix: 'AO' },
+  WRITE_UNIVERSAL_INPUT_MAPPING_CONFIG: { fc: 16, start: 60200, count: 8, type: 'mapping', prefix: 'UI mapping' },
+  WRITE_ANALOG_OUT_MAPPING_CONFIG: { fc: 16, start: 60280, count: 4, type: 'mapping', prefix: 'AO mapping' },
+  WRITE_RELAY_MAPPING_CONFIG: { fc: 16, start: 60240, count: 8, type: 'mapping', prefix: 'Relay mapping' },
+  READ_DIAGNOSTIC_INFO: { fc: 4, start: 60600, count: 47, type: 'diagnostic' },
+  READ_SEQUENCE_REG_INFO: { fc: 3, type: 'float', prefix: 'Sequence' },
+  TEST_OPERATION: { fc: 4, start: 60000, count: 1, type: 'int16', prefix: 'Test' },
+  CONNECT_NODE_WRITE: { fc: 16, type: 'float', prefix: 'Sequence write' },
+  CONNECT_MODULE_REBOOT_WRITE: { fc: 16, start: 60000, count: 1, type: 'reboot' },
+  READ_SEQUENCE_ERROR_LINE_INFO: { fc: 4, start: 60691, count: 3, type: 'int16', prefix: 'Sequence error line' }
+};
+
+function describeConnectRequest(bytes, operation = null) {
+  if (bytes.length < 8 || ![3, 4, 16].includes(bytes[1])) return null;
+  const fc = bytes[1];
+  const start = bytes[2] * 256 + bytes[3];
+  const count = bytes[4] * 256 + bytes[5];
+  if (!operation) {
+    operation = Object.keys(CONNECT_OPERATIONS).find(k => {
+      const o = CONNECT_OPERATIONS[k];
+      return o.start === start && o.count === count && o.fc === fc;
+    }) || (fc === 3 ? 'READ_SEQUENCE_REG_INFO' : (fc === 16 && count === 2 ? 'CONNECT_NODE_WRITE' : null));
+  }
+  return { operation, fc, slaveId: bytes[0], start, count };
+}
+
+// The CCU logs which operation owned the comm lock right after each handleModbusResponse
+// ("CommLock unlock :ConnectModbusSerialComm <ordinal>" / "<OP> response received"). Logcat often
+// drops the matching sendRequestAndLockComm line, so this is the authoritative attribution.
+function attributeConnectResponse(ctx, operation, lineNumber, timestamp) {
+  const last = ctx.connectLastResponse;
+  if (!last || last.attributed || !CONNECT_OPERATIONS[operation]) return;
+  const time = parseTimestampMs(timestamp);
+  const lastTime = parseTimestampMs(last.timestamp);
+  if (time !== null && lastTime !== null ? time - lastTime < 0 || time - lastTime > 250 : lineNumber - last.lineNumber > 50) return;
+  last.attributed = true;
+  const c = last.connect;
+  c.ccuOperation = operation;
+  if (c.matched && c.operation === operation) { c.operationSource = 'Logged request (confirmed by CCU operation log)'; return; }
+  if (c.inferred && c.operation === operation) { c.operationSource = c.operationSource.replace(/^[^;]+/, 'CCU operation log'); return; }
+  if (c.matched && last.pending && !ctx.connectPending) ctx.connectPending = last.pending;
+  applyConnectOperation(ctx, last, operation, 'CCU operation log');
+}
+
+// Fallback when both the request and the CCU operation lines were dropped: the function code and
+// register count identify the Connect read uniquely (FC03 is used only for sequence registers).
+function inferConnectResponseOperation(bytes) {
+  const fc = bytes[1];
+  if (fc === 3) return 'READ_SEQUENCE_REG_INFO';
+  if (fc !== 4 || bytes.length < 3 || bytes.length !== bytes[2] + 5) return null;
+  const hits = Object.keys(CONNECT_OPERATIONS).filter(k => CONNECT_OPERATIONS[k].fc === 4 && CONNECT_OPERATIONS[k].count * 2 === bytes[2]);
+  return hits.length === 1 ? hits[0] : null;
+}
+
+function applyConnectOperation(ctx, last, operation, label) {
+  const c = last.connect;
+  const spec = CONNECT_OPERATIONS[operation];
+  const bytes = last.bytes;
+  const slaveId = bytes[0];
+  for (const key of ['start', 'count', 'points', 'requestLine', 'timestamp', 'issue']) delete c[key];
+  Object.assign(c, { operation, fc: spec.fc, slaveId, matched: false, inferred: true, points: [] });
+  if (spec.start !== undefined) {
+    Object.assign(c, { start: spec.start, count: spec.count,
+      operationSource: `${label}; fixed ${operation} register range (request line not in log)` });
+  } else if (operation === 'READ_SEQUENCE_REG_INFO') {
+    const batch = (ctx.connectPoints || []).filter(p => p.slaveId === slaveId);
+    const prior = ctx.connectSeqContext?.[slaveId];
+    const regs = (bytes[1] & 0x80) || bytes.length < 3 ? null : bytes[2] / 2;
+    const byReg = new Map([...(prior?.points || []), ...batch].map(p => [p.reg, p]));
+    const candidates = [
+      batch.length && { start: batch[0].reg, count: batch.length * 2, source: 'range from preceding Point Info lines' },
+      prior && { start: prior.start, count: prior.count, source: 'range from the previous logged sequence request' }
+    ].filter(Boolean);
+    // Logcat can drop individual Point Info lines, so prefer the candidate that fits the response size.
+    const pick = candidates.find(x => x.count === regs) || candidates[0];
+    if (batch.length) ctx.connectPoints = [];
+    if (pick) {
+      Object.assign(c, { start: pick.start, count: pick.count, points: [...byReg.values()],
+        operationSource: `${label}; ${pick.source} (request line not in log)` });
+    } else {
+      c.operationSource = label;
+      c.issue = 'Sequence register range unknown: no request or Point Info lines for this slave in the log.';
+    }
+  } else if (spec.fc === 16 && (bytes[1] & 0x7F) === 16 && bytes.length >= 6) {
+    Object.assign(c, { start: bytes[2] * 256 + bytes[3], count: bytes[4] * 256 + bytes[5],
+      operationSource: `${label}; range from write acknowledgement` });
+  } else {
+    c.operationSource = label;
+  }
+}
+
+function parseConnectLogLine(line, lineNumber, ctx) {
+  if (!line.includes('CCU_SERIAL_CONNECT')) return null;
+  const point = line.match(/Point Info:\s*(@[^,\s]+),\s*(\d+),\s*(\d+)\s*$/);
+  if (point) {
+    if (!ctx.connectPoints) ctx.connectPoints = [];
+    const entry = { pointId: point[1], slaveId: Number(point[2]), reg: Number(point[3]) };
+    // A repeated register means a new getPointInfo batch whose request line was dropped.
+    if (ctx.connectPoints.some(p => p.reg === entry.reg && p.slaveId === entry.slaveId)) ctx.connectPoints = [];
+    ctx.connectPoints.push(entry);
+    return null;
+  }
+  const owner = line.match(/CommLock unlock\s*:\s*ConnectModbusSerialComm\s+(\d+)/) ||
+    line.match(/CCU_SERIAL_CONNECT:\s*([A-Z_]+) (?:response received|SUCCEEDED|completed)/);
+  if (owner) {
+    const operation = /^\d+$/.test(owner[1]) ? Object.keys(CONNECT_OPERATIONS)[Number(owner[1])] : owner[1];
+    attributeConnectResponse(ctx, operation, lineNumber, extractLogcatTimestamp(line));
+    return null;
+  }
+  const request = line.match(/sendRequestAndLockComm\s+([A-Z_]+)\s+((?:[0-9a-fA-F]{2}(?:\s+|$))+)\s*$/);
+  const response = line.match(/handleModbusResponse\s*:\s*((?:[0-9a-fA-F]{2}(?:\s+|$))+)\s*$/);
+  if (!request && !response) return null;
+  const bytes = (request ? request[2] : response[1]).trim().split(/\s+/).map(t => parseInt(t, 16));
+  const meta = { bytes, lineNumber, rawLine: line.slice(0, 500), timestamp: extractLogcatTimestamp(line) };
+  if (request) {
+    const info = describeConnectRequest(bytes, request[1]);
+    const points = request[1] === 'READ_SEQUENCE_REG_INFO' ? (ctx.connectPoints || []).filter(p => p.slaveId === bytes[0]) : [];
+    ctx.connectPoints = [];
+    ctx.connectPending = null;
+    if (info && calculateModbusCrc(bytes, 0, bytes.length - 2) === (bytes.at(-2) | bytes.at(-1) << 8)) {
+      ctx.connectPending = { ...info, points, requestLine: lineNumber, timestamp: meta.timestamp };
+      if (request[1] === 'READ_SEQUENCE_REG_INFO') {
+        if (!ctx.connectSeqContext) ctx.connectSeqContext = {};
+        ctx.connectSeqContext[info.slaveId] = { start: info.start, count: info.count, points };
+      }
+    }
+    return { ...meta, connect: { ...info, operation: request[1], points, direction: 'request', requestLine: lineNumber } };
+  }
+  const pending = ctx.connectPending;
+  ctx.connectPending = null;
+  const time = parseTimestampMs(meta.timestamp);
+  const requestTime = pending ? parseTimestampMs(pending.timestamp) : null;
+  const fresh = time !== null && requestTime !== null && time >= requestTime && time - requestTime <= 1000;
+  const matched = pending && fresh && bytes[0] === pending.slaveId && (bytes[1] & 0x7F) === pending.fc;
+  const connect = { ...(matched ? pending : {}), direction: 'response', matched: Boolean(matched),
+    issue: matched ? null : 'No matching request within the CCU 1000 ms transaction timeout; register addresses are unknown.' };
+  ctx.connectLastResponse = { connect, bytes, lineNumber, timestamp: meta.timestamp, attributed: false, pending: matched ? pending : null };
+  if (!matched) {
+    const guess = inferConnectResponseOperation(bytes);
+    if (guess) applyConnectOperation(ctx, ctx.connectLastResponse, guess, 'Function code and register count');
+  }
+  return { ...meta, connect };
+}
+
+function decodeConnectPacket(meta, direction) {
+  const bytes = meta.bytes;
+  const context = meta.connect || {};
+  const info = direction === 'request' ? describeConnectRequest(bytes, context.operation) : context;
+  const fc = bytes[1] & 0x7F;
+  const operation = info?.operation || 'UNIDENTIFIED_CONNECT_OPERATION';
+  const spec = CONNECT_OPERATIONS[operation];
+  const fields = [];
+  const values = [];
+  const issues = [];
+  const add = (name, offset, size, value, desc, category = 'Header') => {
+    fields.push({ name, offset, size, rawBytes: bytes.slice(offset, offset + size),
+      decodedVal: String(value), decodedSub: desc, desc, category });
+  };
+  const computedCrc = bytes.length >= 4 ? calculateModbusCrc(bytes, 0, bytes.length - 2) : null;
+  const payloadCrc = bytes.length >= 4 ? bytes.at(-2) | bytes.at(-1) << 8 : null;
+  const crcOk = computedCrc !== null && computedCrc === payloadCrc;
+  const exception = direction === 'response' && Boolean(bytes[1] & 0x80);
+  add('slaveId', 0, Math.min(1, bytes.length), bytes[0] ?? '--', 'Connect RTU slave address (not a PCN RF node address)');
+  add('functionCode', 1, bytes.length > 1 ? 1 : 0, bytes[1] ?? '--',
+    exception ? 'Modbus exception response' : ({ 3: 'Read Holding Registers', 4: 'Read Input Registers', 16: 'Write Multiple Registers' }[fc] || 'Unsupported function'));
+  add('operation', 0, 0, operation, 'ConnectModbusOps');
+  if (context.operationSource) add('operationSource', 0, 0, context.inferred ? 'Inferred' : 'Logged request', context.operationSource);
+  if (!crcOk) issues.push('Invalid or missing RTU CRC-16.');
+  if (context.issue) issues.push(context.issue);
+  if (direction === 'response' && !context.matched && !context.inferred && !context.issue) issues.push('No request context; register addresses and point names are unknown.');
+  if (!spec) issues.push('Operation could not be identified; payload is shown without a point mapping.');
+  if (bytes[0] > 247 || ![3, 4, 16].includes(fc)) issues.push('Unsupported Modbus slave address or function code.');
+  if (info?.start !== undefined) {
+    add('registerRange', direction === 'request' || fc === 16 ? 2 : 0, direction === 'request' || fc === 16 ? 4 : 0,
+      `${info.start}..${info.start + info.count - 1}`, `${info.count} 16-bit registers; ${fc === 4 ? 'Input' : 'Holding'} register space`);
+    if (spec && (spec.fc !== fc || (spec.start !== undefined && spec.start !== info.start) ||
+      (spec.count !== undefined && spec.count !== info.count))) issues.push('Request range/function does not match the logged Connect operation.');
+  }
+  let dataOffset = null;
+  let dataSize = 0;
+  if (exception) {
+    const codes = { 1: 'Illegal function', 2: 'Illegal data address', 3: 'Illegal data value', 4: 'Slave device failure', 6: 'Slave device busy', 10: 'Gateway path unavailable', 11: 'Gateway target failed to respond' };
+    add('exceptionCode', 2, bytes.length > 2 ? 1 : 0, bytes[2] ?? '--', codes[bytes[2]] || 'Unknown exception');
+    issues.push(`Modbus exception: ${codes[bytes[2]] || bytes[2]}.`);
+    if (bytes.length !== 5) issues.push('Exception frame must contain 5 bytes.');
+  } else if (direction === 'request') {
+    if (!info || info.count < 1 || info.start + info.count > 65536) issues.push('Invalid request register range.');
+    if (fc === 16) {
+      dataOffset = 7;
+      dataSize = bytes[6] ?? 0;
+      add('byteCount', 6, bytes.length > 6 ? 1 : 0, dataSize, 'Write data byte count');
+      if (bytes.length !== dataSize + 9 || dataSize !== (info?.count || 0) * 2 || info?.count > 123) issues.push('Write request length/register count mismatch.');
+    } else if (bytes.length !== 8 || info?.count > 125) issues.push('Read request length/register count mismatch.');
+  } else if (fc === 16) {
+    if (bytes.length !== 8) issues.push('Write acknowledgement must contain 8 bytes.');
+    if (context.matched && (bytes[2] * 256 + bytes[3] !== info.start || bytes[4] * 256 + bytes[5] !== info.count)) {
+      issues.push('Write acknowledgement address/count does not match the request.');
+    }
+    add('acknowledgement', 2, Math.min(4, Math.max(0, bytes.length - 4)),
+      bytes.length >= 6 ? `Address ${bytes[2] * 256 + bytes[3]}, count ${bytes[4] * 256 + bytes[5]} (no values)` : 'Truncated acknowledgement',
+      'Values are present only in the corresponding request.');
+  } else {
+    dataOffset = 3;
+    dataSize = bytes[2] ?? 0;
+    add('byteCount', 2, bytes.length > 2 ? 1 : 0, dataSize, 'Read response byte count');
+    if (bytes.length !== dataSize + 5 || dataSize % 2 || ((context.matched || context.inferred) && info.count !== undefined && dataSize !== info.count * 2)) issues.push(
+      context.inferred && bytes.length === dataSize + 5 ? `Response has ${dataSize / 2} registers but ${operation} expects ${info.count}; the CCU may have attributed it to the wrong operation.` : 'Read response length/register count mismatch.');
+  }
+  if (dataOffset !== null && dataOffset + dataSize <= bytes.length - 2) {
+    const view = new DataView(Uint8Array.from(bytes).buffer);
+    let slot = 0;
+    while (slot * 2 < dataSize) {
+      const offset = dataOffset + slot * 2;
+      const reg = info?.start !== undefined ? info.start + slot : null;
+      const point = context.points?.find(p => p.reg === reg && p.slaveId === bytes[0]);
+      let size = 2;
+      let type = spec ? 'int16' : 'uint16';
+      let name = reg === null ? `Raw register slot ${slot} (unmapped)` : `Register ${reg}`;
+      let scale = 1;
+      if (spec?.type === 'float' && reg !== null) {
+        size = 4;
+        type = 'float32';
+        name = `${spec.prefix} ${slot / 2 + 1}`;
+        if (point) name = `${name} (${point.pointId})`;
+      } else if (spec?.type === 'sensor') {
+        const types = ['Temperature', 'Humidity', 'CO2', 'Occupancy', 'Pressure'];
+        const idx = reg - spec.start;
+        const sensor = idx < 5 ? idx : Math.floor((idx - 5) / 4);
+        name = `Sensor bus ${types[sensor]} ${idx < 5 ? 'average' : Math.floor((idx - 5) % 4) + 1}`;
+        if (sensor === 0 || sensor === 1) scale = 10;
+      } else if (spec?.type === 'diagnostic') {
+        const defs = {
+          60600: ['Sequence metadata length', 4, 'int32'],
+          60602: ['Sequence metadata identity', 16, 'hex'],
+          60618: ['Sequence metadata name', 21, 'text'],
+          60640: ['Sequence run count', 4, 'int32'],
+          60642: ['Sequence last run time (ms)', 2, 'int16'],
+          60643: ['Sequence longest run time (ms)', 2, 'int16'],
+          60644: ['Sequence status', 2, 'int16'],
+          60645: ['Sequence error code', 2, 'int16'],
+          60646: ['Sequence update state', 2, 'int16']
+        };
+        const def = defs[reg];
+        if (def) [name, size, type] = def;
+        else { name = `Reserved diagnostic register ${reg}`; type = 'uint16'; }
+      } else if (spec?.type === 'reboot') {
+        name = 'Connect Module reboot command';
+        type = 'uint16';
+      } else if (spec?.prefix && reg !== null) {
+        name = `${spec.prefix} ${slot + 1}`;
+      }
+      if (slot * 2 + size > dataSize) {
+        issues.push(`Truncated ${type} value at register ${reg ?? slot}.`);
+        add('truncatedValue', offset, dataSize - slot * 2, 'Incomplete value', type, 'Register Values');
+        break;
+      }
+      const val = type === 'float32' ? view.getFloat32(offset, false) :
+        type === 'int32' ? view.getInt32(offset, false) :
+        type === 'text' ? new TextDecoder().decode(Uint8Array.from(bytes.slice(offset, offset + size))).replace(/^\0+|\0+$/g, '') :
+        type === 'hex' ? bytes.slice(offset, offset + size).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase() :
+        type === 'uint16' ? view.getUint16(offset, false) : view.getInt16(offset, false) / scale;
+      const endReg = reg === null ? null : reg + Math.ceil(size / 2) - 1;
+      const regLabel = reg === null ? `Slot ${slot}` : `R${reg}${endReg !== reg ? '-' + endReg : ''}`;
+      const desc = `${regLabel} | ${type} big-endian${scale !== 1 ? ` / ${scale} | raw: ${view.getInt16(offset, false)} | CCU integer scaling: ${Math.trunc(val)}` : ''}${spec?.type === 'mapping' ? ' | Association enum code' : ''}`;
+      add(name, offset, size, val, desc, 'Register Values');
+      if (typeof val === 'number' && !Number.isFinite(val)) issues.push(`Non-finite ${type} value at ${regLabel}.`);
+      if (spec?.type === 'reboot' && val !== 0x72D1) issues.push('Reboot command differs from expected value 0x72D1.');
+      values.push({ name, pointId: point?.pointId || null, reg, endReg, regLabel, type, val, offset, size });
+      slot += Math.ceil(size / 2);
+    }
+  }
+  if (bytes.length >= 4) add('rtuCrc16', bytes.length - 2, 2, formatCrcHex(payloadCrc), 'RTU CRC: entire frame excluding CRC, low byte first', 'Checksum / Trailer');
+  for (const issue of issues) add('decodeWarning', 0, 0, issue, issue, 'Validation');
+  let protoSummary = null;
+  if (operation === 'READ_DIAGNOSTIC_INFO' && direction === 'response' && issues.length === 0) {
+    const at = reg => values.find(v => v.reg === reg)?.val;
+    protoSummary = { lqi: null, rssi: null, entries: [{
+      slaveID: bytes[0], seqRunCount: at(60640), seqLastRunTime: at(60642), seqMaxRunTime: at(60643),
+      seqStatus: at(60644), seqErrorCode: at(60645), isConnected: true
+    }] };
+  }
+  return { ...meta, kind: 'connectRtu', msgTypeId: fc, subMsgTypeId: null,
+    typeName: operation, direction: direction === 'request' ? 'CCU to Connect' : 'Connect to CCU',
+    nodeAddress: null, deviceKey: `connect:${bytes[0] ?? 'unknown'}`, intervalInSecs: null,
+    slaveConfigs: [], regTypes: [], wordValues: [], protoSummary, cmLqi: null, cmRssi: null,
+    computedCrc, payloadCrc, fields,
+    crcVerification: { status: crcOk ? 'match' : 'mismatch', expected: computedCrc, actual: payloadCrc,
+      label: crcOk ? `RTU CRC Match ${formatCrcHex(payloadCrc)}` : 'RTU CRC Mismatch / missing' },
+    connect: { ...context, ...info, operation, direction, slaveId: bytes[0], fc, values, issues,
+      valid: issues.length === 0, exception } };
+}
+
+function parseLogcatLineFast(line, lineNumber, scanCtx = {}) {
+  const connectPacket = parseConnectLogLine(line, lineNumber, scanCtx);
+  if (connectPacket) return connectPacket;
   if (!line || line.indexOf('[') === -1) return null;
   if (
     line.indexOf('handleCMRegularUpdate') !== -1 ||
@@ -2337,6 +2741,7 @@ function parseLogcatLineFast(line, lineNumber) {
     lineNumber,
     timestamp,
     rawLine: line.length > 500 ? line.slice(0, 500) + '…' : line,
+    protocol: 'pcn',
     bytes
   };
 }
@@ -2470,7 +2875,7 @@ function extractMessagesFromInput(rawText) {
         telemetryEvents.push(telEv);
         continue;
       }
-      const fastPkt = parseLogcatLineFast(line, lineIdx + 1);
+      const fastPkt = parseLogcatLineFast(line, lineIdx + 1, telCtx);
       if (fastPkt) {
         extracted.push({ seq: extracted.length + 1, ...fastPkt });
         continue;
@@ -2538,7 +2943,18 @@ function extractMessagesFromInput(rawText) {
 }
 
 // Inline Web Worker source for scanning huge Android logcat files without blocking UI
+const MONTH_NAME_TO_IDX = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
 const LOG_WORKER_SRC = `
+  const CONNECT_OPERATIONS = ${JSON.stringify(CONNECT_OPERATIONS)};
+  const MONTH_NAME_TO_IDX = ${JSON.stringify(MONTH_NAME_TO_IDX)};
+  ${calculateModbusCrc.toString()}
+  ${describeConnectRequest.toString()}
+  ${parseTimestampMs.toString()}
+  ${attributeConnectResponse.toString()}
+  ${inferConnectResponseOperation.toString()}
+  ${applyConnectOperation.toString()}
+  ${parseConnectLogLine.toString()}
+  function extractLogcatTimestamp(line) { return extractTs(line); }
   const VALID_B0 = new Set([71, 72, 109, 110, 111, 112, 114, 115, 116, 118, 122, 123, 124, 125]);
   function toU8(n) { return ((n % 256) + 256) % 256; }
   function parseArr(inner) {
@@ -2679,6 +3095,7 @@ const LOG_WORKER_SRC = `
       lineNumber,
       timestamp,
       rawLine: line.length > 400 ? line.slice(0, 400) + '…' : line,
+      protocol: 'pcn',
       bytes
     };
   }
@@ -2707,7 +3124,7 @@ const LOG_WORKER_SRC = `
           const tel = scanTelLine(line, lineNumber, scanCtx);
           if (tel) telemetryEvents.push(tel);
           else {
-            const pkt = scanLine(line, lineNumber);
+            const pkt = parseConnectLogLine(line, lineNumber, scanCtx) || scanLine(line, lineNumber);
             if (pkt) { pkt.seq = packets.length + 1; packets.push(pkt); }
           }
         }
@@ -2720,7 +3137,7 @@ const LOG_WORKER_SRC = `
         const tel = scanTelLine(leftover, lineNumber, scanCtx);
         if (tel) telemetryEvents.push(tel);
         else {
-          const pkt = scanLine(leftover, lineNumber);
+          const pkt = parseConnectLogLine(leftover, lineNumber, scanCtx) || scanLine(leftover, lineNumber);
           if (pkt) { pkt.seq = packets.length + 1; packets.push(pkt); }
         }
       }
@@ -2732,7 +3149,7 @@ const LOG_WORKER_SRC = `
         const tel = scanTelLine(line, i + 1, scanCtx);
         if (tel) telemetryEvents.push(tel);
         else {
-          const pkt = scanLine(line, i + 1);
+          const pkt = parseConnectLogLine(line, i + 1, scanCtx) || scanLine(line, i + 1);
           if (pkt) { pkt.seq = packets.length + 1; packets.push(pkt); }
         }
         if (i % 50000 === 0) {
@@ -2792,7 +3209,7 @@ async function scanInBackground({ file = null, text = null }, onProgress) {
           const tel = parseLogcatTelemetryLine(line, lineNumber, telCtx);
           if (tel) telemetryEvents.push(tel);
           else {
-            const pkt = parseLogcatLineFast(line, lineNumber);
+            const pkt = parseLogcatLineFast(line, lineNumber, telCtx);
             if (pkt) { pkt.seq = packets.length + 1; packets.push(pkt); }
           }
         }
@@ -2805,7 +3222,7 @@ async function scanInBackground({ file = null, text = null }, onProgress) {
         const tel = parseLogcatTelemetryLine(leftover, lineNumber, telCtx);
         if (tel) telemetryEvents.push(tel);
         else {
-          const pkt = parseLogcatLineFast(leftover, lineNumber);
+          const pkt = parseLogcatLineFast(leftover, lineNumber, telCtx);
           if (pkt) { pkt.seq = packets.length + 1; packets.push(pkt); }
         }
       }
@@ -2817,7 +3234,7 @@ async function scanInBackground({ file = null, text = null }, onProgress) {
         const tel = parseLogcatTelemetryLine(line, i + 1, telCtx);
         if (tel) telemetryEvents.push(tel);
         else {
-          const pkt = parseLogcatLineFast(line, i + 1);
+          const pkt = parseLogcatLineFast(line, i + 1, telCtx);
           if (pkt) { pkt.seq = packets.length + 1; packets.push(pkt); }
         }
         if (i > 0 && i % 40000 === 0) {
@@ -3178,7 +3595,30 @@ function decodePcnDiagnosticProto(bytes, startOffset, endOffset, fieldsOut) {
 }
 
 // --- Single Message Decoder ---
+function isConnectRtuFrame(bytes) {
+  if (bytes.length < 5 || bytes[0] > 247) return false;
+  const fc = bytes[1];
+  if ([131, 132, 144].includes(fc)) return bytes.length === 5;
+  if (fc === 3 || fc === 4) return bytes.length === 8 ||
+    (bytes[2] > 0 && bytes[2] <= 250 && bytes[2] % 2 === 0 && bytes.length === bytes[2] + 5);
+  if (fc === 16) return bytes.length === 8 ||
+    (bytes.length >= 11 && bytes[6] > 0 && bytes[6] % 2 === 0 &&
+      bytes.length === bytes[6] + 9 && bytes[6] === (bytes[4] * 256 + bytes[5]) * 2);
+  return false;
+}
+
 function decodeSinglePacket(pktMeta, forcedMode = 'auto') {
+  if (!pktMeta.connect && pktMeta.protocol !== 'pcn' && forcedMode === 'auto' && isConnectRtuFrame(pktMeta.bytes) &&
+    [3, 4, 16, 131, 132, 144].includes(pktMeta.bytes[1]) &&
+    calculateModbusCrc(pktMeta.bytes, 0, pktMeta.bytes.length - 2) === (pktMeta.bytes.at(-2) | pktMeta.bytes.at(-1) << 8)) {
+    const fc = pktMeta.bytes[1];
+    const direction = ((fc === 3 || fc === 4) && pktMeta.bytes.length === 8) ||
+      (fc === 16 && pktMeta.bytes.length >= 9) ? 'request' : 'response';
+    return decodeConnectPacket(pktMeta, direction);
+  }
+  if (pktMeta.connect || forcedMode === 'connectRequest' || forcedMode === 'connectResponse') {
+    return decodeConnectPacket(pktMeta, pktMeta.connect?.direction || (forcedMode === 'connectResponse' ? 'response' : 'request'));
+  }
   const bytes = pktMeta.bytes;
   const fields = [];
   let kind = null;
@@ -3780,7 +4220,6 @@ function decodeSinglePacket(pktMeta, forcedMode = 'auto') {
   };
 }
 
-const MONTH_NAME_TO_IDX = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
 
 function parseTimestampMs(tsStr) {
   if (!tsStr) return null;
@@ -4006,7 +4445,145 @@ function totalRegCount(p) {
   return p.slaveConfigs.reduce((s, c) => s + c.numRegs, 0);
 }
 
+function summarizeConnectTransaction(packets) {
+  const request = packets.find(p => p.connect.direction === 'request');
+  const response = packets.find(p => p.connect.direction === 'response');
+  const issues = Array.from(new Set(packets.flatMap(p => p.connect.issues)));
+  const operation = request?.connect.operation || response?.connect.operation || 'Unknown operation';
+  if (issues.length) return { status: 'Validation warning', detail: `${operation}: ${issues.join(' ')}`, verified: false };
+  if (!response) return { status: 'Request only',
+    detail: `${operation}: no response captured; ${request?.connect.fc === 16 ? 'write values are requested, not confirmed' : 'no read values returned'}.`, verified: false };
+  if (response.connect.fc === 16) {
+    return { status: 'Write acknowledged', detail: `${operation}: address/count acknowledged; requested values are not a readback.`, verified: true };
+  }
+  return { status: 'Read response', detail: response.connect.inferred
+    ? `${operation}: values decoded; ${response.connect.operationSource}.`
+    : `${operation}: values decoded using the matching request.`, verified: true };
+}
+
+function connectValueKey(value) {
+  return `${value.reg}:${value.endReg}:${value.type}:${value.size}`;
+}
+
+function formatConnectValue(value) {
+  if (typeof value === 'string') return JSON.stringify(value);
+  return Object.is(value, -0) ? '-0' : String(value);
+}
+
+function formatConnectChangeDetails(change) {
+  return change.rawOnly
+    ? `Raw bytes changed: ${change.previousHex} → ${change.currentHex} (decoded value unchanged)`
+    : `Changed: ${formatConnectValue(change.previousValue)} → ${formatConnectValue(change.currentValue)}`;
+}
+
+function formatConnectComparison(comparison) {
+  if (comparison.status === 'unavailable') {
+    return 'No valid mapped register values to compare (request-only, acknowledgement, or invalid frame).';
+  }
+  if (comparison.status === 'initial') {
+    return `First valid ${comparison.valueSource} for this operation; no previous values to compare.`;
+  }
+  const reference = comparison.previousTimestamp ? ` (${comparison.previousTimestamp})`
+    : (comparison.previousSeq !== null ? ` (#${comparison.previousSeq})` : '');
+  const missing = [
+    comparison.addedCount ? `${comparison.addedCount} not present previously` : '',
+    comparison.missingCount ? `${comparison.missingCount} not present now` : ''
+  ].filter(Boolean);
+  const details = missing.length ? `; ${missing.join(', ')}` : '';
+  if (comparison.status === 'no-overlap') {
+    return `No overlapping registers with previous ${comparison.valueSource}${reference}${details}.`;
+  }
+  return `${comparison.changes.length} changed / ${comparison.comparedCount} compared with previous ${comparison.valueSource}${reference}${details}.`;
+}
+
+function buildConnectValueComparisons(snapshots, packets) {
+  const snapshotForPacket = new Map();
+  for (const snapshot of snapshots) {
+    for (const packet of snapshot.burstPackets) snapshotForPacket.set(packet, snapshot);
+  }
+  const previousByOperation = new Map();
+  // Compare in packet order: interleaved responses can be grouped into earlier request snapshots.
+  for (const packet of packets) {
+    if (!packet.connect.valid) continue;
+    const values = packet.connect.values.filter(v => Number.isInteger(v.reg) && Number.isInteger(v.endReg));
+    if (!values.length) continue;
+    const key = `${packet.connect.slaveId}|${packet.connect.operation}|${packet.connect.fc}|${packet.connect.direction}`;
+    const previous = previousByOperation.get(key);
+    const previousValues = previous ? previous.connect.values.filter(v => Number.isInteger(v.reg) && Number.isInteger(v.endReg)) : [];
+    const previousByValue = new Map(previousValues.map(v => [connectValueKey(v), v]));
+    const changes = [];
+    let comparedCount = 0;
+    for (const value of values) {
+      const previousValue = previousByValue.get(connectValueKey(value));
+      if (!previousValue) continue;
+      comparedCount++;
+      const oldBytes = previous.bytes.slice(previousValue.offset, previousValue.offset + Math.ceil(previousValue.size / 2) * 2);
+      const newBytes = packet.bytes.slice(value.offset, value.offset + Math.ceil(value.size / 2) * 2);
+      if (oldBytes.length !== newBytes.length || oldBytes.some((byte, i) => byte !== newBytes[i])) {
+        changes.push({
+          key: connectValueKey(value), reg: value.reg, endReg: value.endReg, regLabel: value.regLabel,
+          name: value.name, type: value.type, previousValue: previousValue.val, currentValue: value.val,
+          previousHex: formatHexList(oldBytes), currentHex: formatHexList(newBytes),
+          rawOnly: Object.is(previousValue.val, value.val)
+        });
+      }
+    }
+    const comparison = {
+      status: !previous ? 'initial' : !comparedCount ? 'no-overlap' : changes.length ? 'changed' : 'unchanged',
+      valueSource: packet.connect.direction === 'request' ? 'requested write' : 'read response',
+      previousTimestamp: previous?.timestamp || null, previousSeq: previous?.seq ?? null,
+      comparedCount, addedCount: previous ? values.length - comparedCount : 0,
+      missingCount: previous ? previousValues.length - comparedCount : 0, changes
+    };
+    const snapshot = snapshotForPacket.get(packet);
+    snapshot.connectComparison = comparison;
+    snapshot.state.connectComparison = comparison;
+    previousByOperation.set(key, packet);
+  }
+  for (const snapshot of snapshots) {
+    const comparison = snapshot.connectComparison || { status: 'unavailable', changes: [] };
+    snapshot.connectComparison = comparison;
+    snapshot.state.connectComparison = comparison;
+    snapshot.hasValueChanges = comparison.status === 'changed';
+    snapshot.changes = [
+      { kind: snapshot.burstPackets[0].connect.fc === 16 ? 'writeValues' : 'readValues', text: snapshot.transaction.detail },
+      { kind: 'connectComparison', text: formatConnectComparison(comparison) },
+      ...comparison.changes.map(change => ({
+        kind: 'connectValueChange', text: `${change.regLabel} ${change.name}: ${formatConnectChangeDetails(change)}`
+      }))
+    ];
+  }
+}
+
 function buildDeviceSnapshots(nodeKey, nodePkts) {
+  if (nodeKey.startsWith('connect:')) {
+    const transactions = [];
+    const byRequestLine = new Map();
+    for (const p of nodePkts) {
+      const owner = p.connect.direction === 'response' && p.connect.matched && p.connect.requestLine !== undefined
+        ? byRequestLine.get(p.connect.requestLine) : null;
+      if (owner && owner.length === 1) owner.push(p);
+      else {
+        transactions.push([p]);
+        if (p.connect.direction === 'request' && p.lineNumber !== undefined) byRequestLine.set(p.lineNumber, transactions.at(-1));
+      }
+    }
+    const snapshots = transactions.map((packets, index) => {
+      const transaction = summarizeConnectTransaction(packets);
+      return {
+        index, nodeKey, timestamp: packets[0].timestamp, burstPackets: packets,
+        state: { connectPackets: packets }, transaction,
+        changes: [],
+        isInitial: index === 0, hasSettingsChange: false,
+        hasAnyChange: true, isRepeat: false
+      };
+    });
+    buildConnectValueComparisons(snapshots, nodePkts);
+    return { nodeKey, packets: nodePkts,
+      cfgPackets: nodePkts.filter(p => p.connect.direction === 'request' && p.connect.operation.includes('MAPPING_CONFIG')),
+      diagPackets: nodePkts.filter(p => p.protoSummary?.entries),
+      snapshots, changeCount: snapshots.filter(s => s.hasValueChanges).length };
+  }
   const cfgPkts = [];
   const diagPkts = [];
   for (const p of nodePkts) {
@@ -4198,6 +4775,31 @@ function buildDeviceSnapshots(nodeKey, nodePkts) {
 }
 
 function correlateSingleNodeState(nodeKey, statePackets) {
+  if (statePackets.connectPackets) {
+    const changesByKey = new Map((statePackets.connectComparison?.changes || []).map(change => [change.key, change]));
+    return statePackets.connectPackets.filter(p => p.connect.valid).flatMap(p => p.connect.values.map(v => {
+      const slotA = (v.offset - (p.connect.direction === 'request' ? 7 : 3)) / 2;
+      const slotB = slotA + Math.ceil(v.size / 2) - 1;
+      const rawBytes = p.bytes.slice(v.offset, v.offset + Math.ceil(v.size / 2) * 2);
+      const words = [];
+      for (let i = 0; i < rawBytes.length; i += 2) words.push(rawBytes[i] * 256 + rawBytes[i + 1]);
+      return {
+        nodeAddress: '--', role: p.connect.fc === 16 ? 'WRITE' : 'READ', slaveId: p.connect.slaveId,
+        roleLabel: p.connect.fc === 16
+          ? (p.connect.operation.includes('MAPPING_CONFIG') ? 'CONFIG WRITE (FC16)' : 'REQUESTED WRITE (FC16)')
+          : `READ (FC${String(p.connect.fc).padStart(2, '0')})`,
+        source: 'connect', operation: p.connect.operation,
+        slotIndex: slotA === slotB ? String(slotA) : `${slotA}..${slotB}`, slotA,
+        isCombined: v.size > 2, canPairNext: false,
+        registerNum: v.reg === null ? '--' : `${v.reg}${v.endReg !== v.reg ? '-' + v.endReg : ''}`,
+        regType: `${p.connect.fc === 4 ? 'Input' : 'Holding'} / ${v.type}`,
+        wordHex: formatHexList(rawBytes), wordVal: `[${words.join(', ')}]`,
+        pairHint: `${v.name}: ${v.val} (${v.type}, big-endian)`,
+        change: changesByKey.get(connectValueKey(v)) || null,
+        pairInfo: null, crcText: p.crcVerification.label, crcStatus: p.crcVerification.status
+      };
+    }));
+  }
   const { p110, p122, p112, p114, p123, p116 } = statePackets;
   const correlatedRows = [];
 
@@ -4400,7 +5002,7 @@ function correlateSingleNodeState(nodeKey, statePackets) {
 function correlatePackets(packets) {
   const byNode = new Map();
   for (const p of packets) {
-    const key = p.nodeAddress !== null ? String(p.nodeAddress) : '_unknown';
+    const key = p.deviceKey || (p.nodeAddress !== null ? String(p.nodeAddress) : '_unknown');
     if (!byNode.has(key)) byNode.set(key, []);
     byNode.get(key).push(p);
   }
@@ -4427,12 +5029,24 @@ function correlatePackets(packets) {
   return allRows;
 }
 
-function buildSessionFromDecodedPackets(decodedPackets) {
+function getDefaultSnapshotIndex(dev) {
+  if (!dev || !dev.snapshots.length) return 0;
+  if (dev.nodeKey.startsWith('connect:')) {
+    return dev.snapshots.findLast(s => s.transaction.verified)?.index ?? dev.snapshots.length - 1;
+  }
+  return dev.snapshots.findLast(s => s.hasSettingsChange)?.index ?? dev.snapshots.length - 1;
+}
+
+function buildSessionFromDecodedPackets(decodedPackets, telemetryEvents = []) {
   const byNode = new Map();
   for (const p of decodedPackets) {
-    const key = p.nodeAddress !== null ? String(p.nodeAddress) : '_unknown';
+    const key = p.deviceKey || (p.nodeAddress !== null ? String(p.nodeAddress) : '_unknown');
     if (!byNode.has(key)) byNode.set(key, []);
     byNode.get(key).push(p);
+  }
+  if (telemetryEvents.some(e => e.kind === 'regValue') && byNode.size > 0 &&
+    Array.from(byNode.keys()).every(k => k.startsWith('connect:'))) {
+    byNode.set('_unknown', []);
   }
 
   const devicesMap = new Map();
@@ -4461,15 +5075,7 @@ function buildSessionFromDecodedPackets(decodedPackets) {
 
   const activeNodeKey = deviceOrder[0] || null;
   const activeDev = activeNodeKey ? devicesMap.get(activeNodeKey) : null;
-  let activeSnapshotIdx = 0;
-  if (activeDev && activeDev.snapshots.length > 0) {
-    // Default to latest snapshot where settings/values changed
-    let latestChanged = -1;
-    for (let i = activeDev.snapshots.length - 1; i >= 0; i--) {
-      if (activeDev.snapshots[i].hasSettingsChange) { latestChanged = i; break; }
-    }
-    activeSnapshotIdx = latestChanged !== -1 ? latestChanged : activeDev.snapshots.length - 1;
-  }
+  const activeSnapshotIdx = getDefaultSnapshotIndex(activeDev);
 
   return {
     packets: decodedPackets,
@@ -4545,6 +5151,23 @@ function getActiveDevice() {
   return parsedSession.devicesMap.get(parsedSession.activeNodeKey) || null;
 }
 
+function deviceDisplayName(nodeKey) {
+  if (!nodeKey || nodeKey === '_unknown') return 'Unaddressed / Raw';
+  return nodeKey.startsWith('connect:') ? `Connect slave ${nodeKey.slice(8)}` : `Node ${nodeKey}`;
+}
+
+function deviceTransportGroup(nodeKey) {
+  if (!nodeKey || nodeKey === '_unknown') return 'Unaddressed / Raw';
+  return nodeKey.startsWith('connect:') ? 'Connect Modbus slaves (Connect Nodes)'
+    : 'PCN RF devices / Connect Modules';
+}
+
+function filterConnectTransactions(snapshots, selectedTypes, changesOnly = false) {
+  if (selectedTypes === null && !changesOnly) return snapshots;
+  return snapshots.filter(s => (!changesOnly || s.hasValueChanges) &&
+    (selectedTypes === null || s.burstPackets.some(p => selectedTypes.has(p.connect?.operation))));
+}
+
 function getActiveSnapshot() {
   const dev = getActiveDevice();
   if (!dev || dev.snapshots.length === 0) return null;
@@ -4569,18 +5192,20 @@ function getDeviceScopedMessages(dev, snap, scope) {
   }
   if (scope === 'settings') {
     return dev.packets.filter(p =>
+      (p.connect?.direction === 'request' && p.connect.operation.includes('MAPPING_CONFIG')) ||
       ['wrapper71', 'proto109', 'raw109', 'regSettings110', 'regTypes122', 'writeSettings114', 'writeTypes123'].includes(p.kind) ||
       [71, 109, 110, 111, 114, 115, 122, 123, 124, 125].includes(p.msgTypeId)
     );
   }
   if (scope === 'write') {
-    return dev.packets.filter(p => p.msgTypeId === 116 || p.kind === 'writeData116');
+    return dev.packets.filter(p => p.msgTypeId === 116 || p.kind === 'writeData116' || p.connect?.fc === 16);
   }
   if (scope === 'read') {
-    return dev.packets.filter(p => p.msgTypeId === 112 || p.kind === 'regData112');
+    return dev.packets.filter(p => p.msgTypeId === 112 || p.kind === 'regData112' || (p.connect && [3, 4].includes(p.connect.fc)));
   }
   if (scope === 'diag') {
-    return dev.packets.filter(p => (p.msgTypeId === 72 && p.subMsgTypeId === 118) || p.msgTypeId === 118 || p.kind === 'proto118');
+    return dev.packets.filter(p => (p.msgTypeId === 72 && p.subMsgTypeId === 118) || p.msgTypeId === 118 || p.kind === 'proto118' ||
+      ['READ_DIAGNOSTIC_INFO', 'READ_SEQUENCE_ERROR_LINE_INFO'].includes(p.connect?.operation));
   }
   return dev.packets;
 }
@@ -4668,11 +5293,111 @@ function formatAxisNum(v) {
   return String(Number(v.toFixed(2)));
 }
 
+function getTelemetryTimeBounds(model) {
+  if (!model) return null;
+  let start = Infinity, end = -Infinity;
+  const include = p => {
+    if (Number.isFinite(p.tsMs)) {
+      start = Math.min(start, p.tsMs);
+      end = Math.max(end, p.tsMs);
+    }
+  };
+  model.diagPoints.forEach(include);
+  model.cycleEvents.forEach(include);
+  model.heartbeatEvents.forEach(include);
+  model.regSeries.forEach(s => s.points.forEach(include));
+  return Number.isFinite(start) ? { start, end } : null;
+}
+
+function resolveTelemetryTimeRange(model, selection) {
+  if (selection.mode === 'custom') return { start: selection.start, end: selection.end };
+  const bounds = getTelemetryTimeBounds(model);
+  if (!bounds) return null;
+  if (selection.mode === 'duration') return { start: bounds.end - selection.duration, end: bounds.end };
+  return bounds;
+}
+
+function formatChartTimeInput(ms) {
+  return Number.isFinite(ms) ? new Date(ms).toISOString().slice(0, -1) : '';
+}
+
+function parseChartTimeInput(value) {
+  const m = value.match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?$/);
+  if (!m) return null;
+  const normalized = `${m[1]}:${m[2] || '00'}.${(m[3] || '').padEnd(3, '0')}`;
+  const ms = Date.parse(normalized + 'Z');
+  return Number.isFinite(ms) && formatChartTimeInput(ms) === normalized ? ms : null;
+}
+
+function summarizeDiagnosticPoints(points) {
+  const slaveStatsMap = new Map();
+  for (const p of points) {
+    for (const e of p.entries) {
+      if (!slaveStatsMap.has(e.slaveID)) {
+        slaveStatsMap.set(e.slaveID, {
+          slaveID: e.slaveID, frames: 0, connectedCount: 0,
+          minLastRun: Infinity, maxLastRun: -Infinity, maxRunTime: 0, maxRunCount: 0, errorEvents: 0
+        });
+      }
+      const st = slaveStatsMap.get(e.slaveID);
+      st.frames++;
+      if (e.isConnected) st.connectedCount++;
+      st.minLastRun = Math.min(st.minLastRun, e.seqLastRunTime);
+      st.maxLastRun = Math.max(st.maxLastRun, e.seqLastRunTime);
+      st.maxRunTime = Math.max(st.maxRunTime, e.seqMaxRunTime);
+      if (e.seqRunCount < 4294967000) st.maxRunCount = Math.max(st.maxRunCount, e.seqRunCount);
+      if (e.seqErrorCode > 0 || e.seqErrorLine1 > 0 || e.seqErrorLine2 > 0 || e.seqErrorLine3 > 0) st.errorEvents++;
+      st.latest = e;
+      st.lastTs = p.ts;
+    }
+  }
+  const diagSlaves = Array.from(slaveStatsMap.keys()).sort((a, b) => (a === 100 ? -1 : b === 100 ? 1 : a - b));
+  return { diagSlaves, slaveStatsMap };
+}
+
+function filterTelemetryTimeRange(model, range) {
+  if (!range) return model;
+  const inRange = p => Number.isFinite(p.tsMs) && p.tsMs >= range.start && p.tsMs <= range.end;
+  const byTime = (a, b) => a.tsMs - b.tsMs;
+  const diagPoints = model.diagPoints.filter(inRange).sort(byTime);
+  const regSeries = [];
+  for (const s of model.regSeries) {
+    const points = s.points.filter(inRange).sort(byTime);
+    if (!points.length) continue;
+    let min = Infinity, max = -Infinity;
+    const distinct = new Set();
+    for (const p of points) {
+      if (!Number.isFinite(p.val)) continue;
+      min = Math.min(min, p.val);
+      max = Math.max(max, p.val);
+      distinct.add(p.val);
+    }
+    const latest = points.filter(p => Number.isFinite(p.val)).at(-1);
+    regSeries.push({ ...s, points, min, max, distinct, latest: latest?.val, lastTs: latest?.ts });
+  }
+  return {
+    ...model, diagPoints, ...summarizeDiagnosticPoints(diagPoints), regSeries,
+    cycleEvents: model.cycleEvents.filter(inRange).sort(byTime),
+    heartbeatEvents: model.heartbeatEvents.filter(inRange).sort(byTime)
+  };
+}
+
+function syncChartTimeControls(range) {
+  document.getElementById('chart-time-duration').value = chartTimeSelection.mode === 'duration'
+    ? String(chartTimeSelection.duration) : chartTimeSelection.mode;
+  document.getElementById('chart-time-start').value = range ? formatChartTimeInput(range.start) : '';
+  document.getElementById('chart-time-end').value = range ? formatChartTimeInput(range.end) : '';
+  const canShift = !!range && range.end > range.start && chartTimeSelection.mode !== 'all';
+  document.getElementById('btn-chart-time-prev').disabled = !canShift;
+  document.getElementById('btn-chart-time-next').disabled = !canShift;
+}
+
 function drawTimeSeriesChart(canvasId, tooltipId, legendId, config) {
   const canvas = document.getElementById(canvasId);
   const tooltipEl = document.getElementById(tooltipId);
   const legendEl = document.getElementById(legendId);
   if (!canvas || !tooltipEl || !legendEl) return;
+  tooltipEl.style.display = 'none';
 
   chartRegistry.set(canvasId, { tooltipId, legendId, config });
   const hiddenSet = chartHiddenSeries.get(canvasId) || new Set();
@@ -4790,6 +5515,10 @@ function drawTimeSeriesChart(canvasId, tooltipId, legendId, config) {
     yMax += padY;
   }
   if (tMin === tMax) { tMin -= 30000; tMax += 30000; }
+  if (config.timeRange && config.timeRange.end > config.timeRange.start) {
+    tMin = config.timeRange.start;
+    tMax = config.timeRange.end;
+  }
 
   const xOf = (t) => pad.left + ((t - tMin) / (tMax - tMin)) * plotW;
   const yOf = (v) => pad.top + plotH - ((v - yMin) / (yMax - yMin)) * plotH;
@@ -5064,18 +5793,46 @@ function drawTimeSeriesChart(canvasId, tooltipId, legendId, config) {
   }
 }
 
+function extractShortDis(fullDis) {
+  if (!fullDis) return null;
+  const afterArrow = fullDis.includes('>') ? fullDis.slice(fullDis.lastIndexOf('>') + 1) : fullDis;
+  if (fullDis.includes('>')) {
+    const m = afterArrow.match(/^[^-]+-[^-]+-(.+)$/);
+    if (m && m[1].trim()) return m[1].trim();
+  }
+  return afterArrow.trim();
+}
+
+function applyConnectPointNames(packets, events) {
+  const names = new Map();
+  for (const e of events) {
+    if (e.kind === 'pointName' && !names.has(e.pointId)) names.set(e.pointId, e.dis);
+  }
+  for (const p of packets) {
+    for (const v of p.connect?.values || []) {
+      const dis = names.get(v.pointId);
+      if (!dis) continue;
+      v.fullDis = dis;
+      v.name = extractShortDis(dis);
+      const field = p.fields.find(f => f.category === 'Register Values' && f.offset === v.offset);
+      if (field) {
+        field.name = v.name;
+        field.decodedSub += ` | ${v.pointId} | ${dis}`;
+      }
+    }
+  }
+}
+
 function buildTelemetryModel(session, telemetryEvents) {
   const dev = getActiveDevice();
   const activeNodeKey = dev ? dev.nodeKey : null;
   const diagPktsRaw = dev ? dev.diagPackets : (session ? session.packets.filter(p => getEffectiveTypeKey(p) === 'diag') : []);
   // Enforce strict node isolation for diagnostics
   const diagPkts = (activeNodeKey && activeNodeKey !== '_unknown')
-    ? diagPktsRaw.filter(p => p.nodeAddress !== null && String(p.nodeAddress) === activeNodeKey)
+    ? diagPktsRaw.filter(p => p.deviceKey === activeNodeKey || (p.nodeAddress !== null && String(p.nodeAddress) === activeNodeKey))
     : diagPktsRaw;
 
   const diagPoints = [];
-  const diagSlaveSet = new Set();
-  const slaveStatsMap = new Map();
 
   let seqFallbackMs = Date.now() - (diagPkts.length * 60000);
   for (const p of diagPkts) {
@@ -5085,26 +5842,6 @@ function buildTelemetryModel(session, telemetryEvents) {
     const entries = (p.protoSummary?.entries || []).filter(e => e.slaveID > 0);
     diagPoints.push({ ts: p.timestamp || `#${p.seq}`, tsMs, seq: p.seq, nodeAddress: p.nodeAddress, lqi, rssi, entries });
 
-    for (const e of entries) {
-      diagSlaveSet.add(e.slaveID);
-      if (!slaveStatsMap.has(e.slaveID)) {
-        slaveStatsMap.set(e.slaveID, {
-          slaveID: e.slaveID, frames: 0, connectedCount: 0,
-          minLastRun: Infinity, maxLastRun: -Infinity, maxRunTime: 0, maxRunCount: 0, errorEvents: 0,
-          latest: e, lastTs: p.timestamp || `#${p.seq}`
-        });
-      }
-      const st = slaveStatsMap.get(e.slaveID);
-      st.frames++;
-      if (e.isConnected) st.connectedCount++;
-      if (e.seqLastRunTime < st.minLastRun) st.minLastRun = e.seqLastRunTime;
-      if (e.seqLastRunTime > st.maxLastRun) st.maxLastRun = e.seqLastRunTime;
-      if (e.seqMaxRunTime > st.maxRunTime) st.maxRunTime = e.seqMaxRunTime;
-      if (e.seqRunCount < 4294967000 && e.seqRunCount > st.maxRunCount) st.maxRunCount = e.seqRunCount;
-      if (e.seqErrorCode > 0 || e.seqErrorLine1 > 0 || e.seqErrorLine2 > 0 || e.seqErrorLine3 > 0) st.errorEvents++;
-      st.latest = e;
-      st.lastTs = p.timestamp || `#${p.seq}`;
-    }
   }
 
   // Pass 1: Build Heartbeat-PointID -> nodeAddress map, PointID -> dis/shortDis map, and Configured-Register -> nodeAddress lookup
@@ -5119,17 +5856,7 @@ function buildTelemetryModel(session, telemetryEvents) {
     }
   }
 
-  function extractShortDis(fullDis) {
-    if (!fullDis) return null;
-    const afterArrow = fullDis.includes('>') ? fullDis.slice(fullDis.lastIndexOf('>') + 1) : fullDis;
-    if (fullDis.includes('>')) {
-      const m = afterArrow.match(/^[^-]+-[^-]+-(.+)$/);
-      if (m && m[1].trim()) return m[1].trim();
-    }
-    return afterArrow.trim();
-  }
-
-  const realNodes = (session?.deviceOrder || []).filter(k => k !== '_unknown');
+  const realNodes = (session?.deviceOrder || []).filter(k => k !== '_unknown' && !k.startsWith('connect:'));
   const regSetByNode = new Map();
   if (session?.devicesMap) {
     for (const nk of realNodes) {
@@ -5350,6 +6077,31 @@ function buildTelemetryModel(session, telemetryEvents) {
     }
   }
 
+  for (const p of (dev?.packets || []).filter(p => p.connect)) {
+    const c = p.connect;
+    if (!c.valid) continue;
+    const tsMs = parseTimestampMs(p.timestamp) ?? (seqFallbackMs + p.seq * 1000);
+    for (const v of c.values) {
+      if (!Number.isFinite(v.val) || v.name.startsWith('Reserved')) continue;
+      const role = c.fc === 16 ? 'Write request' : 'Read';
+      const key = `CONNECT|${c.slaveId}|${c.operation}|${v.reg}|${v.fullDis || v.name}`;
+      if (!regSeriesMap.has(key)) {
+        regSeriesMap.set(key, { key, label: `S${c.slaveId} ${v.regLabel} | ${v.name} (${role})`,
+          reg: v.reg, regLabel: v.regLabel, shortDis: v.name, fullDis: v.fullDis || c.operation,
+          deviceType: `CONNECT ${role}`, pointId: v.pointId || '--', pointIds: [], points: [], min: Infinity, max: -Infinity,
+          latest: v.val, distinct: new Set(), lastTs: p.timestamp });
+      }
+      const rs = regSeriesMap.get(key);
+      if (v.pointId && !rs.pointIds.includes(v.pointId)) rs.pointIds.push(v.pointId);
+      if (v.pointId) rs.pointId = v.pointId;
+      rs.points.push({ ts: p.timestamp || `#${p.seq}`, tsMs, val: v.val, extra: `${c.operation} | ${role}` });
+      rs.min = Math.min(rs.min, v.val);
+      rs.max = Math.max(rs.max, v.val);
+      rs.latest = v.val;
+      rs.distinct.add(v.val);
+      rs.lastTs = p.timestamp || `#${p.seq}`;
+    }
+  }
   const regSeriesSorted = Array.from(regSeriesMap.values()).sort((a, b) =>
     (a.reg - b.reg) || a.deviceType.localeCompare(b.deviceType) || ((a.points[0]?.tsMs ?? 0) - (b.points[0]?.tsMs ?? 0)));
   const labelCounts = new Map();
@@ -5368,8 +6120,7 @@ function buildTelemetryModel(session, telemetryEvents) {
 
   return {
     diagPoints,
-    diagSlaves: Array.from(diagSlaveSet).sort((a, b) => (a === 100 ? -1 : b === 100 ? 1 : a - b)),
-    slaveStatsMap,
+    ...summarizeDiagnosticPoints(diagPoints),
     cycleEvents,
     regSeries: regSeriesSorted,
     heartbeatEvents
@@ -5377,22 +6128,24 @@ function buildTelemetryModel(session, telemetryEvents) {
 }
 
 function renderTelemetryDashboard() {
-  const m = activeTelemetryModel;
-  if (!m) return;
+  if (!activeTelemetryModel) return;
+  const timeRange = resolveTelemetryTimeRange(activeTelemetryModel, chartTimeSelection);
+  const m = filterTelemetryTimeRange(activeTelemetryModel, timeRange);
+  syncChartTimeControls(timeRange);
 
   const dev = getActiveDevice();
   const telNodeBadge = document.getElementById('telemetry-node-badge');
   if (telNodeBadge) {
-    telNodeBadge.textContent = (dev && dev.nodeKey !== '_unknown') ? `Node ${dev.nodeKey}` : 'Unaddressed / Raw';
+    telNodeBadge.textContent = deviceDisplayName(dev?.nodeKey);
   }
 
-  if (activeDiagSlaveFilter !== 'all' && !m.diagSlaves.some(s => String(s) === activeDiagSlaveFilter)) {
+  if (activeDiagSlaveFilter !== 'all' && !activeTelemetryModel.diagSlaves.some(s => String(s) === activeDiagSlaveFilter)) {
     activeDiagSlaveFilter = 'all';
   }
   // Slave filter pills
   if (diagSlaveFiltersEl) {
     diagSlaveFiltersEl.innerHTML = '';
-    if (m.diagSlaves.length > 0) {
+    if (activeTelemetryModel.diagSlaves.length > 0) {
       const makePill = (val, lbl) => {
         const b = document.createElement('button');
         b.type = 'button';
@@ -5404,21 +6157,16 @@ function renderTelemetryDashboard() {
         });
         return b;
       };
-      diagSlaveFiltersEl.appendChild(makePill('all', `All Slaves (${m.diagSlaves.length})`));
-      m.diagSlaves.forEach(sid => {
+      diagSlaveFiltersEl.appendChild(makePill('all', `All Slaves (${activeTelemetryModel.diagSlaves.length})`));
+      activeTelemetryModel.diagSlaves.forEach(sid => {
         diagSlaveFiltersEl.appendChild(makePill(String(sid), sid === 100 ? 'Slave 100 (PCN)' : `Slave ${sid}`));
       });
     }
   }
 
-  // Time span calculation across both diagnostics & regular updates
-  let allTs = [];
-  m.diagPoints.forEach(p => { if (Number.isFinite(p.tsMs)) allTs.push({ ts: p.ts, ms: p.tsMs }); });
-  m.cycleEvents.forEach(p => { if (Number.isFinite(p.tsMs)) allTs.push({ ts: p.ts, ms: p.tsMs }); });
-  allTs.sort((a, b) => a.ms - b.ms);
-  const spanStr = allTs.length >= 2
-    ? `${allTs[0].ts} → ${allTs[allTs.length - 1].ts} (${formatDurationSpan(allTs[allTs.length - 1].ms - allTs[0].ms)})`
-    : (allTs[0]?.ts || 'Single Point');
+  const spanStr = timeRange
+    ? `${formatTimeShort(timeRange.start)} → ${formatTimeShort(timeRange.end)} (${formatDurationSpan(timeRange.end - timeRange.start)})`
+    : 'No timestamped samples';
   if (chartsSpanBadge) chartsSpanBadge.textContent = spanStr;
 
   // KPI strip
@@ -5477,6 +6225,7 @@ function renderTelemetryDashboard() {
   // Chart 1: RF LQI & RSSI
   document.getElementById('chart-rf-badge').textContent = `${m.diagPoints.length} frames`;
   drawTimeSeriesChart('canvas-rf', 'tooltip-rf', 'legend-rf', {
+    timeRange,
     yLabel: 'LQI (0..255) & RSSI (dBm)',
     emptyText: 'No 72→118 Diagnostic frames found',
     series: [
@@ -5498,6 +6247,7 @@ function renderTelemetryDashboard() {
 
   document.getElementById('chart-conn-badge').textContent = `${targetSlaves.length} slave(s)`;
   drawTimeSeriesChart('canvas-conn', 'tooltip-conn', 'legend-conn', {
+    timeRange,
     yLabel: 'isConnected (1 = Online, 0 = Offline)',
     fixedYMin: -0.1,
     fixedYMax: 1.15,
@@ -5542,6 +6292,7 @@ function renderTelemetryDashboard() {
     });
   });
   drawTimeSeriesChart('canvas-seqtime', 'tooltip-seqtime', 'legend-seqtime', {
+    timeRange,
     yLabel: 'Execution Time (ms)',
     emptyText: 'No sequence timing entries',
     series: seqTimeSeries
@@ -5574,6 +6325,7 @@ function renderTelemetryDashboard() {
     });
   });
   drawTimeSeriesChart('canvas-seqcount', 'tooltip-seqcount', 'legend-seqcount', {
+    timeRange,
     yLabel: 'Run Count / Error Code',
     emptyText: 'No valid sequence run count samples',
     series: seqCountSeries
@@ -5582,6 +6334,7 @@ function renderTelemetryDashboard() {
   // Chart 5: Regular Update Cycle Health
   document.getElementById('chart-regcycles-badge').textContent = `${m.cycleEvents.length} cycles`;
   drawTimeSeriesChart('canvas-regcycles', 'tooltip-regcycles', 'legend-regcycles', {
+    timeRange,
     yLabel: 'Cycle Outcome (2=OK, 1=Deferred, 0=CRC Err)',
     fixedYMin: -0.3,
     fixedYMax: 2.35,
@@ -5612,8 +6365,9 @@ function renderTelemetryDashboard() {
 
   document.getElementById('chart-regvals-badge').textContent = `${selectedRegSeries.length} of ${m.regSeries.length} points`;
   drawTimeSeriesChart('canvas-regvals', 'tooltip-regvals', 'legend-regvals', {
+    timeRange,
     yLabel: 'Decoded Register Value',
-    emptyText: 'No Regular Update register value lines found',
+    emptyText: 'No PCN register values or valid Connect read/write payloads found',
     series: selectedRegSeries.map((rs, idx) => ({
       key: rs.key,
       label: rs.label,
@@ -5632,7 +6386,7 @@ function renderTelemetryDashboard() {
       const runStr = st.minLastRun === Infinity ? '--' : `${st.minLastRun}..${st.maxLastRun}ms (max ${st.maxRunTime}ms)`;
       rowsHtml.push(`
         <tr>
-          <td><span class="badge badge-purple">Diag [72→118]</span></td>
+          <td><span class="badge badge-purple">${dev?.nodeKey.startsWith('connect:') ? 'Connect diagnostics' : 'Diag [72→118]'}</span></td>
           <td class="col-name">${st.slaveID === 100 ? 'Slave 100 (PCN)' : 'Slave ' + st.slaveID}</td>
           <td class="col-offset">Connected: ${pct}% (${st.connectedCount}/${st.frames})</td>
           <td>${st.frames}</td>
@@ -5654,7 +6408,7 @@ function renderTelemetryDashboard() {
         : rs.pointId;
       rowsHtml.push(`
         <tr>
-          <td><span class="badge badge-cyan">RegUpd [112]</span></td>
+          <td><span class="badge badge-cyan">${rs.deviceType.startsWith('CONNECT') ? escapeHtml(rs.deviceType) : 'RegUpd [112]'}</span></td>
           <td class="col-name">${nameHtml}</td>
           <td class="col-offset">${escapeHtml(rs.deviceType)} • ${escapeHtml(idsText)}</td>
           <td>${rs.points.length}</td>
@@ -5695,7 +6449,8 @@ function updateWorkspaceTabsMeta() {
   const snap = getActiveSnapshot();
   if (tabOverviewBadge) {
     const corrCnt = parsedSession.correlatedRows.length;
-    tabOverviewBadge.textContent = corrCnt > 0 ? `${corrCnt} regs` : `${dev ? dev.changeCount : 0} cfg`;
+    tabOverviewBadge.textContent = dev?.nodeKey.startsWith('connect:') ? `${corrCnt} values`
+      : (corrCnt > 0 ? `${corrCnt} regs` : `${dev ? dev.changeCount : 0} cfg`);
   }
   if (tabInspectorBadge) {
     tabInspectorBadge.textContent = `${dev ? dev.packets.length : parsedSession.packets.length} msgs`;
@@ -5706,7 +6461,7 @@ function updateWorkspaceTabsMeta() {
     tabChartsBadge.textContent = `${pts}`;
   }
   if (workspaceQuickMeta) {
-    const nodeText = dev && dev.nodeKey !== '_unknown' ? `Node ${dev.nodeKey}` : 'Raw';
+    const nodeText = deviceDisplayName(dev?.nodeKey);
     const tsText = snap?.timestamp ? `@ ${snap.timestamp}` : '';
     const activePkt = parsedSession.packets[activePacketIndex];
     const activeLabel = activePkt ? `Active: #${activePkt.seq} [${activePkt.subMsgTypeId ?? activePkt.msgTypeId}]` : '';
@@ -5778,7 +6533,7 @@ function finalizeDecodedSession(rawPackets, shouldCollapse = false, sourceLabel 
     btnToggleInput.classList.add('collapsed');
     headerSummaryPill.style.display = 'none';
     badgeMsgCount.textContent = '0 messages';
-    badgeStatus.textContent = 'No PCN messages found';
+    badgeStatus.textContent = 'No PCN / Connect messages found';
     badgeStatus.className = 'badge badge-amber';
     return;
   }
@@ -5787,7 +6542,10 @@ function finalizeDecodedSession(rawPackets, shouldCollapse = false, sourceLabel 
   currentMsgPage = 0;
   currentMsgScopeFilter = 'snapshot';
   currentRevFilterMode = 'changes';
+  connectTransactionTypes = null;
+  connectChangesOnly = false;
   activeDiagSlaveFilter = 'all';
+  chartTimeSelection = { mode: 'all' };
   chartHiddenSeries.clear();
   document.querySelectorAll('#revision-filter-group .mode-btn').forEach(b => {
     b.classList.toggle('active', b.dataset.revMode === 'changes');
@@ -5796,8 +6554,9 @@ function finalizeDecodedSession(rawPackets, shouldCollapse = false, sourceLabel 
   const decodedPackets = (rawPackets || []).map(pkt =>
     decodeSinglePacket(pkt, rawPackets.length === 1 ? forcedMode : (forcedMode === 'auto' ? 'auto' : forcedMode))
   );
+  applyConnectPointNames(decodedPackets, currentTelemetryEvents);
 
-  parsedSession = buildSessionFromDecodedPackets(decodedPackets);
+  parsedSession = buildSessionFromDecodedPackets(decodedPackets, currentTelemetryEvents);
   const dev = getActiveDevice();
   const snap = getActiveSnapshot();
   parsedSession.correlatedRows = (dev && snap) ? correlateSingleNodeState(dev.nodeKey, snap.state) : [];
@@ -5922,6 +6681,8 @@ function renderDevicesCard() {
   const realCount = order.filter(k => k !== '_unknown').length;
   devicesCountBadge.textContent = realCount > 0 ? `${realCount} device${realCount === 1 ? '' : 's'}` : 'Raw Stream';
   deviceTabs.innerHTML = '';
+  deviceTabs.style.display = 'grid';
+  const groups = new Map();
 
   order.forEach(nodeKey => {
     const dev = parsedSession.devicesMap.get(nodeKey);
@@ -5932,7 +6693,8 @@ function renderDevicesCard() {
     const p114 = lastSnap?.state?.p114;
     const subParts = [
       `${dev.packets.length} msgs`,
-      `${dev.changeCount} change${dev.changeCount === 1 ? '' : 's'}`
+      nodeKey.startsWith('connect:') ? `${dev.snapshots.length} transactions`
+        : `${dev.changeCount} change${dev.changeCount === 1 ? '' : 's'}`
     ];
     if (p110) subParts.push(`R:${totalRegCount(p110)}`);
     if (p114) subParts.push(`W:${totalRegCount(p114)}`);
@@ -5942,19 +6704,30 @@ function renderDevicesCard() {
     pill.type = 'button';
     pill.className = 'device-pill' + (isActive ? ' active' : '');
     pill.innerHTML = `
-      <strong>${nodeKey === '_unknown' ? 'Unaddressed / Raw' : 'Node ' + escapeHtml(nodeKey)}</strong>
+      <strong>${escapeHtml(deviceDisplayName(nodeKey))}</strong>
       <span class="badge ${isActive ? 'badge-blue' : 'badge-cyan'}">${escapeHtml(subParts.filter(Boolean).join(' • '))}</span>
     `;
     pill.addEventListener('click', () => {
       if (parsedSession.activeNodeKey === nodeKey) return;
       parsedSession.activeNodeKey = nodeKey;
-      let latestChanged = -1;
-      for (let i = dev.snapshots.length - 1; i >= 0; i--) {
-        if (dev.snapshots[i].hasSettingsChange) { latestChanged = i; break; }
-      }
-      selectSnapshot(latestChanged !== -1 ? latestChanged : Math.max(0, dev.snapshots.length - 1));
+      connectTransactionTypes = null;
+      connectChangesOnly = false;
+      selectSnapshot(getDefaultSnapshotIndex(dev));
     });
-    deviceTabs.appendChild(pill);
+    const groupName = deviceTransportGroup(nodeKey);
+    if (!groups.has(groupName)) {
+      const section = document.createElement('section');
+      const heading = document.createElement('strong');
+      heading.textContent = groupName;
+      heading.style.display = 'block';
+      heading.style.marginBottom = '0.5rem';
+      const tabs = document.createElement('div');
+      tabs.className = 'device-tabs';
+      section.append(heading, tabs);
+      deviceTabs.appendChild(section);
+      groups.set(groupName, tabs);
+    }
+    groups.get(groupName).appendChild(pill);
   });
 }
 
@@ -5967,21 +6740,40 @@ function renderRevisionsCard() {
   }
   revisionsCard.classList.remove('collapsed');
   if (splitOverview) splitOverview.classList.remove('no-revisions');
-  revisionsCountBadge.textContent = `${dev.changeCount} change${dev.changeCount === 1 ? '' : 's'} / ${dev.snapshots.length} bursts`;
+  const isConnect = dev.nodeKey.startsWith('connect:');
+  document.getElementById('revisions-title').textContent = isConnect ? 'Connect Transactions' : 'Settings Changes';
+  document.getElementById('revision-filter-group').classList.toggle('collapsed', isConnect);
+  document.getElementById('connect-transaction-filters').classList.toggle('collapsed', !isConnect);
+  document.getElementById('connect-changes-filter').classList.toggle('collapsed', !isConnect);
+  document.getElementById('connect-changes-only').checked = connectChangesOnly;
+  if (isConnect) {
+    const options = document.getElementById('connect-transaction-options');
+    const types = [...new Set(dev.packets.map(p => p.connect.operation))].sort();
+    options.innerHTML = `<label><input type="checkbox" data-connect-type="all" ${connectTransactionTypes === null ? 'checked' : ''}> All message types</label>` +
+      types.map(type => `<label><input type="checkbox" data-connect-type="${escapeHtml(type)}" ${connectTransactionTypes === null || connectTransactionTypes.has(type) ? 'checked' : ''}> ${escapeHtml(type)}</label>`).join('');
+  }
+  revisionsCountBadge.textContent = isConnect ? `${dev.snapshots.length} transactions`
+    : `${dev.changeCount} change${dev.changeCount === 1 ? '' : 's'} / ${dev.snapshots.length} bursts`;
   revisionList.innerHTML = '';
 
-  const filteredSnaps = currentRevFilterMode === 'changes'
+  const filteredSnaps = isConnect ? filterConnectTransactions(dev.snapshots, connectTransactionTypes, connectChangesOnly) : currentRevFilterMode === 'changes'
     ? dev.snapshots.filter(s => s.isInitial || s.hasAnyChange)
     : dev.snapshots;
+  if (isConnect) revisionsCountBadge.textContent = `${filteredSnaps.length} / ${dev.snapshots.length} transactions • ${filteredSnaps.filter(s => s.hasValueChanges).length} changed`;
+  if (!filteredSnaps.length) revisionList.textContent = 'No transactions match the selected filters.';
 
   filteredSnaps.forEach(s => {
     const isActive = s.index === parsedSession.activeSnapshotIdx;
     const row = document.createElement('div');
-    row.className = 'revision-row' + (isActive ? ' active' : '') + (s.isRepeat ? ' unchanged' : '');
+    row.className = 'revision-row' + (isActive ? ' active' : '') + (s.isRepeat ? ' unchanged' : '') +
+      (isConnect && s.hasValueChanges ? ' connect-value-changed' : '');
 
     let statusBadgeClass = 'badge-blue';
     let statusBadgeText = 'Initial';
-    if (!s.isInitial) {
+    if (isConnect) {
+      statusBadgeText = s.transaction.status;
+      statusBadgeClass = s.transaction.verified ? 'badge-green' : 'badge-amber';
+    } else if (!s.isInitial) {
       if (s.hasSettingsChange) {
         statusBadgeClass = s.changes.some(c => ['rs485', 'servers', 'profile', 'readRegs', 'writeRegs', 'readTypes', 'writeTypes', 'interval'].includes(c.kind))
           ? 'badge-amber'
@@ -5996,13 +6788,19 @@ function renderRevisionsCard() {
       }
     }
 
-    const chips = s.changes.length > 0
-      ? s.changes.map(c => `<span class="diff-chip ${c.kind === 'initial' ? '' : (c.kind === 'readValues' ? 'same' : 'changed')}">${escapeHtml(c.text)}</span>`).join('')
+    const valueChanges = isConnect ? s.changes.filter(c => c.kind === 'connectValueChange') : [];
+    const visibleChanges = isConnect ? [...s.changes.filter(c => c.kind !== 'connectValueChange'), ...valueChanges.slice(0, 6)] : s.changes;
+    const chips = visibleChanges.length > 0
+      ? visibleChanges.map(c => `<span class="diff-chip ${c.kind === 'connectValueChange' ? 'connect-change' : (c.kind === 'initial' ? '' : (c.kind === 'readValues' ? 'same' : 'changed'))}">${escapeHtml(c.text)}</span>`).join('') +
+        (valueChanges.length > 6 ? `<span class="diff-chip">+${valueChanges.length - 6} more; select transaction to view all</span>` : '')
       : `<span class="diff-chip same">Identical settings & values (${s.burstPackets.length} msgs)</span>`;
+    const changeBadge = isConnect && s.hasValueChanges
+      ? `<span class="badge connect-change">${valueChanges.length} changed</span>` : '';
 
     row.innerHTML = `
       <span class="revision-ts">${escapeHtml(s.timestamp || `Burst #${s.index + 1}`)}</span>
       <span class="badge ${statusBadgeClass}">${statusBadgeText}</span>
+      ${changeBadge}
       <button type="button" class="mini-action-btn rev-inspect-btn" title="Open these ${s.burstPackets.length} burst messages in Message Inspector">Msgs (${s.burstPackets.length}) →</button>
       <div class="revision-diffs">${chips}</div>
     `;
@@ -6020,7 +6818,7 @@ function renderRevisionsCard() {
 }
 
 function renderPcnSettingsCard() {
-  if (!parsedSession) {
+  if (!parsedSession || getActiveDevice()?.nodeKey.startsWith('connect:')) {
     pcnSettingsCard.classList.add('collapsed');
     return;
   }
@@ -6132,7 +6930,7 @@ function renderTimeline() {
   const startIdx = currentMsgPage * MSG_PAGE_SIZE;
   const pagePkts = scopedPkts.slice(startIdx, startIdx + MSG_PAGE_SIZE);
 
-  timelineCountBadge.textContent = `${totalCount} msg${totalCount === 1 ? '' : 's'}${dev && dev.nodeKey !== '_unknown' ? ' • Node ' + dev.nodeKey : ''}`;
+  timelineCountBadge.textContent = `${totalCount} msg${totalCount === 1 ? '' : 's'}${dev ? ' • ' + deviceDisplayName(dev.nodeKey) : ''}`;
   packetGrid.innerHTML = '';
 
   if (totalCount > MSG_PAGE_SIZE) {
@@ -6180,12 +6978,13 @@ function renderTimeline() {
         <span class="packet-seq">#${p.seq} ${p.timestamp ? '• ' + escapeHtml(p.timestamp) : ''}</span>
         <span class="badge ${dirBadgeClass}">${escapeHtml(p.direction)}</span>
       </div>
-      <div class="packet-title">[${p.subMsgTypeId !== null ? `${p.msgTypeId}→${p.subMsgTypeId}` : p.msgTypeId}] ${escapeHtml(shortType)}</div>
+      <div class="packet-title">[${p.connect ? 'RTU FC ' + p.connect.fc : (p.subMsgTypeId !== null ? `${p.msgTypeId}→${p.subMsgTypeId}` : p.msgTypeId)}] ${escapeHtml(shortType)}</div>
       <div class="packet-meta">
-        <span>Node: <strong>${p.nodeAddress !== null ? p.nodeAddress : '--'}</strong></span>
+        <span>${p.connect ? 'Connect slave' : 'Node'}: <strong>${p.connect ? p.connect.slaveId : (p.nodeAddress !== null ? p.nodeAddress : '--')}</strong></span>
         <span>•</span>
         <span>${escapeHtml(summaryPill)}</span>
         ${crcBadgeHtml}
+        ${p.connect?.issues.length ? '<span class="badge badge-red">Decode warning</span>' : ''}
       </div>
     `;
 
@@ -6201,18 +7000,41 @@ function renderTimeline() {
 }
 
 function renderCorrelatedTable() {
-  if (!parsedSession || parsedSession.correlatedRows.length === 0) {
+  const dev = getActiveDevice();
+  const snap = getActiveSnapshot();
+  const isConnect = !!dev?.nodeKey.startsWith('connect:');
+  document.getElementById('correlated-table').classList.toggle('connect-register-table', isConnect);
+  const notice = document.getElementById('connect-register-notice');
+  notice.classList.toggle('collapsed', !isConnect);
+  document.getElementById('correlated-title').textContent = isConnect
+    ? 'Connect Register Values (Selected Transaction)' : 'Correlated Modbus Register Map';
+  regGroupModeSelect.classList.toggle('collapsed', isConnect);
+  floatEndianModeSelect.classList.toggle('collapsed', isConnect);
+  document.querySelectorAll('#corr-role-filters [data-role]').forEach(btn => {
+    if (btn.dataset.role === 'READ') btn.textContent = isConnect ? 'Read (FC03/04)' : 'Read (110/122/112)';
+    if (btn.dataset.role === 'WRITE') btn.textContent = isConnect ? 'Requested Write (FC16)' : 'Write (114/123/116)';
+  });
+  if (!parsedSession || (!isConnect && parsedSession.correlatedRows.length === 0)) {
     correlatedCard.classList.add('collapsed');
     if (correlatedTsBadge) correlatedTsBadge.style.display = 'none';
     return;
   }
   correlatedCard.classList.remove('collapsed');
 
-  const snap = getActiveSnapshot();
+  if (isConnect && snap) {
+    const request = snap.burstPackets.find(p => p.connect.direction === 'request');
+    const response = snap.burstPackets.find(p => p.connect.direction === 'response');
+    const filterNotice = filterConnectTransactions(dev.snapshots, connectTransactionTypes, connectChangesOnly).length
+      ? '' : 'No transactions match the current filters; values shown are from the previously selected transaction. ';
+    notice.textContent = filterNotice + `${snap.transaction.detail} Request: ${request?.timestamp || 'not captured'}; response: ${response?.timestamp || 'not captured'}. ` +
+      `${formatConnectComparison(snap.connectComparison)} Highlighted rows show changed values. ` +
+      'Input and Holding registers are separate address spaces. Connect types and big-endian order are fixed by the operation. ' +
+      'Invalid/unmapped data is available in Message Inspector, not in this mapped table. Logged response CRCs are regenerated by the CCU, not proof of the incoming serial CRC.';
+  }
   if (correlatedTsBadge) {
     if (snap && snap.timestamp) {
       correlatedTsBadge.style.display = 'inline-flex';
-      correlatedTsBadge.textContent = `Snapshot @ ${snap.timestamp}`;
+      correlatedTsBadge.textContent = `${isConnect ? 'Transaction' : 'Snapshot'} @ ${snap.timestamp}`;
     } else {
       correlatedTsBadge.style.display = 'none';
     }
@@ -6222,7 +7044,11 @@ function renderCorrelatedTable() {
   const mismatchCount = rows.filter(r => r.crcStatus === 'mismatch').length;
   const matchCount = rows.filter(r => r.crcStatus === 'match').length;
 
-  if (mismatchCount > 0) {
+  if (isConnect) {
+    correlatedCrcBadge.textContent = snap?.transaction.verified
+      ? `Logged RTU CRC checked (${rows.length} mapped values)` : (snap?.transaction.status || 'No mapped values');
+    correlatedCrcBadge.className = `badge ${snap?.transaction.verified ? 'badge-cyan' : 'badge-amber'}`;
+  } else if (mismatchCount > 0) {
     correlatedCrcBadge.textContent = `${mismatchCount} CRC Mismatch`;
     correlatedCrcBadge.className = 'badge badge-red';
   } else if (matchCount > 0) {
@@ -6236,7 +7062,10 @@ function renderCorrelatedTable() {
   correlatedTableBody.innerHTML = '';
   rows.forEach(r => {
     const tr = document.createElement('tr');
-    const roleBadge = r.role === 'READ'
+    if (r.change) tr.className = 'connect-value-changed';
+    const roleBadge = r.source === 'connect'
+      ? `<span class="badge ${r.role === 'READ' ? 'badge-cyan' : 'badge-purple'}">${escapeHtml(r.roleLabel)}</span>`
+      : r.role === 'READ'
       ? '<span class="badge badge-cyan">READ (110/122/112)</span>'
       : '<span class="badge badge-purple">WRITE (114/123/116)</span>';
     const crcCls = r.crcStatus === 'mismatch' ? 'badge-red' : (r.crcStatus === 'match' ? 'badge-green' : 'badge-blue');
@@ -6250,21 +7079,25 @@ function renderCorrelatedTable() {
       valCellHtml = `<span>${escapeHtml(r.pairHint)}</span>` +
         (r.canPairNext ? `<button type="button" class="mini-action-btn" data-action="combine" data-scope="${escapeHtml(r.overrideScope)}" data-slot="${r.slotA}" title="Combine slots ${r.slotA} &amp; ${r.slotA + 1} as 32-bit">🔗 Pair</button>` : '');
     }
+    if (r.change) valCellHtml += `<div class="connect-change-text">${escapeHtml(formatConnectChangeDetails(r.change))}</div>`;
 
     tr.innerHTML = `
       <td class="col-offset">${escapeHtml(r.nodeAddress)}</td>
       <td>${roleBadge}</td>
-      <td class="col-name">${escapeHtml(r.slaveId)}${r.slaveId === 100 ? ' <span style="color:var(--text-muted);font-weight:400;">(PCN)</span>' : ''}</td>
+      <td class="col-name">${escapeHtml(r.slaveId)}${r.source !== 'connect' && r.slaveId === 100 ? ' <span style="color:var(--text-muted);font-weight:400;">(PCN)</span>' : ''}</td>
       <td class="col-type">#${escapeHtml(r.slotIndex)}</td>
       <td class="col-val">${escapeHtml(r.registerNum)}</td>
       <td>${escapeHtml(r.regType)}</td>
-      <td class="col-hex">${escapeHtml(r.wordHex)}</td>
+      <td class="col-hex${r.source === 'connect' ? ' connect-hex' : ''}">${escapeHtml(r.wordHex)}</td>
       <td class="col-val">${escapeHtml(r.wordVal)}</td>
       <td style="font-family: monospace; font-size: 0.78rem; color: var(--text-secondary);">${valCellHtml}</td>
       <td><span class="badge ${crcCls}">${escapeHtml(r.crcText)}</span></td>
     `;
     correlatedTableBody.appendChild(tr);
   });
+  if (isConnect && rows.length === 0) {
+    correlatedTableBody.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:1rem;">No validated register values for this transaction/filter. See the transaction status above and Message Inspector for raw bytes and warnings.</td></tr>';
+  }
 }
 
 function renderActivePacket() {
@@ -6273,11 +7106,11 @@ function renderActivePacket() {
 
   // KPI 1: Message Type
   document.getElementById('kpi-msg-type').textContent = pkt.typeName;
-  document.getElementById('kpi-msg-sub').textContent = `${pkt.direction} • ${pkt.bytes.length} bytes • Msg ID ${pkt.msgTypeId}${pkt.subMsgTypeId !== null ? ' → ' + pkt.subMsgTypeId : ''}`;
+  document.getElementById('kpi-msg-sub').textContent = `${pkt.direction} • ${pkt.bytes.length} bytes • ${pkt.connect ? 'RTU FC' : 'Msg ID'} ${pkt.msgTypeId}${pkt.subMsgTypeId !== null ? ' → ' + pkt.subMsgTypeId : ''}`;
 
   // KPI 2: Node Address
   document.getElementById('kpi-node-addr').textContent = pkt.nodeAddress !== null ? String(pkt.nodeAddress) : '--';
-  document.getElementById('kpi-node-sub').textContent = pkt.nodeAddress !== null
+  document.getElementById('kpi-node-sub').textContent = pkt.connect ? `Connect slave ${pkt.connect.slaveId}; RF node address is not in RTU frames` : pkt.nodeAddress !== null
     ? `Hex: 0x${(pkt.nodeAddress >>> 0).toString(16).padStart(4, '0').toUpperCase()}${pkt.timestamp ? ' • ' + pkt.timestamp : ''}`
     : (pkt.timestamp || 'Not present in raw protobuf');
 
@@ -6292,7 +7125,18 @@ function renderActivePacket() {
   const k5v = document.getElementById('kpi-5-val');
   const k5s = document.getElementById('kpi-5-sub');
 
-  if (pkt.protoSummary && (pkt.kind === 'wrapper71' || pkt.kind === 'proto109' || pkt.kind === 'raw109')) {
+  if (pkt.connect) {
+    const c = pkt.connect;
+    k3t.textContent = 'Connect Operation';
+    k3v.textContent = c.direction === 'request' ? 'Request' : (c.exception ? 'Exception' : 'Response');
+    k3s.textContent = c.issues.join(' ') || 'Frame validated';
+    k4t.textContent = 'Register Range';
+    k4v.textContent = c.start === undefined ? 'Unknown (no request)' : `${c.start}..${c.start + c.count - 1}`;
+    k4s.textContent = `${c.fc === 4 ? 'Input' : 'Holding'} registers | ${c.values.length} decoded values | Big endian`;
+    k5t.textContent = 'RTU CRC-16';
+    k5v.textContent = pkt.crcVerification.label;
+    k5s.textContent = 'Computed over entire RTU frame excluding its two CRC bytes';
+  } else if (pkt.protoSummary && (pkt.kind === 'wrapper71' || pkt.kind === 'proto109' || pkt.kind === 'raw109')) {
     k3t.textContent = 'Profile & RS485';
     k3v.textContent = pkt.protoSummary.profileMap2 ? pkt.protoSummary.profileMap2.name : '--';
     k3s.textContent = formatRs485Summary(pkt.protoSummary.rs485);
@@ -6436,6 +7280,7 @@ function scrollToTableRow(fieldName) {
 }
 
 function renderFieldsTable(pkt) {
+  document.getElementById('decoded-table').classList.toggle('connect-fields-table', !!pkt.connect);
   tableBody.innerHTML = '';
   const sTerm = currentSearchTerm.toLowerCase();
   let visibleCount = 0;
@@ -6494,7 +7339,7 @@ function renderFieldsTable(pkt) {
       <td class="col-type">${f.size} B</td>
       <td class="col-name">${escapeHtml(f.name)}</td>
       <td><span class="badge ${catClass}">${escapeHtml(f.category)}</span></td>
-      <td class="col-hex" title="${escapeHtml(formatHexList(f.rawBytes || []))}">${escapeHtml(rawText)}</td>
+      <td class="col-hex${pkt.connect ? ' connect-hex' : ''}" title="${escapeHtml(formatHexList(f.rawBytes || []))}">${escapeHtml(rawText)}</td>
       <td class="col-val">${valHtml}</td>
       <td style="color: var(--text-secondary); font-size: 0.8rem;">${escapeHtml(f.desc)}</td>
     `;
@@ -6806,6 +7651,35 @@ document.getElementById('revision-filter-group').addEventListener('click', (e) =
   renderRevisionsCard();
 });
 
+function applyConnectTransactionFilters() {
+  const dev = getActiveDevice();
+  const matching = filterConnectTransactions(dev.snapshots, connectTransactionTypes, connectChangesOnly);
+  if (matching.length && !matching.some(s => s.index === parsedSession.activeSnapshotIdx)) selectSnapshot(matching[0].index);
+  else {
+    renderRevisionsCard();
+    renderCorrelatedTable();
+  }
+}
+
+document.getElementById('connect-transaction-options').addEventListener('change', (e) => {
+  const type = e.target.dataset.connectType;
+  if (!type) return;
+  const dev = getActiveDevice();
+  if (type === 'all') {
+    connectTransactionTypes = e.target.checked ? null : new Set();
+  } else {
+    if (connectTransactionTypes === null) connectTransactionTypes = new Set(dev.packets.map(p => p.connect.operation));
+    if (e.target.checked) connectTransactionTypes.add(type);
+    else connectTransactionTypes.delete(type);
+  }
+  applyConnectTransactionFilters();
+});
+
+document.getElementById('connect-changes-only').addEventListener('change', (e) => {
+  connectChangesOnly = e.target.checked;
+  applyConnectTransactionFilters();
+});
+
 document.getElementById('msg-scope-filters').addEventListener('click', (e) => {
   const btn = e.target.closest('.filter-pill');
   if (!btn || !btn.dataset.scope) return;
@@ -6851,10 +7725,50 @@ document.getElementById('reg-chart-filter-group').addEventListener('click', (e) 
   if (activeTelemetryModel) renderTelemetryDashboard();
 });
 
+document.getElementById('chart-time-duration').addEventListener('change', e => {
+  const value = e.target.value;
+  if (value === 'custom') {
+    const range = resolveTelemetryTimeRange(activeTelemetryModel, chartTimeSelection);
+    if (!range) return showToast('No telemetry timestamps available');
+    chartTimeSelection = { mode: 'custom', ...range };
+  } else {
+    chartTimeSelection = value === 'all' ? { mode: 'all' } : { mode: 'duration', duration: Number(value) };
+  }
+  renderTelemetryDashboard();
+});
+
+document.getElementById('btn-chart-time-apply').addEventListener('click', () => {
+  const startInput = document.getElementById('chart-time-start');
+  const endInput = document.getElementById('chart-time-end');
+  const start = parseChartTimeInput(startInput.value);
+  const end = parseChartTimeInput(endInput.value);
+  if (!startInput.checkValidity() || !endInput.checkValidity() || start === null || end === null || start >= end) {
+    return showToast('Select valid start/end times; the end must be after the start');
+  }
+  chartTimeSelection = { mode: 'custom', start, end };
+  renderTelemetryDashboard();
+});
+
+['prev', 'next'].forEach(direction => {
+  document.getElementById(`btn-chart-time-${direction}`).addEventListener('click', () => {
+    const range = resolveTelemetryTimeRange(activeTelemetryModel, chartTimeSelection);
+    if (!range || range.start >= range.end) return showToast('Select a time window first');
+    const offset = (range.end - range.start) * (direction === 'prev' ? -1 : 1);
+    chartTimeSelection = { mode: 'custom', start: range.start + offset, end: range.end + offset };
+    renderTelemetryDashboard();
+  });
+});
+
+document.getElementById('btn-chart-time-reset').addEventListener('click', () => {
+  chartTimeSelection = { mode: 'all' };
+  renderTelemetryDashboard();
+});
+
 document.getElementById('btn-export-telemetry-csv').addEventListener('click', () => {
-  const m = activeTelemetryModel;
+  const m = activeTelemetryModel && filterTelemetryTimeRange(activeTelemetryModel,
+    resolveTelemetryTimeRange(activeTelemetryModel, chartTimeSelection));
   if (!m || (m.diagPoints.length === 0 && m.regSeries.length === 0 && m.cycleEvents.length === 0)) {
-    return showToast('No telemetry data to export');
+    return showToast('No telemetry data in the selected time window to export');
   }
   const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const lines = ['Source,Timestamp,NodeOrDevice,SlaveOrPointId,MetricOrRegister,Value,StatusOrExtra'];
@@ -6876,7 +7790,7 @@ document.getElementById('btn-export-telemetry-csv').addEventListener('click', ()
     const regText = rs.regLabel || `R${rs.reg}`;
     const regName = rs.shortDis ? `${regText} (${rs.shortDis})` : regText;
     for (const pt of rs.points) {
-      lines.push(['REG_VALUE', q(pt.ts), q(rs.deviceType), q((rs.pointIds || [rs.pointId]).join(' ')), q(regName), pt.val, q(rs.fullDis || pt.extra || '')].join(','));
+      lines.push(['REG_VALUE', q(pt.ts), q(rs.deviceType), q((rs.pointIds?.length ? rs.pointIds : [rs.pointId]).join(' ')), q(regName), pt.val, q(rs.fullDis || pt.extra || '')].join(','));
     }
   }
   const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
@@ -6997,6 +7911,7 @@ function buildActiveExportObj() {
       totalBytes: pkt.bytes.length,
       crcVerification: pkt.crcVerification
     },
+    connect: pkt.connect || null,
     fields: pkt.fields.map(f => ({
       offset: f.offset,
       size: f.size,
@@ -7042,14 +7957,20 @@ document.getElementById('btn-copy-csv').addEventListener('click', () => {
   showToast('Active table copied as CSV');
 });
 
+function buildCorrelatedRegisterCsv(rows, includeConnectChanges) {
+  let csv = `NodeAddress,Role,SlaveID,SlotIndex,RegisterNum,RegisterType,WordHex,WordValue,Pair32BitHint,CRCStatus${includeConnectChanges ? ',ChangeFromPrevious' : ''}\n`;
+  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  rows.forEach(r => {
+    csv += `${q(r.nodeAddress)},${q(r.roleLabel || r.role)},${q(r.slaveId)},${r.slotIndex},${q(r.registerNum)},${q(r.regType)},${q(r.wordHex)},${q(r.wordVal)},${q(r.pairHint)},${q(r.crcText)}` +
+      (includeConnectChanges ? `,${q(r.change ? formatConnectChangeDetails(r.change) : '')}` : '') + '\n';
+  });
+  return csv;
+}
+
 document.getElementById('btn-copy-corr-csv').addEventListener('click', () => {
   if (!parsedSession || !parsedSession.correlatedRows.length) return showToast('No correlated registers');
-  let csv = 'NodeAddress,Role,SlaveID,SlotIndex,RegisterNum,RegisterType,WordHex,WordValue,Pair32BitHint,CRCStatus\n';
-  parsedSession.correlatedRows.forEach(r => {
-    const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    csv += `${q(r.nodeAddress)},${q(r.role)},${q(r.slaveId)},${r.slotIndex},${q(r.registerNum)},${q(r.regType)},${q(r.wordHex)},${q(r.wordVal)},${q(r.pairHint)},${q(r.crcText)}\n`;
-  });
-  navigator.clipboard.writeText(csv);
+  const includeConnectChanges = !!getActiveDevice()?.nodeKey.startsWith('connect:');
+  navigator.clipboard.writeText(buildCorrelatedRegisterCsv(parsedSession.correlatedRows, includeConnectChanges));
   showToast('Correlated register table copied as CSV');
 });
 
@@ -7093,6 +8014,7 @@ document.getElementById('btn-export-all-json').addEventListener('click', () => {
           isInitial: s.isInitial,
           hasSettingsChange: s.hasSettingsChange,
           changes: s.changes,
+          ...(s.connectComparison ? { hasValueChanges: s.hasValueChanges, connectComparison: s.connectComparison } : {}),
           burstMessageSeqs: s.burstPackets.map(p => p.seq)
         }))
       };
@@ -7113,6 +8035,7 @@ document.getElementById('btn-export-all-json').addEventListener('click', () => {
       typeName: p.typeName,
       direction: p.direction,
       nodeAddress: p.nodeAddress,
+      connect: p.connect || null,
       crcVerification: p.crcVerification,
       bytesHex: formatHexList(p.bytes),
       fields: p.fields.map(f => ({
@@ -7143,7 +8066,7 @@ document.getElementById('btn-export-all-excel').addEventListener('click', () => 
         changeRows.push([
           nodeKey === '_unknown' ? '--' : nodeKey,
           s.timestamp || `Burst #${s.index + 1}`,
-          s.isInitial ? 'Initial' : (s.hasSettingsChange ? 'Changed' : 'Read Updated'),
+          s.transaction?.status || (s.isInitial ? 'Initial' : (s.hasSettingsChange ? 'Changed' : 'Read Updated')),
           rs ? formatRs485Summary(rs) : '--',
           s.state.p110 ? totalRegCount(s.state.p110) : 0,
           s.state.p114 ? totalRegCount(s.state.p114) : 0,
@@ -7177,11 +8100,14 @@ document.getElementById('btn-export-all-excel').addEventListener('click', () => 
   });
 
   if (parsedSession.correlatedRows.length > 0) {
+    const includeConnectChanges = !!getActiveDevice()?.nodeKey.startsWith('connect:');
     sheets.push({
       name: 'Correlated Registers',
-      headers: ['Node Addr', 'Role', 'Slave ID', 'Slot', 'Register #', 'Register Type', 'Word Hex', 'Word Value', 'Pair 32-bit Hint', 'CRC Check'],
+      headers: ['Node Addr', 'Role', 'Slave ID', 'Slot', 'Register #', 'Register Type', 'Word Hex', 'Word Value', 'Pair 32-bit Hint', 'CRC Check',
+        ...(includeConnectChanges ? ['Change from Previous'] : [])],
       rows: parsedSession.correlatedRows.map(r => [
-        r.nodeAddress, r.role, r.slaveId, r.slotIndex, r.registerNum, r.regType, r.wordHex, r.wordVal, r.pairHint, r.crcText
+        r.nodeAddress, r.roleLabel || r.role, r.slaveId, r.slotIndex, r.registerNum, r.regType, r.wordHex, r.wordVal, r.pairHint, r.crcText,
+        ...(includeConnectChanges ? [r.change ? formatConnectChangeDetails(r.change) : ''] : [])
       ])
     });
   }

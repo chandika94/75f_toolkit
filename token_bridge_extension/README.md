@@ -27,13 +27,13 @@ After changing any file in this folder (including this README and `manifest.json
    ```
 3. Run the tests. They fail if the zip does not match the source files:
    ```powershell
-   node --test token_bridge_extension\bridge.test.js
+   node --test tests\token_bridge_extension.test.js
    ```
 4. Commit the source changes **and** the updated `token_bridge_extension.zip` together, then push to `main`.
 5. After Pages redeploys (about 1 minute), confirm https://chandika94.github.io/75f_toolkit/token_bridge_extension.zip downloads.
 
 Notes:
-- The package contains a top-level `token_bridge_extension/` folder. It leaves out `bridge.test.js` and `build_package.js`.
+- The package contains a top-level `token_bridge_extension/` folder. It leaves out `build_package.js`.
 - The build is deterministic. Text files are normalized to LF and entries use fixed timestamps, so the zip only changes when the extension content changes, regardless of `core.autocrlf`.
 - `.gitattributes` marks `*.zip` as binary so git never alters it.
 - Users who already installed an older version must download the new zip, replace their extracted folder, and click **Reload** on the extension in `chrome://extensions` / `edge://extensions`.
@@ -49,4 +49,4 @@ Notes:
 8. If scanning still fails, copy the popup's error text (not tokens). If no cards appear at all, right-click inside the popup, select **Inspect**, and copy the first Console error.
 
 ## Regression Tests
-Run `node --test token_bridge_extension\bridge.test.js` from the repository root to check callback-only APIs, JWT status, scan timeouts, permission errors, and token delivery.
+Run `node --test tests\token_bridge_extension.test.js` from the repository root to check callback-only APIs, JWT status, scan timeouts, permission errors, and token delivery.

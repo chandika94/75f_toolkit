@@ -1,7 +1,7 @@
 'use strict';
 
 // Builds ../token_bridge_extension.zip (served by GitHub Pages) from this folder.
-// Output is deterministic (stored entries, fixed timestamps) so bridge.test.js can detect a stale package.
+// Output is deterministic (stored entries, fixed timestamps) so tests/token_bridge_extension.test.js can detect a stale package.
 
 const fs = require('node:fs');
 const path = require('node:path');

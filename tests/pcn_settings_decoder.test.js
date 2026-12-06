@@ -1,0 +1,805 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { test } = require('node:test');
+
+const html = fs.readFileSync(path.join(__dirname, '..', 'pcn_settings_decoder.html'), 'utf8');
+const source = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)]
+  .map(m => m[1]).find(s => s.includes('function decodeSinglePacket'));
+
+function loadDecoder() {
+  const ctx = vm.createContext({ TextDecoder, TextEncoder, console, performance, setTimeout });
+  for (const match of source.matchAll(/^function (\w+)\(/gm)) {
+    const end = source.indexOf('\n}', match.index) + 2;
+    vm.runInContext(source.slice(match.index, end), ctx);
+  }
+  for (const name of ['PCN_MESSAGE_TYPES', 'CONNECT_OPERATIONS', 'MONTH_NAME_TO_IDX', 'LOG_MONTH_NAMES',
+    'PCN_VALID_BYTE0', 'REGISTER_TYPES']) {
+    const match = source.match(new RegExp(`const ${name} = [\\s\\S]*?;\\r?\\n`));
+    assert.ok(match, name);
+    vm.runInContext(match[0], ctx);
+  }
+  vm.runInContext(`let parsedSession = null; let registerGroupMode = 'pair2';
+    let floatEndianMode = 'ABCD'; let connectTransactionTypes = null; let connectChangesOnly = false;
+    const manualPairOverrides = new Map();`, ctx);
+  return ctx;
+}
+
+function frame(ctx, data) {
+  const crc = ctx.calculateModbusCrc(data);
+  return [...data, crc & 255, crc >> 8];
+}
+
+test('PCN log packets cannot be mistaken for Connect RTU slaves on a coincidental CRC', () => {
+  const ctx = loadDecoder();
+  const bytes = frame(ctx, [110, 4, 0, 0, 0, 1]);
+  assert.equal(ctx.isConnectRtuFrame(bytes), true);
+  const packet = ctx.parseLogcatLineFast(
+    `12-06 20:00:00.100 1546 2331 I CCU_SERIAL: [${bytes.join(', ')}]`, 1, {});
+  assert.equal(packet.protocol, 'pcn');
+  assert.equal(ctx.decodeSinglePacket(packet).kind, 'regSettings110');
+  assert.equal(ctx.decodeSinglePacket(packet).connect, undefined);
+  const nonFrame = frame(ctx, [108, 4, 50, 0, 1, 2, 3, 4]);
+  assert.equal(ctx.isConnectRtuFrame(nonFrame), false);
+  assert.equal(ctx.decodeSinglePacket({ bytes: nonFrame }).connect, undefined);
+});
+
+test('device groups separate RF node addresses from direct Modbus slave IDs', () => {
+  const ctx = loadDecoder();
+  assert.notEqual(ctx.deviceTransportGroup('3201'), ctx.deviceTransportGroup('connect:2'));
+  assert.match(ctx.deviceTransportGroup('3201'), /PCN RF/);
+  assert.equal(ctx.deviceTransportGroup('connect:2'), 'Connect Modbus slaves (Connect Nodes)');
+  assert.equal(ctx.deviceTransportGroup('_unknown'), 'Unaddressed / Raw');
+});
+
+test('Connect transaction operation filters support all, one, multiple and no types', () => {
+  const ctx = loadDecoder();
+  const snapshots = ['READ_SEQUENCE_REG_INFO', 'READ_DIAGNOSTIC_INFO', 'CONNECT_NODE_WRITE']
+    .map((operation, index) => ({ index, hasValueChanges: index !== 1, burstPackets: [{ connect: { operation } }] }));
+  assert.equal(ctx.filterConnectTransactions(snapshots, null), snapshots);
+  assert.deepEqual(ctx.filterConnectTransactions(snapshots, new Set(['READ_DIAGNOSTIC_INFO'])).map(s => s.index), [1]);
+  assert.deepEqual(ctx.filterConnectTransactions(snapshots,
+    new Set(['READ_SEQUENCE_REG_INFO', 'CONNECT_NODE_WRITE'])).map(s => s.index), [0, 2]);
+  assert.equal(ctx.filterConnectTransactions(snapshots, new Set()).length, 0);
+  assert.equal(ctx.filterConnectTransactions(snapshots, new Set(['TEST_OPERATION'])).length, 0);
+  assert.deepEqual(ctx.filterConnectTransactions(snapshots, null, true).map(s => s.index), [0, 2]);
+  assert.deepEqual(ctx.filterConnectTransactions(snapshots,
+    new Set(['READ_DIAGNOSTIC_INFO', 'CONNECT_NODE_WRITE']), true).map(s => s.index), [2]);
+  assert.equal(snapshots.length, 3);
+});
+
+function floats(values) {
+  const b = Buffer.alloc(values.length * 4);
+  values.forEach((v, i) => b.writeFloatBE(v, i * 4));
+  return [...b];
+}
+
+function request(ctx, op, start, count, slave = 98, data = []) {
+  const fc = vm.runInContext(`CONNECT_OPERATIONS.${op}.fc`, ctx);
+  return frame(ctx, [slave, fc, start >> 8, start & 255, count >> 8, count & 255,
+    ...(fc === 16 ? [data.length, ...data] : [])]);
+}
+
+function log(bytes, suffix, ms = '100') {
+  return `12-06 20:00:00.${ms} 1546 2331 D CCU_SERIAL_CONNECT: ${suffix} ${bytes.map(b => b.toString(16).padStart(2, '0')).join(' ')}`;
+}
+
+function transaction(ctx, op, start, count, data, slave = 98) {
+  const req = request(ctx, op, start, count, slave, data);
+  const fc = req[1];
+  const res = frame(ctx, fc === 16 ? req.slice(0, 6) : [slave, fc, data.length, ...data]);
+  const packets = ctx.extractMessagesFromInput([
+    log(req, `sendRequestAndLockComm ${op}`),
+    log(res, 'handleModbusResponse :', '150')
+  ].join('\n'));
+  return packets.map(p => ctx.decodeSinglePacket(p));
+}
+
+function manyTransactions(ctx, entries) {
+  const lines = [];
+  for (const { op, start, count, data, slave = 98, requestOnly = false, invalidResponse = false } of entries) {
+    const req = request(ctx, op, start, count, slave, data);
+    lines.push(log(req, `sendRequestAndLockComm ${op}`));
+    if (!requestOnly) {
+      const res = frame(ctx, req[1] === 16 ? req.slice(0, 6) : [slave, req[1], data.length, ...data]);
+      if (invalidResponse) res[3] ^= 1;
+      lines.push(log(res, 'handleModbusResponse :', '150'));
+    }
+  }
+  return Array.from(ctx.extractMessagesFromInput(lines.join('\n')), p => ctx.decodeSinglePacket(p));
+}
+
+test('HTML scripts and shared worker compile', () => {
+  for (const m of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)) new vm.Script(m[1]);
+  const ctx = loadDecoder();
+  const start = source.indexOf('const LOG_WORKER_SRC =');
+  const end = source.indexOf('\nasync function scanInBackground', start);
+  vm.runInContext(source.slice(start, end), ctx);
+  new vm.Script(vm.runInContext('LOG_WORKER_SRC', ctx));
+});
+
+test('all 13 Connect operations decode with the CCU ranges and data widths', () => {
+  const ctx = loadDecoder();
+  const ops = vm.runInContext('CONNECT_OPERATIONS', ctx);
+  assert.equal(Object.keys(ops).length, 13);
+  for (const [op, spec] of Object.entries(ops)) {
+    const start = spec.start ?? 40000;
+    const count = spec.count ?? 2;
+    const data = spec.type === 'float' ? floats(Array(count / 2).fill(1.5)) : Array(count * 2).fill(0);
+    if (spec.type === 'reboot') data.splice(0, 2, 0x72, 0xD1);
+    const [req, res] = transaction(ctx, op, start, count, data);
+    assert.equal(req.connect.valid, true, `${op}: ${req.connect.issues}`);
+    assert.equal(res.connect.valid, true, `${op}: ${res.connect.issues}`);
+    assert.equal(res.connect.start, start);
+    assert.equal(res.connect.count, count);
+    assert.equal(req.crcVerification.status, 'match');
+    assert.equal(res.crcVerification.status, 'match');
+    const payload = spec.fc === 16 ? req : res;
+    if (spec.type === 'float') {
+      assert.equal(payload.connect.values.length, count / 2, op);
+      assert.equal(payload.connect.values[0].val, 1.5);
+      assert.equal(payload.connect.values[0].endReg, start + 1);
+    } else if (spec.type !== 'diagnostic') {
+      assert.equal(payload.connect.values.length, count, op);
+    }
+    if (spec.fc === 16) assert.equal(res.connect.values.length, 0, 'Acknowledgement is not a readback');
+  }
+});
+
+test('all Connect operations compare mapped read responses or requested write values', () => {
+  const ctx = loadDecoder();
+  const operations = vm.runInContext('CONNECT_OPERATIONS', ctx);
+  for (const [op, spec] of Object.entries(operations)) {
+    const start = spec.start ?? 40000;
+    const count = spec.count ?? 2;
+    let before = spec.type === 'float' ? floats(Array(count / 2).fill(0)) : Array(count * 2).fill(0);
+    let after = before.slice();
+    if (spec.type === 'float') after = floats([10, ...Array(count / 2 - 1).fill(0)]);
+    else if (spec.type === 'diagnostic') after[3] = 10;
+    else if (spec.type === 'reboot') before = after = [0x72, 0xD1];
+    else after[1] = 10;
+    const packets = manyTransactions(ctx, [
+      { op, start, count, data: before }, { op, start, count, data: after }
+    ]);
+    const dev = ctx.buildSessionFromDecodedPackets(packets).devicesMap.get('connect:98');
+    assert.equal(dev.snapshots.length, 2, op);
+    const [initial, next] = dev.snapshots;
+    assert.equal(initial.connectComparison.status, 'initial', op);
+    assert.equal(next.connectComparison.valueSource, spec.fc === 16 ? 'requested write' : 'read response', op);
+    if (spec.type === 'reboot') {
+      assert.equal(next.connectComparison.status, 'unchanged', op);
+      assert.equal(dev.changeCount, 0, op);
+      continue;
+    }
+    assert.equal(next.connectComparison.status, 'changed', op);
+    assert.equal(next.connectComparison.changes.length, 1, op);
+    assert.equal(next.connectComparison.changes[0].reg, start, op);
+    assert.equal(next.connectComparison.changes[0].previousValue, 0, op);
+    assert.equal(next.connectComparison.changes[0].currentValue, spec.type === 'sensor' ? 1 : 10, op);
+    assert.equal(dev.changeCount, 1, op);
+    const rows = ctx.correlateSingleNodeState(dev.nodeKey, next.state);
+    assert.equal(rows.filter(row => row.change).length, 1, op);
+    assert.equal(rows.find(row => row.change).change.reg, start, op);
+  }
+});
+
+test('sequence changes use the previous valid same-operation response for the same slave', () => {
+  const ctx = loadDecoder();
+  const seq = (values, slave = 98, extra = {}) => ({
+    op: 'READ_SEQUENCE_REG_INFO', start: 40000, count: 6, data: floats(values), slave, ...extra
+  });
+  const packets = manyTransactions(ctx, [
+    seq([0, 0, 0]),
+    { op: 'READ_SEQUENCE_ERROR_LINE_INFO', start: 60691, count: 3, data: [0, 1, 0, 0, 0, 0] },
+    seq([7, 7, 7], 97),
+    seq([0, 10, 0]),
+    seq([0, 10, 0]),
+    seq([0, 20, 0], 98, { invalidResponse: true }),
+    seq([0, 0, 0], 98, { requestOnly: true }),
+    seq([0, 11, 0])
+  ]);
+  const session = ctx.buildSessionFromDecodedPackets(packets);
+  const dev = session.devicesMap.get('connect:98');
+  const seqSnaps = dev.snapshots.filter(s => s.burstPackets[0].connect.operation === 'READ_SEQUENCE_REG_INFO');
+  assert.deepEqual(Array.from(seqSnaps, s => s.connectComparison.status),
+    ['initial', 'changed', 'unchanged', 'unavailable', 'unavailable', 'changed']);
+  const change = seqSnaps[1].connectComparison.changes[0];
+  assert.equal(change.regLabel, 'R40002-40003');
+  assert.equal(change.previousValue, 0);
+  assert.equal(change.currentValue, 10);
+  assert.ok(seqSnaps[1].changes.some(c => c.text.includes('R40002-40003') && c.text.includes('0 → 10')));
+  const rows = ctx.correlateSingleNodeState(dev.nodeKey, seqSnaps[1].state);
+  assert.equal(rows.filter(row => row.change).length, 1);
+  assert.equal(rows.find(row => row.change).registerNum, '40002-40003');
+  const lastChange = seqSnaps[5].connectComparison.changes[0];
+  assert.equal(lastChange.previousValue, 10);
+  assert.equal(lastChange.currentValue, 11);
+  assert.equal(session.devicesMap.get('connect:97').snapshots[0].connectComparison.status, 'initial');
+  assert.equal(ctx.filterConnectTransactions(dev.snapshots, new Set(['READ_SEQUENCE_REG_INFO']), true).length, 2);
+  const csv = ctx.buildCorrelatedRegisterCsv(rows, true);
+  assert.match(csv, /ChangeFromPrevious/);
+  assert.match(csv, /Changed: 0 → 10/);
+  assert.doesNotMatch(ctx.buildCorrelatedRegisterCsv(rows, false), /ChangeFromPrevious/);
+});
+
+test('Connect comparison handles changed ranges, raw-only changes and signed zero', () => {
+  const ctx = loadDecoder();
+  const seq = (start, values) => ({
+    op: 'READ_SEQUENCE_REG_INFO', start, count: values.length * 2, data: floats(values)
+  });
+  const packets = manyTransactions(ctx, [
+    seq(40000, [1, 2]), seq(40002, [3, 4]), seq(40020, [9])
+  ]);
+  const snaps = ctx.buildSessionFromDecodedPackets(packets).devicesMap.get('connect:98').snapshots;
+  assert.equal(snaps[1].connectComparison.comparedCount, 1);
+  assert.equal(snaps[1].connectComparison.addedCount, 1);
+  assert.equal(snaps[1].connectComparison.missingCount, 1);
+  assert.equal(snaps[1].connectComparison.changes[0].reg, 40002);
+  assert.equal(snaps[1].connectComparison.changes[0].previousValue, 2);
+  assert.equal(snaps[1].connectComparison.changes[0].currentValue, 3);
+  assert.equal(snaps[2].connectComparison.status, 'no-overlap');
+  assert.equal(snaps[2].connectComparison.changes.length, 0);
+  assert.match(ctx.formatConnectComparison(snaps[2].connectComparison), /No overlapping registers/);
+
+  const before = Array(94).fill(0);
+  for (const [i, byte] of [...Buffer.from('Name')].entries()) before[36 + i] = byte;
+  const after = before.slice();
+  after[57] = 1;
+  const diagnostic = ctx.buildSessionFromDecodedPackets(manyTransactions(ctx, [
+    { op: 'READ_DIAGNOSTIC_INFO', start: 60600, count: 47, data: before },
+    { op: 'READ_DIAGNOSTIC_INFO', start: 60600, count: 47, data: after }
+  ])).devicesMap.get('connect:98').snapshots[1].connectComparison.changes[0];
+  assert.equal(diagnostic.reg, 60618);
+  assert.equal(diagnostic.rawOnly, true);
+  assert.match(ctx.formatConnectChangeDetails(diagnostic), /Raw bytes changed:.*decoded value unchanged/);
+
+  const zeroSnaps = ctx.buildSessionFromDecodedPackets(manyTransactions(ctx, [
+    seq(40000, [0]), seq(40000, [-0])
+  ])).devicesMap.get('connect:98').snapshots;
+  const zeroChange = zeroSnaps[1].connectComparison.changes[0];
+  assert.equal(Object.is(zeroChange.currentValue, -0), true);
+  assert.equal(ctx.formatConnectChangeDetails(zeroChange), 'Changed: 0 → -0');
+});
+
+test('request-only writes compare requested values without claiming readback', () => {
+  const ctx = loadDecoder();
+  const entry = value => ({
+    op: 'CONNECT_NODE_WRITE', start: 40000, count: 2, data: floats([value]), requestOnly: true
+  });
+  const dev = ctx.buildSessionFromDecodedPackets(manyTransactions(ctx, [entry(0), entry(10)]))
+    .devicesMap.get('connect:98');
+  const next = dev.snapshots[1];
+  assert.equal(next.transaction.verified, false);
+  assert.match(next.transaction.detail, /requested, not confirmed/);
+  assert.equal(next.connectComparison.valueSource, 'requested write');
+  assert.equal(next.connectComparison.changes[0].currentValue, 10);
+  assert.match(ctx.formatConnectComparison(next.connectComparison), /previous requested write/);
+});
+
+test('Connect comparisons follow value-packet order when responses are interleaved', () => {
+  const ctx = loadDecoder();
+  const laterResponse = transaction(ctx, 'READ_SEQUENCE_REG_INFO', 40000, 2, floats([10]));
+  const earlierResponse = transaction(ctx, 'READ_SEQUENCE_REG_INFO', 40000, 2, floats([0]));
+  const packets = [laterResponse[0], earlierResponse[0], earlierResponse[1], laterResponse[1]];
+  packets.forEach((packet, index) => { packet.lineNumber = packet.seq = index + 1; });
+  laterResponse[0].connect.requestLine = laterResponse[1].connect.requestLine = 1;
+  earlierResponse[0].connect.requestLine = earlierResponse[1].connect.requestLine = 2;
+  const snapshots = ctx.buildDeviceSnapshots('connect:98', packets).snapshots;
+  assert.equal(snapshots[1].connectComparison.status, 'initial');
+  assert.equal(snapshots[0].connectComparison.status, 'changed');
+  assert.equal(snapshots[0].connectComparison.previousSeq, 3);
+  assert.equal(snapshots[0].connectComparison.changes[0].previousValue, 0);
+  assert.equal(snapshots[0].connectComparison.changes[0].currentValue, 10);
+});
+
+test('sensor bus uses single signed registers and scales only temperature/humidity', () => {
+  const ctx = loadDecoder();
+  const data = Array(25).fill([0, 123]).flat();
+  data.splice(10, 2, 0xFF, 0x9C);
+  const [, res] = transaction(ctx, 'READ_SENSOR_BUS_VALUES', 60037, 25, data);
+  assert.equal(res.connect.values[0].val, 12.3);
+  assert.equal(res.connect.values[2].val, 123);
+  assert.equal(res.connect.values[5].val, -10);
+  assert.equal(res.connect.values[24].name, 'Sensor bus Pressure 4');
+  assert.equal(res.connect.values[24].reg, 60061);
+});
+
+test('diagnostic metadata, signed int32 counts and separate error-line registers', () => {
+  const ctx = loadDecoder();
+  const data = Buffer.alloc(94);
+  data.writeInt32BE(123456, 0);
+  for (let i = 0; i < 16; i++) data[4 + i] = i;
+  data.write('Sequence Alpha', 36);
+  data.writeInt32BE(70000, 80);
+  data.writeInt16BE(15, 84);
+  data.writeInt16BE(40, 86);
+  data.writeInt16BE(2, 88);
+  data.writeInt16BE(5, 90);
+  const [, res] = transaction(ctx, 'READ_DIAGNOSTIC_INFO', 60600, 47, [...data], 97);
+  const at = reg => res.connect.values.find(v => v.reg === reg);
+  assert.equal(at(60600).val, 123456);
+  assert.equal(at(60602).val, '000102030405060708090A0B0C0D0E0F');
+  assert.equal(at(60618).val, 'Sequence Alpha');
+  assert.equal(at(60640).val, 70000);
+  assert.equal(res.protoSummary.entries[0].seqMaxRunTime, 40);
+  assert.equal(at(60690), undefined);
+  ctx.session = ctx.buildSessionFromDecodedPackets([res]);
+  vm.runInContext('parsedSession = session', ctx);
+  const diagnosticModel = ctx.buildTelemetryModel(ctx.session, []);
+  assert.equal(diagnosticModel.diagPoints.length, 1);
+  assert.equal(diagnosticModel.diagPoints[0].entries[0].seqRunCount, 70000);
+  const [, lines] = transaction(ctx, 'READ_SEQUENCE_ERROR_LINE_INFO', 60691, 3, [0, 12, 0, 23, 0, 34], 97);
+  assert.deepEqual(Array.from(lines.connect.values, v => v.reg), [60691, 60692, 60693]);
+  assert.deepEqual(Array.from(lines.connect.values, v => v.val), [12, 23, 34]);
+});
+
+test('missing/stale/wrong-slave requests, exceptions, CRC and malformed frames are explicit', () => {
+  const ctx = loadDecoder();
+  const req = request(ctx, 'READ_UNIVERSAL_INPUT_MAPPED_VALUES', 60200, 16);
+  const res = frame(ctx, [98, 4, 32, ...floats(Array(8).fill(1))]);
+  const parse = text => Array.from(ctx.extractMessagesFromInput(text), p => ctx.decodeSinglePacket(p));
+  const standalone = ctx.decodeConnectPacket({ bytes: res }, 'response');
+  assert.equal(standalone.connect.valid, false);
+  assert.equal(standalone.connect.values[0].reg, null);
+  assert.match(standalone.connect.issues.join(' '), /request context/);
+  for (const response of [
+    log(res, 'handleModbusResponse :', '150').replace('20:00:00', '20:00:02'),
+    log(frame(ctx, [97, 4, 32, ...floats(Array(8).fill(1))]), 'handleModbusResponse :')
+  ]) {
+    const packets = parse(`${log(req, 'sendRequestAndLockComm READ_UNIVERSAL_INPUT_MAPPED_VALUES')}\n${response}`);
+    assert.equal(packets[1].connect.matched, false);
+    assert.equal(packets[1].connect.inferred, true);
+    assert.match(packets[1].connect.operationSource, /^Function code and register count; fixed/);
+  }
+  const ambiguous = parse(`${log(req, 'sendRequestAndLockComm READ_UNIVERSAL_INPUT_MAPPED_VALUES')}\n${log(frame(ctx, [98, 4, 4, 0, 1, 0, 2]), 'handleModbusResponse :').replace('20:00:00', '20:00:02')}`)[1];
+  assert.equal(ambiguous.connect.valid, false);
+  assert.equal(ambiguous.connect.start, undefined);
+  const exception = parse(`${log(req, 'sendRequestAndLockComm READ_UNIVERSAL_INPUT_MAPPED_VALUES')}\n${log(frame(ctx, [98, 132, 2]), 'handleModbusResponse :', '150')}`)[1];
+  assert.equal(exception.connect.exception, true);
+  assert.match(exception.connect.issues.join(' '), /Illegal data address/);
+  const corrupt = res.slice();
+  corrupt[4] ^= 1;
+  const badCrc = parse(`${log(req, 'sendRequestAndLockComm READ_UNIVERSAL_INPUT_MAPPED_VALUES')}\n${log(corrupt, 'handleModbusResponse :', '150')}`)[1];
+  assert.equal(badCrc.crcVerification.status, 'mismatch');
+  assert.equal(badCrc.connect.valid, false);
+  const short = frame(ctx, [98, 4, 2, 0, 0]);
+  const badSize = parse(`${log(req, 'sendRequestAndLockComm READ_UNIVERSAL_INPUT_MAPPED_VALUES')}\n${log(short, 'handleModbusResponse :', '150')}`)[1];
+  assert.match(badSize.connect.issues.join(' '), /count mismatch/);
+  for (const bytes of [[], [98], [98, 4], [98, 4, 32]]) {
+    assert.equal(ctx.decodeConnectPacket({ bytes }, 'response').connect.valid, false);
+  }
+});
+
+test('responses whose request lines were dropped are attributed from the CCU operation log', async () => {
+  const ctx = loadDecoder();
+  const at = (ms, text) => `12-05 16:42:00.${ms}  1546  6092 I CCU_SERIAL_CONNECT: ${text}`;
+  const hex = bytes => bytes.map(b => b.toString(16).padStart(2, '0')).join(' ');
+  const points = [40000, 40002, 40004].map((reg, i) => at('100', `Point Info: @p${i}, 2, ${reg}`));
+  const seqReq = request(ctx, 'READ_SEQUENCE_REG_INFO', 40000, 6, 2);
+  const seqRes = frame(ctx, [2, 3, 12, ...floats([10, 0, 2.5])]);
+  const diagReq = request(ctx, 'READ_DIAGNOSTIC_INFO', 60600, 47, 2);
+  const diagRes = frame(ctx, [2, 4, 94, 0, 0, 0x0b, 0xde, ...Array(90).fill(0)]);
+  const errRes = frame(ctx, [2, 4, 6, 0, 7, 0, 0, 0, 0]);
+  const text = [
+    ...points, at('110', `sendRequestAndLockComm READ_SEQUENCE_REG_INFO ${hex(seqReq)}`),
+    at('150', `handleModbusResponse : ${hex(seqRes)}`), at('150', 'CommLock unlock :ConnectModbusSerialComm 8'),
+    // next cycle: Point Info for 40002 dropped by logcat and no request line
+    points[0], points[2], at('300', `handleModbusResponse : ${hex(seqRes)}`),
+    at('300', 'READ_SEQUENCE_REG_INFO response received SerialMessage [...]'),
+    // diagnostic request logged, but the dropped error-line request's response arrives first
+    at('400', `sendRequestAndLockComm READ_DIAGNOSTIC_INFO ${hex(diagReq)}`),
+    at('450', `handleModbusResponse : ${hex(errRes)}`), at('450', 'CommLock unlock :ConnectModbusSerialComm 12'),
+    at('600', `handleModbusResponse : ${hex(diagRes)}`), at('600', 'CommLock unlock :ConnectModbusSerialComm 7')
+  ].join('\n');
+  const decoded = Array.from(ctx.extractMessagesFromInput(text), p => ctx.decodeSinglePacket(p));
+  const responses = decoded.filter(p => p.connect.direction === 'response');
+  assert.deepEqual(Array.from(responses, p => p.connect.operation),
+    ['READ_SEQUENCE_REG_INFO', 'READ_SEQUENCE_REG_INFO', 'READ_SEQUENCE_ERROR_LINE_INFO', 'READ_DIAGNOSTIC_INFO']);
+  assert.ok(responses.every(p => p.connect.valid), JSON.stringify(responses.map(p => p.connect.issues)));
+  assert.match(responses[0].connect.operationSource, /confirmed by CCU operation log/);
+  assert.match(responses[1].connect.operationSource, /CCU operation log; range from the previous logged sequence request/);
+  assert.equal(JSON.stringify(responses[1].connect.values.map(v => [v.reg, v.pointId, v.val])), JSON.stringify([[40000, '@p0', 10], [40002, '@p1', 0], [40004, '@p2', 2.5]]));
+  assert.equal(JSON.stringify(responses[2].connect.values.map(v => [v.reg, v.val])), '[[60691,7],[60692,0],[60693,0]]');
+  assert.equal(responses[3].connect.matched, true);
+  assert.equal(responses[3].connect.values.find(v => v.reg === 60600).val, 3038);
+  const dev = ctx.buildSessionFromDecodedPackets(decoded.map((p, i) => ({ ...p, seq: i + 1 }))).devicesMap.get('connect:2');
+  assert.ok(dev.snapshots.every(s => s.transaction.verified), JSON.stringify(dev.snapshots.map(s => s.transaction)));
+  const start = source.indexOf('const LOG_WORKER_SRC =');
+  vm.runInContext(source.slice(start, source.indexOf('\nasync function scanInBackground', start)), ctx);
+  const messages = [];
+  const worker = vm.createContext({ TextDecoder, performance, self: { postMessage: msg => messages.push(msg) } });
+  vm.runInContext(vm.runInContext('LOG_WORKER_SRC', ctx), worker);
+  await worker.self.onmessage({ data: { text } });
+  const paste = ctx.extractMessagesFromInput(text);
+  assert.equal(JSON.stringify(messages.find(m => m.type === 'done').packets.map(p => p.connect)), JSON.stringify(Array.from(paste, p => p.connect)));
+});
+
+test('write acknowledgement mismatches and incorrect reboot commands remain warnings', () => {
+  const ctx = loadDecoder();
+  const req = request(ctx, 'CONNECT_MODULE_REBOOT_WRITE', 60000, 1, 98, [0x72, 0xD1]);
+  const badAck = frame(ctx, [98, 16, 0xEA, 0x61, 0, 1]);
+  const packets = ctx.extractMessagesFromInput(`${log(req, 'sendRequestAndLockComm CONNECT_MODULE_REBOOT_WRITE')}\n${log(badAck, 'handleModbusResponse :', '150')}`);
+  assert.match(ctx.decodeSinglePacket(packets[1]).connect.issues.join(' '), /acknowledgement address/);
+  const [bad] = transaction(ctx, 'CONNECT_MODULE_REBOOT_WRITE', 60000, 1, [0, 1]);
+  assert.match(bad.connect.issues.join(' '), /0x72D1/);
+});
+
+test('float pairs remain combined for zero values and reject non-finite payloads', () => {
+  const ctx = loadDecoder();
+  const [, zero] = transaction(ctx, 'READ_UNIVERSAL_INPUT_MAPPED_VALUES', 60200, 16, floats(Array(8).fill(0)));
+  assert.equal(zero.connect.values.length, 8);
+  assert.equal(zero.connect.values[0].type, 'float32');
+  assert.equal(zero.connect.values[0].val, 0);
+  const [, bad] = transaction(ctx, 'READ_UNIVERSAL_INPUT_MAPPED_VALUES', 60200, 16, floats([NaN, ...Array(7).fill(0)]));
+  assert.equal(bad.connect.valid, false);
+  assert.match(bad.connect.issues.join(' '), /Non-finite float32/);
+});
+
+test('paste, worker and fallback scanner agree on mixed logs and dynamic point IDs', async () => {
+  const ctx = loadDecoder();
+  const req = request(ctx, 'READ_SEQUENCE_REG_INFO', 40000, 2, 97);
+  const res = frame(ctx, [97, 3, 4, ...floats([-2.5])]);
+  const text = [
+    '12-06 20:00:00.090 1546 2331 D CCU_SERIAL_CONNECT: Point Info: @abc-123, 97, 40000',
+    log(req, 'sendRequestAndLockComm READ_SEQUENCE_REG_INFO'),
+    '12-06 20:00:00.120 1546 2331 I CCU_SERIAL: [110, 129, 12, 40, 100, 2, 64, 156, 65, 156]',
+    log(res, 'handleModbusResponse :', '150')
+  ].join('\n');
+  const paste = ctx.extractMessagesFromInput(text);
+  assert.equal(paste.length, 3);
+  const decoded = Array.from(paste, p => ctx.decodeSinglePacket(p));
+  assert.match(decoded[2].connect.values[0].name, /@abc-123/);
+  assert.equal(decoded[1].nodeAddress, 3201);
+  assert.equal(decoded[1].kind, 'regSettings110');
+  ctx.applyConnectPointNames(decoded, [{ kind: 'pointName', pointId: '@abc-123', dis: 'site>room-sequence-Supply Air Temperature' }]);
+  assert.equal(decoded[2].connect.values[0].name, 'Supply Air Temperature');
+  assert.equal(decoded[2].fields.find(f => f.category === 'Register Values').name, 'Supply Air Temperature');
+  const scanCtx = { seenPointNames: new Set() };
+  const fallback = text.split('\n').map((line, i) => ctx.parseLogcatLineFast(line, i + 1, scanCtx)).filter(Boolean);
+  assert.equal(JSON.stringify(fallback), JSON.stringify(Array.from(paste, ({ seq, ...p }) => p)));
+  const start = source.indexOf('const LOG_WORKER_SRC =');
+  vm.runInContext(source.slice(start, source.indexOf('\nasync function scanInBackground', start)), ctx);
+  const messages = [];
+  const worker = vm.createContext({ TextDecoder, performance, self: { postMessage: msg => messages.push(msg) } });
+  vm.runInContext(vm.runInContext('LOG_WORKER_SRC', ctx), worker);
+  await worker.self.onmessage({ data: { text } });
+  const result = messages.find(m => m.type === 'done');
+  assert.equal(result.packets.length, 3);
+  assert.equal(JSON.stringify(result.packets[2].connect), JSON.stringify(paste[2].connect));
+});
+
+test('Connect slaves isolate from PCN nodes across snapshots, filters and telemetry', () => {
+  const ctx = loadDecoder();
+  const data = floats(Array(8).fill(2.5));
+  const packets = [...transaction(ctx, 'READ_UNIVERSAL_INPUT_MAPPED_VALUES', 60200, 16, data),
+    ...transaction(ctx, 'READ_UNIVERSAL_INPUT_MAPPED_VALUES', 60200, 16, data, 97)];
+  packets.forEach((p, i) => { p.seq = i + 1; });
+  const session = ctx.buildSessionFromDecodedPackets(packets);
+  assert.deepEqual(Array.from(session.deviceOrder), ['connect:97', 'connect:98']);
+  ctx.session = session;
+  vm.runInContext('parsedSession = session', ctx);
+  const dev = ctx.getActiveDevice();
+  assert.equal(dev.snapshots.length, 1);
+  assert.equal(ctx.getDeviceScopedMessages(dev, dev.snapshots[0], 'read').length, 2);
+  assert.equal(ctx.getDeviceScopedMessages(dev, dev.snapshots[0], 'write').length, 0);
+  const rows = ctx.correlateSingleNodeState(dev.nodeKey, dev.snapshots[0].state);
+  assert.equal(rows.length, 8);
+  assert.equal(rows[0].registerNum, '60200-60201');
+  const model = ctx.buildTelemetryModel(session, []);
+  assert.equal(model.regSeries.length, 8);
+  assert.equal(model.regSeries[0].points.length, 1);
+  assert.match(model.regSeries[0].label, /^S97 /);
+  assert.equal(model.regSeries[0].latest, 2.5);
+});
+
+test('unaddressed PCN telemetry remains accessible alongside Connect-only packets', () => {
+  const ctx = loadDecoder();
+  const packets = transaction(ctx, 'READ_UNIVERSAL_INPUT_MAPPED_VALUES', 60200, 16, floats(Array(8).fill(1)));
+  const events = [
+    { kind: 'pointName', pointId: '@old', dis: 'site>room-equip-UI1 - Voltage' },
+    { kind: 'pointName', pointId: '@new', dis: 'site>room-equip-UI1 - Voltage' },
+    { kind: 'regValue', pointId: '@old', reg: 40000, val: 1, rawVal: 1, deviceType: 'PCN_NATIVE_DEVICE', lineNumber: 10 },
+    { kind: 'regValue', pointId: '@new', reg: 40000, val: 2, rawVal: 2, deviceType: 'PCN_NATIVE_DEVICE', lineNumber: 200 }
+  ];
+  const session = ctx.buildSessionFromDecodedPackets(packets, events);
+  assert.ok(session.deviceOrder.includes('_unknown'));
+  ctx.session = session;
+  vm.runInContext("parsedSession = session; parsedSession.activeNodeKey = '_unknown'", ctx);
+  const model = ctx.buildTelemetryModel(session, events);
+  assert.equal(model.regSeries.length, 1);
+  assert.equal(model.regSeries[0].points.length, 2);
+  assert.equal(model.regSeries[0].label, 'R40000–40001 • UI1 - Voltage');
+  assert.equal(model.regSeries[0].pointIds.length, 2);
+  vm.runInContext("parsedSession.activeNodeKey = 'connect:98'", ctx);
+  assert.equal(ctx.buildTelemetryModel(session, events).regSeries.length, 8);
+});
+
+function telemetryFixture() {
+  const entry = (n) => ({
+    slaveID: 100, isConnected: n !== 1, seqLastRunTime: n, seqMaxRunTime: n * 2,
+    seqRunCount: n, seqErrorCode: n === 1 ? 1 : 0, seqErrorLine1: 0, seqErrorLine2: 0, seqErrorLine3: 0
+  });
+  const points = [0, 1, 2].map(n => ({ tsMs: n * 600000, ts: `sample${n}`, val: n * 10 }));
+  return {
+    diagPoints: points.map((p, n) => ({ ...p, lqi: 100 + n, rssi: -50, entries: [entry(n)] })),
+    diagSlaves: [100], slaveStatsMap: new Map(),
+    cycleEvents: points.map(p => ({ ...p, status: 'ok', detail: 'Processed' })),
+    heartbeatEvents: points,
+    regSeries: [{ key: 'CONNECT|98|60200', label: 'Connect UI1', reg: 60200, deviceType: 'CONNECT Read',
+      pointId: '--', min: 0, max: 20, latest: 20, distinct: new Set([0, 10, 20]), points }]
+  };
+}
+
+test('Connect register table separates wire words, decoded floats, slots and address spaces', () => {
+  const ctx = loadDecoder();
+  const read = transaction(ctx, 'READ_UNIVERSAL_INPUT_MAPPED_VALUES', 60200, 16, floats(Array(8).fill(2.5)));
+  const readRows = ctx.correlateSingleNodeState('connect:98', { connectPackets: read });
+  assert.equal(readRows.length, 8);
+  assert.equal(readRows[0].wordVal, '[16416, 0]');
+  assert.match(readRows[0].pairHint, /UI 1: 2\.5 \(float32, big-endian\)/);
+  assert.equal(readRows[0].slotIndex, '0..1');
+  assert.equal(readRows[1].slotIndex, '2..3');
+  assert.equal(readRows[0].registerNum, '60200-60201');
+  assert.equal(readRows[0].regType, 'Input / float32');
+  assert.equal(readRows[0].roleLabel, 'READ (FC04)');
+  assert.equal(readRows[0].canPairNext, false);
+  const write = transaction(ctx, 'WRITE_UNIVERSAL_INPUT_MAPPING_CONFIG', 60200, 8, Array(8).fill([0, 3]).flat());
+  const writeRows = ctx.correlateSingleNodeState('connect:98', { connectPackets: write });
+  assert.equal(writeRows.length, 8);
+  assert.equal(writeRows[0].wordVal, '[3]');
+  assert.equal(writeRows[0].slotIndex, '0');
+  assert.equal(writeRows[0].registerNum, '60200');
+  assert.equal(writeRows[0].regType, 'Holding / int16');
+  assert.equal(writeRows[0].roleLabel, 'CONFIG WRITE (FC16)');
+  assert.equal(ctx.summarizeConnectTransaction(write).status, 'Write acknowledged');
+});
+
+test('Connect raw hex wraps in both tables without changing bytes or PCN styling', () => {
+  const ctx = loadDecoder();
+  const data = Buffer.alloc(94);
+  for (let i = 0; i < 16; i++) data[4 + i] = 0xA0 + i;
+  const packets = transaction(ctx, 'READ_DIAGNOSTIC_INFO', 60600, 47, [...data], 100);
+  packets.forEach((p, i) => { p.seq = i + 1; });
+  const response = packets[1];
+  ctx.session = ctx.buildSessionFromDecodedPackets(packets);
+  const snapshot = ctx.session.devicesMap.get('connect:100').snapshots[0];
+  ctx.session.correlatedRows = ctx.correlateSingleNodeState('connect:100', snapshot.state);
+  vm.runInContext('parsedSession = session', ctx);
+
+  const classList = () => {
+    const classes = new Set();
+    return {
+      add: name => classes.add(name),
+      remove: name => classes.delete(name),
+      contains: name => classes.has(name),
+      toggle(name, enabled) { if (enabled) classes.add(name); else classes.delete(name); }
+    };
+  };
+  const registerTable = { classList: classList() };
+  const fieldsTable = { classList: classList() };
+  const elements = {
+    'correlated-table': registerTable,
+    'decoded-table': fieldsTable,
+    'connect-register-notice': { classList: classList() },
+    'correlated-title': {},
+    'revisions-title': {},
+    'revision-filter-group': { classList: classList() },
+    'connect-transaction-filters': { classList: classList() },
+    'connect-changes-filter': { classList: classList() },
+    'connect-changes-only': {},
+    'connect-transaction-options': {}
+  };
+  const registerRows = [];
+  const fieldRows = [];
+  ctx.document = {
+    getElementById: id => elements[id],
+    querySelectorAll: () => [],
+    createElement: () => ({ dataset: {}, addEventListener() {} })
+  };
+  ctx.regGroupModeSelect = { classList: classList() };
+  ctx.floatEndianModeSelect = { classList: classList() };
+  ctx.correlatedCard = { classList: classList() };
+  ctx.correlatedTsBadge = { style: {} };
+  ctx.correlatedCrcBadge = {};
+  ctx.correlatedTableBody = { appendChild: row => registerRows.push(row) };
+  ctx.revisionsCard = { classList: classList() };
+  ctx.splitOverview = { classList: classList() };
+  ctx.revisionsCountBadge = {};
+  ctx.revisionList = {};
+  ctx.currentCorrRoleFilter = 'all';
+  ctx.tableBody = { appendChild: row => fieldRows.push(row) };
+  ctx.currentSearchTerm = '';
+  ctx.currentCategoryFilter = 'all';
+  ctx.activeFieldCount = {};
+
+  const hex = 'A0 A1 A2 A3 A4 A5 A6 A7 A8 A9 AA AB AC AD AE AF';
+  ctx.renderCorrelatedTable();
+  const identity = registerRows.find(row => row.innerHTML.includes('Sequence metadata identity'));
+  assert.ok(identity.innerHTML.includes(`class="col-hex connect-hex">${hex}</td>`));
+  assert.doesNotMatch(identity.innerHTML, /\(PCN\)/);
+  assert.equal(registerTable.classList.contains('connect-register-table'), true);
+
+  vm.runInContext('connectChangesOnly = true', ctx);
+  ctx.applyConnectTransactionFilters();
+  assert.equal(ctx.revisionList.textContent, 'No transactions match the selected filters.');
+  assert.match(elements['connect-register-notice'].textContent, /previously selected transaction/);
+  vm.runInContext('connectChangesOnly = false', ctx);
+  ctx.renderCorrelatedTable();
+  assert.doesNotMatch(elements['connect-register-notice'].textContent, /previously selected transaction/);
+
+  ctx.renderFieldsTable(response);
+  const field = fieldRows.find(row => row.dataset.fieldName === 'Sequence metadata identity');
+  assert.ok(field.innerHTML.includes(`class="col-hex connect-hex" title="${hex}"`));
+  assert.equal(fieldsTable.classList.contains('connect-fields-table'), true);
+  assert.match(html, /\.col-hex\.connect-hex\s*\{[^}]*white-space:\s*normal\s*;/);
+
+  fieldRows.length = 0;
+  ctx.renderFieldsTable({ ...response, connect: null });
+  assert.equal(fieldsTable.classList.contains('connect-fields-table'), false);
+  assert.ok(fieldRows.find(row => row.dataset.fieldName === 'Sequence metadata identity')
+    .innerHTML.includes(`class="col-hex" title="${hex}"`));
+  ctx.session.devicesMap.set('3201', { nodeKey: '3201', snapshots: [] });
+  ctx.session.activeNodeKey = '3201';
+  ctx.session.correlatedRows = [{ ...ctx.session.correlatedRows[0], source: 'pcn' }];
+  registerRows.length = 0;
+  ctx.renderCorrelatedTable();
+  assert.match(registerRows[0].innerHTML, /\(PCN\)/);
+  ctx.session.correlatedRows = [];
+  ctx.renderCorrelatedTable();
+  assert.equal(registerTable.classList.contains('connect-register-table'), false);
+});
+
+test('unmatched and invalid Connect responses are raw-only, not mapped or selected over validated data', () => {
+  const ctx = loadDecoder();
+  const valid = transaction(ctx, 'READ_UNIVERSAL_INPUT_MAPPED_VALUES', 60200, 16, floats(Array(8).fill(2.5)));
+  const unknown = ctx.decodeConnectPacket({ bytes: frame(ctx, [98, 4, 2, 255, 255]), seq: 3, lineNumber: 30 }, 'response');
+  assert.equal(unknown.connect.values[0].val, 65535);
+  assert.equal(unknown.connect.values[0].type, 'uint16');
+  assert.match(unknown.connect.values[0].name, /unmapped/);
+  assert.equal(ctx.correlateSingleNodeState('connect:98', { connectPackets: [unknown] }).length, 0);
+  assert.equal(ctx.summarizeConnectTransaction([unknown]).status, 'Validation warning');
+  valid.forEach((p, i) => { p.seq = i + 1; });
+  const session = ctx.buildSessionFromDecodedPackets([...valid, unknown]);
+  const dev = session.devicesMap.get('connect:98');
+  assert.equal(session.activeSnapshotIdx, 0);
+  assert.equal(dev.snapshots[1].transaction.verified, false);
+  assert.equal(dev.snapshots[0].hasSettingsChange, false);
+  assert.equal(dev.cfgPackets.length, 0);
+  const standaloneRequest = { ...valid[0], lineNumber: undefined,
+    connect: { ...valid[0].connect, requestLine: undefined } };
+  const standaloneResponse = { ...unknown, lineNumber: undefined };
+  assert.equal(ctx.buildDeviceSnapshots('connect:98', [standaloneRequest, standaloneResponse]).snapshots.length, 2);
+});
+
+test('Connect diagnostics never render as PCN settings, and request-only writes remain unconfirmed', () => {
+  const ctx = loadDecoder();
+  const diagnostic = transaction(ctx, 'READ_DIAGNOSTIC_INFO', 60600, 47, Array(94).fill(0));
+  const session = ctx.buildSessionFromDecodedPackets(diagnostic);
+  ctx.session = session;
+  vm.runInContext('parsedSession = session', ctx);
+  let collapsed = false;
+  ctx.pcnSettingsCard = { classList: { add(name) { collapsed = name === 'collapsed'; } } };
+  assert.doesNotThrow(() => ctx.renderPcnSettingsCard());
+  assert.equal(collapsed, true);
+  const write = transaction(ctx, 'WRITE_ANALOG_OUTPUT_MAPPED_VALUES', 60356, 8, floats(Array(4).fill(5)));
+  const summary = ctx.summarizeConnectTransaction([write[0]]);
+  assert.equal(summary.verified, false);
+  assert.equal(summary.status, 'Request only');
+  assert.match(summary.detail, /requested, not confirmed/);
+  const rows = ctx.correlateSingleNodeState('connect:98', { connectPackets: [write[0]] });
+  assert.equal(rows.length, 4);
+  assert.equal(rows[0].roleLabel, 'REQUESTED WRITE (FC16)');
+  assert.equal(ctx.correlateSingleNodeState('connect:98', { connectPackets: [write[1]] }).length, 0);
+});
+
+test('time bounds include Connect-only register samples and duration presets use the latest sample', () => {
+  const ctx = loadDecoder();
+  const model = telemetryFixture();
+  model.diagPoints = [];
+  model.cycleEvents = [];
+  model.heartbeatEvents = [];
+  assert.deepEqual({ ...ctx.getTelemetryTimeBounds(model) }, { start: 0, end: 1200000 });
+  assert.deepEqual({ ...ctx.resolveTelemetryTimeRange(model, { mode: 'duration', duration: 300000 }) },
+    { start: 900000, end: 1200000 });
+  assert.deepEqual({ ...ctx.resolveTelemetryTimeRange(model, { mode: 'all' }) }, { start: 0, end: 1200000 });
+  model.regSeries = [];
+  assert.equal(ctx.getTelemetryTimeBounds(model), null);
+});
+
+test('time filtering is inclusive, recomputes summaries and does not mutate the full model', () => {
+  const ctx = loadDecoder();
+  const model = telemetryFixture();
+  const selected = ctx.filterTelemetryTimeRange(model, { start: 0, end: 600000 });
+  assert.equal(selected.diagPoints.length, 2);
+  assert.equal(selected.cycleEvents.length, 2);
+  assert.equal(selected.heartbeatEvents.length, 2);
+  assert.equal(selected.regSeries[0].max, 10);
+  assert.equal(selected.regSeries[0].latest, 10);
+  assert.equal(selected.regSeries[0].distinct.size, 2);
+  const stats = selected.slaveStatsMap.get(100);
+  assert.equal(stats.frames, 2);
+  assert.equal(stats.connectedCount, 1);
+  assert.equal(stats.maxRunTime, 2);
+  assert.equal(stats.errorEvents, 1);
+  assert.equal(model.regSeries[0].points.length, 3);
+  assert.equal(model.regSeries[0].max, 20);
+  const empty = ctx.filterTelemetryTimeRange(model, { start: 1300000, end: 1400000 });
+  assert.equal(empty.regSeries.length, 0);
+  assert.equal(empty.diagPoints.length, 0);
+  assert.equal(empty.slaveStatsMap.size, 0);
+  assert.equal(ctx.filterTelemetryTimeRange(model, null), model);
+});
+
+test('custom time inputs preserve log-clock milliseconds and reject invalid calendar dates', () => {
+  const ctx = loadDecoder();
+  const value = '2026-12-06T20:00:00.125';
+  const ms = ctx.parseChartTimeInput(value);
+  assert.equal(ms, Date.UTC(2026, 11, 6, 20, 0, 0, 125));
+  assert.equal(ctx.formatChartTimeInput(ms), value);
+  assert.equal(ctx.parseChartTimeInput('2026-12-06T20:00'), Date.UTC(2026, 11, 6, 20));
+  assert.equal(ctx.parseChartTimeInput('2026-02-30T20:00'), null);
+  assert.equal(ctx.parseChartTimeInput(''), null);
+  assert.equal(ctx.parseChartTimeInput('invalid'), null);
+});
+
+test('all six dashboard graphs share the selected window, including sparse series', () => {
+  const ctx = loadDecoder();
+  const elements = new Map();
+  const element = id => {
+    if (!elements.has(id)) elements.set(id, {
+      value: '', style: {}, innerHTML: '', textContent: '', listeners: {},
+      addEventListener(event, fn) { this.listeners[event] = fn; },
+      checkValidity() { return true; }, appendChild() {}
+    });
+    return elements.get(id);
+  };
+  ctx.document = { getElementById: element, createElement: () => element(Symbol()) };
+  ctx.model = telemetryFixture();
+  ctx.configs = [];
+  vm.runInContext(`let activeTelemetryModel = model;
+    let chartTimeSelection = { mode: 'duration', duration: 300000 };
+    let activeDiagSlaveFilter = 'all'; let currentRegChartMode = 'all';
+    const diagSlaveFiltersEl = document.getElementById('diag-slave-filters');
+    const chartsSpanBadge = document.getElementById('charts-span-badge');
+    const telemetryKpiGrid = document.getElementById('telemetry-kpi-grid');
+    const telemetrySummaryBody = document.getElementById('telemetry-summary-body');
+    const telemetryTableBadge = document.getElementById('telemetry-table-badge');
+    const CHART_COLORS = ['blue'];
+    drawTimeSeriesChart = (id, tooltip, legend, config) => configs.push({ id, config });`, ctx);
+  ctx.renderTelemetryDashboard();
+  assert.equal(ctx.configs.length, 6);
+  for (const { config } of ctx.configs) {
+    assert.equal(config.timeRange.start, 900000);
+    assert.equal(config.timeRange.end, 1200000);
+    for (const s of config.series) {
+      assert.ok(s.points.every(p => p.tsMs >= 900000 && p.tsMs <= 1200000));
+    }
+  }
+  assert.match(element('telemetry-kpi-grid').innerHTML, /1 Diag/);
+  assert.equal(element('chart-time-duration').value, '300000');
+  const start = source.indexOf("document.getElementById('chart-time-duration').addEventListener");
+  const end = source.indexOf("document.getElementById('btn-export-telemetry-csv').addEventListener", start);
+  vm.runInContext(source.slice(start, end), ctx);
+  const notices = [];
+  ctx.showToast = msg => notices.push(msg);
+  element('chart-time-start').value = ctx.formatChartTimeInput(0);
+  element('chart-time-end').value = ctx.formatChartTimeInput(600000);
+  element('btn-chart-time-apply').listeners.click();
+  assert.equal(vm.runInContext('chartTimeSelection.end', ctx), 600000);
+  assert.equal(ctx.configs.at(-1).config.series[0].points.length, 2);
+  element('btn-chart-time-next').listeners.click();
+  assert.equal(vm.runInContext('chartTimeSelection.start', ctx), 600000);
+  assert.equal(vm.runInContext('chartTimeSelection.end', ctx), 1200000);
+  element('btn-chart-time-prev').listeners.click();
+  assert.equal(vm.runInContext('chartTimeSelection.start', ctx), 0);
+  element('chart-time-end').value = element('chart-time-start').value;
+  element('btn-chart-time-apply').listeners.click();
+  assert.equal(notices.length, 1);
+  assert.equal(vm.runInContext('chartTimeSelection.end', ctx), 600000);
+  element('chart-time-duration').listeners.change({ target: { value: '300000' } });
+  assert.equal(ctx.configs.at(-1).config.series[0].points.length, 1);
+  element('btn-chart-time-reset').listeners.click();
+  assert.equal(ctx.configs.at(-1).config.series[0].points.length, 3);
+  assert.equal(element('btn-chart-time-prev').disabled, true);
+});

@@ -6,9 +6,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const background = fs.readFileSync(path.join(__dirname, 'background.js'), 'utf8');
-const popup = fs.readFileSync(path.join(__dirname, 'popup.js'), 'utf8');
-const bridge = fs.readFileSync(path.join(__dirname, 'bridge_content.js'), 'utf8');
+const EXTENSION_DIR = path.join(__dirname, '..', 'token_bridge_extension');
+const background = fs.readFileSync(path.join(EXTENSION_DIR, 'background.js'), 'utf8');
+const popup = fs.readFileSync(path.join(EXTENSION_DIR, 'popup.js'), 'utf8');
+const bridge = fs.readFileSync(path.join(EXTENSION_DIR, 'bridge_content.js'), 'utf8');
 
 test('bridge refreshes visible tabs, suppresses overlapping scans and propagates updated tokens', () => {
   const windowEvents = {};
@@ -212,7 +213,7 @@ test('a stalled portal tab does not block a responsive tab of the same portal', 
 });
 
 test('downloadable token_bridge_extension.zip matches the extension sources', () => {
-  const { buildPackage, listPackageFiles, OUTPUT_PATH } = require('./build_package.js');
+  const { buildPackage, listPackageFiles, OUTPUT_PATH } = require(path.join(EXTENSION_DIR, 'build_package.js'));
   const files = listPackageFiles();
   assert.ok(files.includes('manifest.json'));
   assert.ok(!files.includes('bridge.test.js'));
