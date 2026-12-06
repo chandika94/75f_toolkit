@@ -1,0 +1,4572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>75F Toolkit - Recommended Versions &amp; Artifact Explorer</title>
+  <style>
+    :root {
+      --bg-primary: #0f172a;
+      --bg-secondary: #1e293b;
+      --bg-tertiary: #334155;
+      --bg-card: #1e293b;
+      --bg-hover: #273549;
+      --border-color: #334155;
+      --border-focus: #3b82f6;
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-blue: #3b82f6;
+      --accent-blue-hover: #2563eb;
+      --accent-green: #10b981;
+      --accent-green-bg: rgba(16, 185, 129, 0.15);
+      --accent-amber: #f59e0b;
+      --accent-amber-bg: rgba(245, 158, 11, 0.15);
+      --accent-red: #ef4444;
+      --accent-red-bg: rgba(239, 68, 68, 0.15);
+      --accent-purple: #8b5cf6;
+      --accent-purple-bg: rgba(139, 92, 246, 0.15);
+      --accent-teal: #14b8a6;
+      --accent-teal-bg: rgba(20, 184, 166, 0.15);
+      --accent-blue-bg: rgba(59, 130, 246, 0.15);
+      --code-bg: #090d16;
+      --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4), 0 2px 4px -2px rgba(0, 0, 0, 0.4);
+      --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5), 0 4px 6px -4px rgba(0, 0, 0, 0.5);
+    }
+
+    [data-theme="light"] {
+      --bg-primary: #f1f5f9;
+      --bg-secondary: #ffffff;
+      --bg-tertiary: #e2e8f0;
+      --bg-card: #ffffff;
+      --bg-hover: #f8fafc;
+      --border-color: #cbd5e1;
+      --border-focus: #2563eb;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --accent-blue: #2563eb;
+      --accent-blue-hover: #1d4ed8;
+      --accent-green: #059669;
+      --accent-green-bg: rgba(5, 150, 105, 0.12);
+      --accent-amber: #d97706;
+      --accent-amber-bg: rgba(217, 119, 6, 0.12);
+      --accent-red: #dc2626;
+      --accent-red-bg: rgba(220, 38, 38, 0.12);
+      --accent-purple: #7c3aed;
+      --accent-purple-bg: rgba(124, 58, 237, 0.12);
+      --accent-teal: #0d9488;
+      --accent-teal-bg: rgba(13, 148, 136, 0.12);
+      --accent-blue-bg: rgba(37, 99, 235, 0.12);
+      --code-bg: #f8fafc;
+      --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+      --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+      --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.5;
+      padding: 1rem 1.25rem;
+      min-height: 100vh;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1.1rem;
+    }
+
+    .collapsed { display: none !important; }
+
+    /* Unified Top Suite Navigation */
+    .suite-nav-bar {
+      position: sticky;
+      top: 0;
+      z-index: 90;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: -1rem -1.25rem 0 -1.25rem;
+      padding: 8px 1.25rem;
+      background-color: var(--bg-card);
+      border: none;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .suite-nav-label {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      padding: 0 8px 0 4px;
+      border-right: 1px solid var(--border-color);
+      margin-right: 4px;
+      user-select: none;
+    }
+
+    .suite-nav-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+      color: var(--text-secondary);
+      border: 1px solid transparent;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .suite-nav-link:hover {
+      color: var(--text-primary);
+      background-color: var(--bg-secondary);
+      border-color: var(--border-color);
+    }
+
+    .suite-nav-link.active {
+      background-color: var(--accent-blue);
+      color: #ffffff;
+      border-color: var(--accent-blue);
+      box-shadow: var(--shadow-sm);
+      pointer-events: none;
+    }
+
+    .suite-theme-btn {
+      margin-left: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      background-color: var(--bg-secondary);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .suite-theme-btn:hover {
+      border-color: var(--accent-blue);
+      color: var(--accent-blue);
+    }
+
+    /* Unified App Header */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 12px 16px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .header-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #2563eb 0%, #06b6d4 100%);
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 15px;
+      border-radius: 8px;
+      letter-spacing: 0.4px;
+      box-shadow: 0 3px 10px rgba(37, 99, 235, 0.3);
+      user-select: none;
+    }
+
+    .brand-text h1 {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.015em;
+      line-height: 1.25;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 0;
+    }
+
+    .brand-text p {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+      line-height: 1.35;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Cards & Panels */
+    .card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 11px 16px;
+      background-color: rgba(148, 163, 184, 0.04);
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .card-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .card-subtitle {
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-weight: 400;
+    }
+
+    .card-body {
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-secondary);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      user-select: none;
+      white-space: nowrap;
+      text-decoration: none;
+    }
+
+    .btn:hover:not(:disabled) {
+      border-color: var(--accent-blue);
+      background-color: var(--bg-hover);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background-color: var(--accent-blue);
+      border-color: var(--accent-blue);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background-color: var(--accent-blue-hover);
+      border-color: var(--accent-blue-hover);
+    }
+
+    .btn-danger {
+      background-color: var(--accent-red-bg);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: var(--accent-red);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background-color: var(--accent-red);
+      color: #ffffff;
+    }
+
+    .btn-sm {
+      font-size: 11.5px;
+      padding: 4px 9px;
+    }
+
+    .btn-xs {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+
+    /* Badges & Pills */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+
+    .badge-green {
+      background-color: var(--accent-green-bg);
+      color: var(--accent-green);
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+
+    .badge-blue {
+      background-color: var(--accent-blue-bg);
+      color: var(--accent-blue);
+      border-color: rgba(59, 130, 246, 0.35);
+    }
+
+    .badge-amber {
+      background-color: var(--accent-amber-bg);
+      color: var(--accent-amber);
+      border-color: rgba(245, 158, 11, 0.35);
+    }
+
+    .badge-red {
+      background-color: var(--accent-red-bg);
+      color: var(--accent-red);
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+
+    .badge-purple {
+      background-color: var(--accent-purple-bg);
+      color: var(--accent-purple);
+      border-color: rgba(139, 92, 246, 0.35);
+    }
+
+    .badge-teal {
+      background-color: var(--accent-teal-bg);
+      color: var(--accent-teal);
+      border-color: rgba(20, 184, 166, 0.35);
+    }
+
+    .badge-neutral {
+      background-color: rgba(100, 116, 139, 0.16);
+      color: var(--text-secondary);
+      border-color: rgba(100, 116, 139, 0.3);
+    }
+
+    /* Form Controls */
+    .input, .select, .textarea {
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 12.5px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .input:focus, .select:focus, .textarea:focus {
+      border-color: var(--border-focus);
+    }
+
+    .textarea {
+      width: 100%;
+      resize: vertical;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    /* Segmented Toggle */
+    .segmented {
+      display: inline-flex;
+      background-color: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 7px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .segmented button {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .segmented button.active {
+      background-color: var(--accent-blue);
+      color: #ffffff;
+    }
+
+    .segmented button.env-pill-valid:not(.active) {
+      color: var(--accent-green);
+      background-color: var(--accent-green-bg);
+    }
+
+    .segmented button.env-pill-warning:not(.active) {
+      color: var(--accent-amber);
+      background-color: var(--accent-amber-bg);
+    }
+
+    .segmented button.env-pill-expired:not(.active) {
+      color: var(--accent-red);
+      background-color: var(--accent-red-bg);
+    }
+
+    .segmented button.active.env-pill-expired {
+      background-color: var(--accent-red);
+      color: #ffffff;
+    }
+
+    .segmented button.active.env-pill-warning {
+      background-color: var(--accent-amber);
+      color: #0f172a;
+    }
+
+    .segmented button.active.env-pill-valid {
+      background-color: var(--accent-green);
+      color: #ffffff;
+    }
+
+    .token-state-valid {
+      border-color: rgba(16, 185, 129, 0.6) !important;
+    }
+
+    .token-state-warning {
+      border-color: rgba(245, 158, 11, 0.7) !important;
+    }
+
+    .token-state-expired {
+      border-color: rgba(239, 68, 68, 0.75) !important;
+      box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.22);
+    }
+
+    /* Auth & JWT Section */
+    .auth-grid {
+      display: grid;
+      grid-template-columns: minmax(320px, 1.05fr) minmax(360px, 1.35fr);
+      gap: 14px;
+      align-items: start;
+    }
+
+    @media (max-width: 1080px) {
+      .auth-grid { grid-template-columns: 1fr; }
+    }
+
+    .token-panel {
+      background-color: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .token-input-wrap {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .token-input-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .token-masked {
+      -webkit-text-security: disc;
+      text-security: disc;
+    }
+
+    .jwt-inspector {
+      background-color: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .jwt-status-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 7px;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-secondary);
+    }
+
+    .jwt-status-banner.valid {
+      border-color: rgba(16, 185, 129, 0.45);
+      background-color: var(--accent-green-bg);
+    }
+
+    .jwt-status-banner.warning {
+      border-color: rgba(245, 158, 11, 0.45);
+      background-color: var(--accent-amber-bg);
+    }
+
+    .jwt-status-banner.expired {
+      border-color: rgba(239, 68, 68, 0.45);
+      background-color: var(--accent-red-bg);
+    }
+
+    .jwt-progress-track {
+      width: 100%;
+      height: 6px;
+      background-color: var(--bg-tertiary);
+      border-radius: 9999px;
+      overflow: hidden;
+    }
+
+    .jwt-progress-fill {
+      height: 100%;
+      border-radius: 9999px;
+      transition: width 0.5s ease;
+    }
+
+    .claims-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 8px;
+    }
+
+    .claim-box {
+      background-color: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 7px 9px;
+      min-width: 0;
+    }
+
+    .claim-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .claim-value {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-top: 2px;
+      word-break: break-word;
+    }
+
+    .claim-sub {
+      font-size: 10.5px;
+      color: var(--text-secondary);
+      margin-top: 1px;
+    }
+
+    .perm-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .raw-json-box {
+      background-color: var(--code-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: var(--text-primary);
+      max-height: 240px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Environments Grid */
+    .env-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(260px, 1fr));
+      gap: 12px;
+    }
+
+    @media (max-width: 980px) {
+      .env-grid { grid-template-columns: 1fr; }
+    }
+
+    .env-card {
+      background-color: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: border-color 0.15s ease;
+    }
+
+    .env-card.enabled {
+      border-color: rgba(59, 130, 246, 0.4);
+    }
+
+    .env-card.env-error {
+      border-color: rgba(239, 68, 68, 0.5);
+    }
+
+    .env-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .env-checkbox-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .env-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .env-progress-bar {
+      width: 100%;
+      height: 5px;
+      border-radius: 9999px;
+      background-color: var(--bg-tertiary);
+      overflow: hidden;
+    }
+
+    .env-progress-fill {
+      height: 100%;
+      width: 0%;
+      background-color: var(--accent-blue);
+      transition: width 0.2s ease;
+    }
+
+    .env-url-text {
+      font-size: 11px;
+      color: var(--text-secondary);
+      word-break: break-all;
+    }
+
+    .fetch-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-top: 4px;
+    }
+
+    .fetch-controls-left, .fetch-controls-right {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .check-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+    }
+
+    .kpi-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 9px;
+      padding: 11px 14px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .kpi-value {
+      font-size: 21px;
+      font-weight: 800;
+      color: var(--text-primary);
+      line-height: 1.15;
+    }
+
+    .kpi-sub {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+
+    /* Tabs */
+    .tabs-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border-color);
+      background-color: rgba(148, 163, 184, 0.04);
+    }
+
+    .tabs-list {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-primary);
+      background-color: var(--bg-hover);
+    }
+
+    .tab-btn.active {
+      background-color: var(--accent-blue);
+      color: #ffffff;
+      border-color: var(--accent-blue);
+    }
+
+    .tab-count {
+      font-size: 10.5px;
+      padding: 1px 6px;
+      border-radius: 9999px;
+      background-color: rgba(255, 255, 255, 0.16);
+      font-weight: 700;
+    }
+
+    .tab-btn:not(.active) .tab-count {
+      background-color: var(--bg-tertiary);
+      color: var(--text-secondary);
+    }
+
+    /* Filters Bar */
+    .filters-bar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border-color);
+      background-color: var(--bg-primary);
+    }
+
+    .filter-pills {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .filter-pill {
+      padding: 4px 10px;
+      border-radius: 9999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-secondary);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .filter-pill.active {
+      background-color: var(--accent-blue);
+      border-color: var(--accent-blue);
+      color: #ffffff;
+    }
+
+    /* Tables */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+
+    th {
+      text-align: left;
+      padding: 9px 12px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      background-color: rgba(148, 163, 184, 0.06);
+      border-bottom: 1px solid var(--border-color);
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    th.sortable { cursor: pointer; }
+    th.sortable:hover { color: var(--text-primary); }
+
+    td {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border-color);
+      vertical-align: top;
+    }
+
+    tr:hover td {
+      background-color: var(--bg-hover);
+    }
+
+    tr.row-mismatch td {
+      background-color: rgba(245, 158, 11, 0.04);
+    }
+
+    .ver-cell {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 175px;
+    }
+
+    .ver-main {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .ver-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      cursor: pointer;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      background-color: var(--accent-green-bg);
+      color: var(--accent-green);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .ver-btn:hover {
+      filter: brightness(1.1);
+      transform: translateY(-1px);
+    }
+
+    .ver-btn.beta {
+      border-color: rgba(139, 92, 246, 0.4);
+      background-color: var(--accent-purple-bg);
+      color: var(--accent-purple);
+    }
+
+    .ver-meta {
+      font-size: 11px;
+      color: var(--text-secondary);
+      line-height: 1.35;
+    }
+
+    .ver-hint {
+      font-size: 10.5px;
+      color: var(--accent-amber);
+      font-weight: 600;
+    }
+
+    .empty-state {
+      padding: 38px 20px;
+      text-align: center;
+      color: var(--text-secondary);
+      font-size: 13px;
+    }
+
+    /* Alert Banner */
+    .alert-banner {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      border: 1px solid var(--border-color);
+    }
+
+    .alert-error {
+      background-color: var(--accent-red-bg);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: var(--accent-red);
+    }
+
+    .alert-info {
+      background-color: var(--accent-blue-bg);
+      border-color: rgba(59, 130, 246, 0.4);
+      color: var(--text-primary);
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background-color: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(3px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    .modal-panel {
+      width: 100%;
+      max-width: 980px;
+      max-height: 88vh;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border-color);
+      background-color: rgba(148, 163, 184, 0.05);
+    }
+
+    .modal-body {
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .release-notes-frame {
+      background-color: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 14px 16px;
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--text-primary);
+      overflow-x: auto;
+    }
+
+    .release-notes-frame a {
+      color: var(--accent-blue);
+      word-break: break-all;
+    }
+
+    .release-notes-frame ul, .release-notes-frame ol {
+      padding-left: 20px;
+      margin: 6px 0;
+    }
+
+    .release-notes-frame p {
+      margin: 4px 0;
+    }
+
+    /* Toast */
+    .toast-container {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      z-index: 300;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .toast {
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      background-color: var(--bg-card);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+      box-shadow: var(--shadow-lg);
+      pointer-events: auto;
+      animation: toastIn 0.18s ease-out;
+    }
+
+    .toast.success { border-left: 4px solid var(--accent-green); }
+    .toast.error { border-left: 4px solid var(--accent-red); }
+    .toast.info { border-left: 4px solid var(--accent-blue); }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .pagination-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 10px 14px;
+      border-top: 1px solid var(--border-color);
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+  </style>
+</head>
+<body data-theme="dark">
+<div class="container">
+  <!-- Unified 75F Toolkit Navigation -->
+  <nav class="suite-nav-bar" aria-label="75F Developer Tools">
+    <span class="suite-nav-label">75F Tools</span>
+    <a href="./haystack_domain_points_decoder.html" class="suite-nav-link"><span>📍</span> Points Decoder</a>
+    <a href="./haystack_domain_models_comparison.html" class="suite-nav-link"><span>📊</span> Models Comparison</a>
+    <a href="./remote_ccu_logs_analyzer.html" class="suite-nav-link"><span>🧠</span> Remote CCU Logs Analyzer</a>
+    <a href="./smartnode_regular_update_decoder.html" class="suite-nav-link"><span>🔄</span> SmartNode Decoder</a>
+    <a href="./pcn_settings_decoder.html" class="suite-nav-link"><span>🔌</span> PCN Settings Decoder</a>
+    <a href="./timezone_comparison.html" class="suite-nav-link"><span>🌐</span> TZ Comparison</a>
+    <a href="./recommended_versions.html" class="suite-nav-link active" aria-current="page"><span>🚀</span> Recommended Versions</a>
+    <button type="button" class="suite-theme-btn" id="btn-theme-toggle" title="Toggle Light/Dark Theme">
+      <span id="theme-icon">🌙</span> Theme
+    </button>
+  </nav>
+
+  <!-- Header -->
+  <header>
+    <div class="header-brand">
+      <div class="brand-logo">75F</div>
+      <div class="brand-text">
+        <h1>
+          Recommended Versions &amp; Artifact Explorer
+          <span class="badge badge-blue">GET /artifact</span>
+          <span class="badge badge-purple">GET /bundle</span>
+          <span class="badge badge-teal">3 Prod Environments</span>
+        </h1>
+        <p>Decode bearer JWT claims &amp; expiry, query all available artifact targets &amp; CCU bundles across 75F Prod, Carrier &amp; Airoverse, and compare RECOMMENDED builds side-by-side.</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="btn btn-sm" id="btn-export-matrix-csv" disabled>⬇️ Matrix CSV</button>
+      <button type="button" class="btn btn-sm" id="btn-export-bundles-csv" disabled>⬇️ Bundles CSV</button>
+      <button type="button" class="btn btn-sm" id="btn-export-all-csv" disabled>⬇️ All Artifacts CSV</button>
+      <button type="button" class="btn btn-sm" id="btn-export-xlsx" disabled>📊 Export Excel (.xlsx)</button>
+      <button type="button" class="btn btn-sm" id="btn-copy-md" disabled>📋 Copy Summary</button>
+    </div>
+  </header>
+
+  <!-- Section 1: Authentication & JWT Decoder -->
+  <section class="card">
+    <div class="card-header">
+      <div class="card-title">
+        <span>🔐 Bearer JWT Token &amp; Live Decoder</span>
+        <span class="card-subtitle">Decodes client-side only • Sent as <code>Authorization: Bearer &lt;token&gt;</code> + <code>75f-application: INTERNAL</code></span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <div class="segmented" role="group" aria-label="Token Input Mode">
+          <button type="button" id="mode-shared-btn" class="active">Shared Token (All Envs)</button>
+          <button type="button" id="mode-per-env-btn">Per-Environment Tokens</button>
+        </div>
+        <label class="check-inline" title="Optionally remember token(s) in browser localStorage">
+          <input type="checkbox" id="chk-remember-tokens">
+          Remember in browser
+        </label>
+        <button type="button" class="btn btn-xs" id="btn-toggle-auth-collapse">Collapse</button>
+      </div>
+    </div>
+    <div class="card-body" id="auth-card-body">
+      <div class="auth-grid">
+        <!-- Left: Token Input(s) -->
+        <div class="token-panel">
+          <!-- Shared Mode -->
+          <div id="shared-token-wrap" class="token-input-wrap">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <label for="input-shared-token" style="font-size:12px;font-weight:700;">JWT Bearer Token</label>
+                <span id="shared-token-badge" class="badge badge-neutral">No Token</span>
+              </div>
+              <div class="token-input-row">
+                <button type="button" class="btn btn-xs" id="btn-mask-shared">👁️ Show</button>
+                <button type="button" class="btn btn-xs" id="btn-paste-shared">📋 Paste</button>
+                <button type="button" class="btn btn-xs" id="btn-clear-shared">✕ Clear</button>
+              </div>
+            </div>
+            <textarea id="input-shared-token" class="textarea token-masked" rows="4" spellcheck="false" placeholder="Paste your 75F JWT token here (with or without 'Bearer ' prefix)..."></textarea>
+            <div style="font-size:11px;color:var(--text-muted);">
+              Tip: Tokens are decoded locally in your browser to inspect <code>exp</code>, <code>iat</code>, user email, and 75F role flags.
+            </div>
+          </div>
+
+          <!-- Per-Env Mode -->
+          <div id="per-env-token-wrap" class="collapsed" style="display:flex;flex-direction:column;gap:10px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <span style="font-size:12px;font-weight:700;">Environment-Specific JWT Tokens</span>
+              <button type="button" class="btn btn-xs" id="btn-mask-env">👁️ Show Tokens</button>
+            </div>
+            <div id="per-env-inputs-container" style="display:flex;flex-direction:column;gap:9px;"></div>
+          </div>
+        </div>
+
+        <!-- Right: Decoded JWT Info -->
+        <div class="jwt-inspector">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span style="font-size:12.5px;font-weight:700;">Decoded JWT Info</span>
+              <div id="jwt-env-selector" class="segmented collapsed"></div>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button type="button" class="btn btn-xs" id="btn-copy-jwt-payload" disabled>Copy Payload JSON</button>
+              <button type="button" class="btn btn-xs" id="btn-toggle-jwt-raw">Raw Claims</button>
+            </div>
+          </div>
+
+          <div id="jwt-decoded-content">
+            <div class="empty-state" style="padding:24px 12px;">
+              Paste a JWT token on the left to inspect its header, expiry countdown, issuer, user identity, and 75F permission flags.
+            </div>
+          </div>
+
+          <div id="jwt-raw-section" class="collapsed" style="display:flex;flex-direction:column;gap:8px;">
+            <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;">Decoded Header &amp; Payload</div>
+            <pre id="jwt-raw-pre" class="raw-json-box"></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 2: Production Environments & Fetch Controls -->
+  <section class="card">
+    <div class="card-header">
+      <div class="card-title">
+        <span>🌐 Production Environments &amp; Target Query Controls</span>
+        <span class="card-subtitle" id="targets-count-label">37 OpenAPI targets ready</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-xs" id="btn-toggle-advanced">⚙️ Headers &amp; Endpoints</button>
+      </div>
+    </div>
+    <div class="card-body">
+      <!-- Advanced Settings Drawer -->
+      <div id="advanced-settings-panel" class="collapsed" style="background:var(--bg-primary);border:1px solid var(--border-color);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:10px;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;">
+          <div>
+            <label style="display:block;font-size:11px;font-weight:700;color:var(--text-muted);margin-bottom:4px;">75F-Application Header</label>
+            <select id="select-app-header" class="select" style="width:100%;">
+              <option value="INTERNAL" selected>INTERNAL</option>
+              <option value="CCU">CCU</option>
+              <option value="FACILISIGHT">FACILISIGHT</option>
+            </select>
+          </div>
+          <div>
+            <label style="display:block;font-size:11px;font-weight:700;color:var(--text-muted);margin-bottom:4px;">Optional regionId (Query Param for Android)</label>
+            <input type="number" id="input-region-id" class="input" style="width:100%;" placeholder="Leave blank for default region">
+          </div>
+          <div>
+            <label style="display:block;font-size:11px;font-weight:700;color:var(--text-muted);margin-bottom:4px;">Parallel Requests Per Env</label>
+            <select id="select-concurrency" class="select" style="width:100%;">
+              <option value="4">4 concurrent</option>
+              <option value="6" selected>6 concurrent (Recommended)</option>
+              <option value="10">10 concurrent</option>
+            </select>
+          </div>
+          <div>
+            <label style="display:block;font-size:11px;font-weight:700;color:var(--text-muted);margin-bottom:4px;">Specific Target Override (Optional)</label>
+            <select id="select-single-target" class="select" style="width:100%;">
+              <option value="__ALL__">All Available Targets (Default)</option>
+            </select>
+          </div>
+        </div>
+        <div id="env-url-overrides" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" class="btn btn-xs" id="btn-reset-endpoints">Reset Default Endpoints</button>
+        </div>
+      </div>
+
+      <!-- 3 Environment Cards -->
+      <div class="env-grid" id="env-cards-container"></div>
+
+      <!-- Fetch Toolbar -->
+      <div class="fetch-toolbar">
+        <div class="fetch-controls-left">
+          <button type="button" class="btn btn-primary" id="btn-fetch-all">
+            🚀 Fetch All Targets &amp; Bundles
+          </button>
+          <button type="button" class="btn" id="btn-fetch-bundles-only" title="Fetch only CCU Bundles (GET /bundle) across selected environments">
+            📦 Fetch CCU Bundles Only
+          </button>
+          <button type="button" class="btn btn-danger collapsed" id="btn-abort-fetch">
+            ⏹ Cancel Fetch
+          </button>
+          <label class="check-inline">
+            <input type="checkbox" id="chk-include-bundles" checked>
+            Include CCU Bundles (<code>GET /bundle</code>)
+          </label>
+          <label class="check-inline">
+            <input type="checkbox" id="chk-discover-targets" checked>
+            Sync target list from <code>/v3/api-docs</code> first
+          </label>
+        </div>
+        <div class="fetch-controls-right">
+          <span id="global-fetch-status" style="font-size:12px;color:var(--text-secondary);">Ready — enter token and click Fetch</span>
+        </div>
+      </div>
+
+      <div id="global-error-banner" class="alert-banner alert-error collapsed"></div>
+    </div>
+  </section>
+
+  <!-- Section 3: KPI Summary -->
+  <section class="kpi-grid" id="kpi-section">
+    <div class="kpi-card">
+      <div class="kpi-label">Targets Discovered</div>
+      <div class="kpi-value" id="kpi-targets-total">37</div>
+      <div class="kpi-sub" id="kpi-targets-sub">OpenAPI <code>/artifact</code> enum</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">75F Prod Recommended</div>
+      <div class="kpi-value" id="kpi-prod-rec">—</div>
+      <div class="kpi-sub" id="kpi-prod-sub">Not fetched yet</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Carrier Recommended</div>
+      <div class="kpi-value" id="kpi-carrier-rec">—</div>
+      <div class="kpi-sub" id="kpi-carrier-sub">Not fetched yet</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Airoverse Recommended</div>
+      <div class="kpi-value" id="kpi-airoverse-rec">—</div>
+      <div class="kpi-sub" id="kpi-airoverse-sub">Not fetched yet</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Cross-Env Mismatches</div>
+      <div class="kpi-value" id="kpi-mismatches">—</div>
+      <div class="kpi-sub" id="kpi-mismatches-sub">Targets differing across fetched envs</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Recommended CCU Bundles</div>
+      <div class="kpi-value" id="kpi-bundles-rec">—</div>
+      <div class="kpi-sub" id="kpi-bundles-sub">Prod / Carrier / Airoverse</div>
+    </div>
+  </section>
+
+  <!-- Section 4: Data Explorer Tabs -->
+  <section class="card">
+    <div class="tabs-bar">
+      <div class="tabs-list" role="tablist">
+        <button type="button" class="tab-btn active" data-tab="matrix">
+          🎯 Recommended Matrix <span class="tab-count" id="count-tab-matrix">0</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="bundles">
+          📦 CCU Bundles <span class="tab-count" id="count-tab-bundles">0</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="artifacts">
+          🗂️ All Artifacts <span class="tab-count" id="count-tab-artifacts">0</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="coverage">
+          📡 Target Coverage &amp; Diagnostics <span class="tab-count" id="count-tab-coverage">37</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="raw">
+          🧾 Raw JSON <span class="tab-count" id="count-tab-raw">0</span>
+        </button>
+      </div>
+      <div id="last-updated-banner" style="font-size:11.5px;color:var(--text-muted);">No API pull completed yet</div>
+    </div>
+
+    <!-- TAB 1: Recommended Matrix -->
+    <div id="tab-panel-matrix">
+      <div class="filters-bar">
+        <input type="text" id="matrix-search" class="input" style="min-width:230px;flex:1;max-width:340px;" placeholder="Search target, version, filename, email...">
+        <select id="matrix-type-filter" class="select">
+          <option value="ALL">All Types (Android + Firmware)</option>
+          <option value="ANDROID">ANDROID Only</option>
+          <option value="FIRMWARE">FIRMWARE Only</option>
+        </select>
+        <div class="filter-pills" id="matrix-mode-pills">
+          <button type="button" class="filter-pill active" data-mode="HAS_DATA">Targets With Artifacts</button>
+          <button type="button" class="filter-pill" data-mode="RECOMMENDED_ONLY">Has Recommended</button>
+          <button type="button" class="filter-pill" data-mode="MISMATCHES">Mismatches Only</button>
+          <button type="button" class="filter-pill" data-mode="NEWER_AVAILABLE">Newer Available &gt; Rec</button>
+          <button type="button" class="filter-pill" data-mode="ALL_37">All Targets (incl. Empty)</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Target</th>
+              <th>Type</th>
+              <th>75F Prod (Recommended)</th>
+              <th>Carrier (Recommended)</th>
+              <th>Airoverse (Recommended)</th>
+              <th>Parity</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="matrix-tbody">
+            <tr><td colspan="7"><div class="empty-state">Enter your JWT token and click <strong>Fetch All Targets Across Selected Environments</strong> to load recommended versions for 75F Prod, Carrier, and Airoverse.</div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 1b: CCU Bundles -->
+    <div id="tab-panel-bundles" class="collapsed">
+      <div style="padding:14px;display:flex;flex-direction:column;gap:16px;">
+        <!-- Recommended CCU Bundle Cross-Env Comparison -->
+        <div class="card" style="background:var(--bg-primary);">
+          <div class="card-header">
+            <div class="card-title">
+              <span>⭐ Recommended CCU Bundle Comparison (GET /bundle)</span>
+              <span class="card-subtitle">Compares the active RECOMMENDED bundle and its hydrated artifacts (CCU, CM, BAC, HOME, REMOTE) across environments</span>
+            </div>
+            <div id="bundles-rec-parity-badge"></div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Bundle Component</th>
+                  <th>75F Prod</th>
+                  <th>Carrier</th>
+                  <th>Airoverse</th>
+                  <th>Parity</th>
+                </tr>
+              </thead>
+              <tbody id="bundles-compare-tbody">
+                <tr><td colspan="5"><div class="empty-state">Click <strong>Fetch All Targets &amp; Bundles</strong> or <strong>Fetch CCU Bundles Only</strong> to load CCU bundles.</div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- All CCU Bundles Table -->
+        <div class="card" style="background:var(--bg-primary);">
+          <div class="card-header">
+            <div class="card-title">
+              <span>📚 All CCU Bundles</span>
+              <span class="card-subtitle" id="bundles-all-subtitle">0 bundles</span>
+            </div>
+          </div>
+          <div class="filters-bar" style="background:var(--bg-secondary);">
+            <input type="text" id="bundles-search" class="input" style="min-width:220px;flex:1;max-width:340px;" placeholder="Search bundle name, description, CCU/CM version, email...">
+            <select id="bundles-env-filter" class="select">
+              <option value="ALL">All Environments</option>
+              <option value="prod">75F Prod</option>
+              <option value="carrier">Carrier</option>
+              <option value="airoverse">Airoverse</option>
+            </select>
+            <select id="bundles-status-filter" class="select">
+              <option value="ALL">All Statuses</option>
+              <option value="RECOMMENDED">RECOMMENDED</option>
+              <option value="LATEST_BETA">LATEST_BETA</option>
+              <option value="AVAILABLE">AVAILABLE</option>
+              <option value="DEPRECATED">DEPRECATED</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Env</th>
+                  <th>Bundle Name &amp; Description</th>
+                  <th>Status</th>
+                  <th>CCU</th>
+                  <th>CM</th>
+                  <th>BAC</th>
+                  <th>HOME</th>
+                  <th>REMOTE</th>
+                  <th>Last Updated</th>
+                  <th>Details</th>
+                </tr>
+              </thead>
+              <tbody id="bundles-all-tbody">
+                <tr><td colspan="10"><div class="empty-state">No CCU bundles loaded yet.</div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: All Artifacts -->
+    <div id="tab-panel-artifacts" class="collapsed">
+      <div class="filters-bar">
+        <input type="text" id="artifacts-search" class="input" style="min-width:210px;flex:1;max-width:310px;" placeholder="Search version, filename, target, updater, ID...">
+        <select id="artifacts-env-filter" class="select">
+          <option value="ALL">All Environments</option>
+          <option value="prod">75F Prod</option>
+          <option value="carrier">Carrier</option>
+          <option value="airoverse">Airoverse</option>
+        </select>
+        <select id="artifacts-status-filter" class="select">
+          <option value="ALL">All Statuses</option>
+          <option value="RECOMMENDED">RECOMMENDED</option>
+          <option value="LATEST_BETA">LATEST_BETA</option>
+          <option value="AVAILABLE">AVAILABLE</option>
+          <option value="DEPRECATED">DEPRECATED</option>
+        </select>
+        <select id="artifacts-type-filter" class="select">
+          <option value="ALL">All Types</option>
+          <option value="ANDROID">ANDROID</option>
+          <option value="FIRMWARE">FIRMWARE</option>
+        </select>
+        <select id="artifacts-target-filter" class="select">
+          <option value="ALL">All Targets</option>
+        </select>
+        <select id="artifacts-page-size" class="select">
+          <option value="25">25 / page</option>
+          <option value="50" selected>50 / page</option>
+          <option value="100">100 / page</option>
+          <option value="ALL">Show All</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="sortable" data-sort="env">Env ↕</th>
+              <th class="sortable" data-sort="target">Target ↕</th>
+              <th class="sortable" data-sort="type">Type ↕</th>
+              <th class="sortable" data-sort="status">Status ↕</th>
+              <th class="sortable" data-sort="version">Version ↕</th>
+              <th>Min Required</th>
+              <th>Filename &amp; Size</th>
+              <th class="sortable" data-sort="updated">Last Updated ↕</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody id="artifacts-tbody">
+            <tr><td colspan="9"><div class="empty-state">No artifacts loaded yet.</div></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pagination-bar" id="artifacts-pagination"></div>
+    </div>
+
+    <!-- TAB 3: Target Coverage & Diagnostics -->
+    <div id="tab-panel-coverage" class="collapsed">
+      <div class="filters-bar">
+        <input type="text" id="coverage-search" class="input" style="min-width:220px;max-width:340px;" placeholder="Filter target name...">
+        <label class="check-inline">
+          <input type="checkbox" id="chk-coverage-errors-only">
+          Errors / Non-200 Only
+        </label>
+        <label class="check-inline">
+          <input type="checkbox" id="chk-coverage-nonempty-only">
+          Non-Empty Targets Only
+        </label>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Target</th>
+              <th>75F Prod Status</th>
+              <th>Carrier Status</th>
+              <th>Airoverse Status</th>
+            </tr>
+          </thead>
+          <tbody id="coverage-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 4: Raw JSON Inspector -->
+    <div id="tab-panel-raw" class="collapsed">
+      <div class="filters-bar">
+        <select id="raw-env-select" class="select">
+          <option value="prod">75F Prod</option>
+          <option value="carrier">Carrier</option>
+          <option value="airoverse">Airoverse</option>
+        </select>
+        <select id="raw-target-select" class="select">
+          <option value="__RECOMMENDED_SUMMARY__">All Recommended Summary (Env)</option>
+          <option value="__ALL_ENV__">All Artifacts Combined (Env)</option>
+        </select>
+        <button type="button" class="btn btn-sm" id="btn-copy-raw-json">📋 Copy JSON</button>
+        <button type="button" class="btn btn-sm" id="btn-download-raw-json">⬇️ Download JSON</button>
+      </div>
+      <div style="padding:14px;">
+        <pre id="raw-json-output" class="raw-json-box" style="max-height:560px;">No data fetched yet.</pre>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Detail / Release Notes / Target Comparison Modal -->
+<div id="detail-modal" class="modal-backdrop collapsed" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal-panel">
+    <div class="modal-header">
+      <div>
+        <h2 id="modal-title" style="font-size:15px;font-weight:700;margin:0;">Details</h2>
+        <div id="modal-subtitle" style="font-size:12px;color:var(--text-secondary);margin-top:2px;"></div>
+      </div>
+      <button type="button" class="btn btn-sm" id="btn-close-modal">✕ Close</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<div class="toast-container" id="toast-container"></div>
+
+<script>
+(function() {
+  'use strict';
+
+  // =========================================================================
+  // Constants & Environment Configuration
+  // =========================================================================
+  const DEFAULT_TARGETS = [
+    'BAC', 'CCU', 'HOME', 'REMOTE', 'CM', 'CONNECT_MODULE', 'DPS', 'DPS_V2',
+    'DUCT_SENSOR_V2', 'HELIONODE', 'HYPERLITE', 'HYPERSENSE', 'HYPERSTAT_FRONT',
+    'HYPERSTAT_INTERFACE', 'HYPERSTAT_SPLIT', 'HYPERSTAT_V2_FRONT',
+    'HYPERSTAT_V2_INTERFACE', 'IDROCORE', 'IDROCOMM', 'IDRO_CONTROL', 'ITM',
+    'MULTISENSOR', 'MYSENSE', 'MYSTAT', 'MYSTATLITE', 'MYSTAT_SPLIT', 'OTN',
+    'PORSENSOR', 'SMART_NODE', 'SMART_NODE_V2', 'SMART_STAT_BACK', 'USP1',
+    'VEROSENSE', 'WALL_SENSOR', 'WIRED_MULTISENSOR_V2', 'WIRELESSSENSOR',
+    'WIRELESS_MULTISENSOR'
+  ];
+
+  const ENV_CONFIGS = [
+    {
+      key: 'prod',
+      label: '75F Prod',
+      color: '#3b82f6',
+      defaultBaseUrl: 'https://version-management-api.prod.service.75f.io'
+    },
+    {
+      key: 'carrier',
+      label: 'Carrier',
+      color: '#14b8a6',
+      defaultBaseUrl: 'https://version-management-api.carrier.service.75f.io'
+    },
+    {
+      key: 'airoverse',
+      label: 'Airoverse',
+      color: '#8b5cf6',
+      defaultBaseUrl: 'https://version-management-api.airoverse.service.75f.io'
+    }
+  ];
+
+  const PREF_KEYS = {
+    THEME: '75f_theme',
+    REMEMBER_TOKENS: '75f_vm_remember_tokens',
+    TOKEN_MODE: '75f_vm_token_mode',
+    SHARED_TOKEN: '75f_vm_shared_token',
+    ENV_TOKENS: '75f_vm_env_tokens',
+    ENV_URLS: '75f_vm_env_urls',
+    ENV_ENABLED: '75f_vm_env_enabled',
+    APP_HEADER: '75f_vm_app_header'
+  };
+
+  // =========================================================================
+  // Application State
+  // =========================================================================
+  const state = {
+    tokenMode: 'shared', // 'shared' | 'per-env'
+    rememberTokens: false,
+    sharedToken: '',
+    envTokens: { prod: '', carrier: '', airoverse: '' },
+    maskTokens: true,
+    activeJwtInspectEnv: 'prod',
+    showJwtRaw: false,
+    envEnabled: { prod: true, carrier: true, airoverse: true },
+    envBaseUrls: {
+      prod: ENV_CONFIGS[0].defaultBaseUrl,
+      carrier: ENV_CONFIGS[1].defaultBaseUrl,
+      airoverse: ENV_CONFIGS[2].defaultBaseUrl
+    },
+    targets: [...DEFAULT_TARGETS],
+    fetching: false,
+    abortController: null,
+    envStatus: {
+      prod: createEmptyEnvStatus(),
+      carrier: createEmptyEnvStatus(),
+      airoverse: createEmptyEnvStatus()
+    },
+    // results[envKey][target] = { ok, status, latencyMs, artifacts: [], error }
+    results: { prod: {}, carrier: {}, airoverse: {} },
+    // bundleResults[envKey] = { ok, status, latencyMs, bundles: [], error }
+    bundleResults: { prod: null, carrier: null, airoverse: null },
+    activeTab: 'matrix',
+    matrixMode: 'HAS_DATA',
+    artifactsSort: { key: 'updated', dir: 'desc' },
+    artifactsPage: 1,
+    lastFetchedAt: null
+  };
+
+  function createEmptyEnvStatus() {
+    return {
+      phase: 'idle', // idle | discovering | fetching | done | error | aborted
+      doneCount: 0,
+      totalCount: 0,
+      totalArtifacts: 0,
+      recommendedCount: 0,
+      bundleCount: 0,
+      recommendedBundleName: '',
+      errorMsg: '',
+      elapsedMs: 0
+    };
+  }
+
+  // =========================================================================
+  // Helpers: Storage, Theme, Toast, Escaping
+  // =========================================================================
+  function readStorage(key, fallback) {
+    try {
+      const val = localStorage.getItem(key);
+      return val !== null ? val : fallback;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  function writeStorage(key, value) {
+    try {
+      localStorage.setItem(key, value);
+    } catch (e) { /* ignore */ }
+  }
+
+  function removeStorage(key) {
+    try {
+      localStorage.removeItem(key);
+    } catch (e) { /* ignore */ }
+  }
+
+  function applyTheme(theme) {
+    const isLight = theme === 'light';
+    document.body.setAttribute('data-theme', isLight ? 'light' : 'dark');
+    const icon = document.getElementById('theme-icon');
+    if (icon) icon.textContent = isLight ? '☀️' : '🌙';
+  }
+
+  applyTheme(readStorage(PREF_KEYS.THEME, 'dark') === 'light' ? 'light' : 'dark');
+  document.getElementById('btn-theme-toggle').addEventListener('click', () => {
+    const next = document.body.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    applyTheme(next);
+    writeStorage(PREF_KEYS.THEME, next);
+    showToast(`Switched to ${next === 'light' ? 'Light' : 'Dark'} Mode`, 'info');
+  });
+  window.addEventListener('storage', (e) => {
+    if (e.key === PREF_KEYS.THEME) applyTheme(e.newValue === 'light' ? 'light' : 'dark');
+  });
+  window.addEventListener('pageshow', () => {
+    applyTheme(readStorage(PREF_KEYS.THEME, 'dark') === 'light' ? 'light' : 'dark');
+  });
+
+  function showToast(message, type = 'info') {
+    const container = document.getElementById('toast-container');
+    if (!container) return;
+    const el = document.createElement('div');
+    el.className = `toast ${type}`;
+    el.textContent = message;
+    container.appendChild(el);
+    setTimeout(() => {
+      el.style.opacity = '0';
+      el.style.transition = 'opacity 0.2s ease';
+      setTimeout(() => el.remove(), 220);
+    }, 3200);
+  }
+
+  function escapeHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function normalizeToken(raw) {
+    if (!raw || typeof raw !== 'string') return '';
+    return raw.trim().replace(/^Bearer\s+/i, '').replace(/\s+/g, '');
+  }
+
+  function getEffectiveToken(envKey) {
+    if (state.tokenMode === 'shared') {
+      return normalizeToken(state.sharedToken);
+    }
+    return normalizeToken(state.envTokens[envKey] || '');
+  }
+
+  // =========================================================================
+  // JWT Decoder & Expiry Formatter
+  // =========================================================================
+  function decodeBase64UrlToUtf8(b64Url) {
+    const b64 = b64Url.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = b64 + '==='.slice((b64.length + 3) % 4);
+    const bin = atob(padded);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    if (typeof TextDecoder !== 'undefined') {
+      return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+    }
+    return decodeURIComponent(
+      bin.split('').map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join('')
+    );
+  }
+
+  function decodeJwt(rawToken) {
+    const token = normalizeToken(rawToken);
+    if (!token) return { empty: true };
+    const parts = token.split('.');
+    if (parts.length !== 3) {
+      return {
+        validFormat: false,
+        error: `Expected 3 dot-separated JWT segments (header.payload.signature), found ${parts.length}.`
+      };
+    }
+    try {
+      const header = JSON.parse(decodeBase64UrlToUtf8(parts[0]));
+      const payload = JSON.parse(decodeBase64UrlToUtf8(parts[1]));
+      return {
+        validFormat: true,
+        header,
+        payload,
+        signatureLength: parts[2].length
+      };
+    } catch (err) {
+      return {
+        validFormat: false,
+        error: `Unable to Base64Url/JSON decode JWT: ${err.message || err}`
+      };
+    }
+  }
+
+  function formatDuration(totalSeconds) {
+    const abs = Math.abs(Math.floor(totalSeconds));
+    const days = Math.floor(abs / 86400);
+    const hours = Math.floor((abs % 86400) / 3600);
+    const mins = Math.floor((abs % 3600) / 60);
+    const secs = abs % 60;
+    const parts = [];
+    if (days > 0) parts.push(`${days}d`);
+    if (hours > 0 || days > 0) parts.push(`${hours}h`);
+    if (mins > 0 || hours > 0 || days > 0) parts.push(`${mins}m`);
+    parts.push(`${secs}s`);
+    return parts.join(' ');
+  }
+
+  function getBrowserTimezoneInfo(dateObj = new Date()) {
+    let iana = 'Local';
+    try {
+      iana = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local';
+    } catch (e) { /* ignore */ }
+    const offsetMin = -dateObj.getTimezoneOffset();
+    const sign = offsetMin >= 0 ? '+' : '-';
+    const abs = Math.abs(offsetMin);
+    const hh = String(Math.floor(abs / 60)).padStart(2, '0');
+    const mm = String(abs % 60).padStart(2, '0');
+    const offsetStr = `UTC${sign}${hh}:${mm}`;
+    return { iana, offsetStr, label: `${iana} (${offsetStr})` };
+  }
+
+  function normalizeEpochSeconds(val) {
+    if (typeof val !== 'number' || !Number.isFinite(val)) return null;
+    return val > 1e12 ? Math.floor(val / 1000) : val;
+  }
+
+  function formatEpoch(sec) {
+    const norm = normalizeEpochSeconds(sec);
+    if (norm === null) return { local: '—', utc: '—', tzLabel: '—' };
+    const d = new Date(norm * 1000);
+    const tz = getBrowserTimezoneInfo(d);
+    const opts = {
+      year: 'numeric', month: 'short', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+      timeZoneName: 'short'
+    };
+    if (tz.iana && tz.iana !== 'Local') opts.timeZone = tz.iana;
+    return {
+      local: d.toLocaleString(undefined, opts),
+      utc: d.toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC'),
+      tzLabel: tz.label
+    };
+  }
+
+  function evaluateJwtTiming(payload, nowSec = Math.floor(Date.now() / 1000)) {
+    const iat = normalizeEpochSeconds(payload.iat);
+    const exp = normalizeEpochSeconds(payload.exp);
+    const nbf = normalizeEpochSeconds(payload.nbf);
+
+    if (nbf !== null && nowSec < nbf) {
+      return {
+        state: 'warning',
+        badge: 'NOT YET VALID (nbf)',
+        detail: `Activates in ${formatDuration(nbf - nowSec)}`,
+        pct: 0
+      };
+    }
+    if (exp === null) {
+      return {
+        state: 'warning',
+        badge: 'NO EXPIRY CLAIM',
+        detail: 'Token does not contain an exp timestamp',
+        pct: 0
+      };
+    }
+    const remaining = exp - nowSec;
+    let pct = 100;
+    if (iat !== null && exp > iat) {
+      pct = Math.max(0, Math.min(100, ((nowSec - iat) / (exp - iat)) * 100));
+    } else if (remaining > 0) {
+      pct = 50;
+    }
+
+    if (remaining <= 0) {
+      return {
+        state: 'expired',
+        badge: 'EXPIRED',
+        detail: `Expired ${formatDuration(remaining)} ago`,
+        pct: 100,
+        remaining
+      };
+    }
+    if (remaining <= 3600) {
+      return {
+        state: 'warning',
+        badge: 'EXPIRING SOON',
+        detail: `Expires in ${formatDuration(remaining)}`,
+        pct,
+        remaining
+      };
+    }
+    return {
+      state: 'valid',
+      badge: 'VALID',
+      detail: `Expires in ${formatDuration(remaining)}`,
+      pct,
+      remaining
+    };
+  }
+
+  function getTokenStatusMeta(rawToken) {
+    const tok = normalizeToken(rawToken);
+    if (!tok) {
+      return {
+        state: 'empty',
+        badgeText: 'No Token',
+        shortText: 'No Token',
+        badgeCls: 'badge-neutral',
+        inputCls: '',
+        pillCls: '',
+        dot: '⚪',
+        title: 'No token provided',
+        decoded: { empty: true },
+        timing: null
+      };
+    }
+    const dec = decodeJwt(tok);
+    if (!dec.validFormat) {
+      return {
+        state: 'invalid',
+        badgeText: 'Invalid JWT',
+        shortText: 'Invalid JWT',
+        badgeCls: 'badge-red',
+        inputCls: 'token-state-expired',
+        pillCls: 'env-pill-expired',
+        dot: '🔴',
+        title: dec.error || 'Invalid JWT format',
+        decoded: dec,
+        timing: null
+      };
+    }
+    const t = evaluateJwtTiming(dec.payload);
+    if (t.state === 'valid') {
+      return {
+        state: 'valid',
+        badgeText: `JWT Valid • ${formatDuration(t.remaining)}`,
+        shortText: 'JWT Valid',
+        badgeCls: 'badge-green',
+        inputCls: 'token-state-valid',
+        pillCls: 'env-pill-valid',
+        dot: '🟢',
+        title: t.detail,
+        decoded: dec,
+        timing: t
+      };
+    }
+    if (t.state === 'warning') {
+      return {
+        state: 'warning',
+        badgeText: t.remaining !== undefined ? `${t.badge} • ${formatDuration(t.remaining)}` : t.badge,
+        shortText: t.badge,
+        badgeCls: 'badge-amber',
+        inputCls: 'token-state-warning',
+        pillCls: 'env-pill-warning',
+        dot: '🟡',
+        title: t.detail,
+        decoded: dec,
+        timing: t
+      };
+    }
+    return {
+      state: 'expired',
+      badgeText: `Expired ${formatDuration(t.remaining)} ago`,
+      shortText: 'JWT Expired',
+      badgeCls: 'badge-red',
+      inputCls: 'token-state-expired',
+      pillCls: 'env-pill-expired',
+      dot: '🔴',
+      title: t.detail,
+      decoded: dec,
+      timing: t
+    };
+  }
+
+  function applyTokenStateClass(el, inputCls) {
+    if (!el) return;
+    el.classList.remove('token-state-valid', 'token-state-warning', 'token-state-expired');
+    if (inputCls) el.classList.add(inputCls);
+  }
+
+  function updateAllTokenStatusIndicators() {
+    // 1. Shared token input badge & border
+    const sharedMeta = getTokenStatusMeta(state.sharedToken);
+    const sharedBadge = document.getElementById('shared-token-badge');
+    const sharedInput = document.getElementById('input-shared-token');
+    if (sharedBadge) {
+      sharedBadge.className = `badge ${sharedMeta.badgeCls}`;
+      sharedBadge.textContent = sharedMeta.badgeText;
+      sharedBadge.title = sharedMeta.title;
+    }
+    applyTokenStateClass(sharedInput, sharedMeta.inputCls);
+
+    // 2. Per-env token input badges, input borders, env selector pills & env cards
+    const selectorEl = document.getElementById('jwt-env-selector');
+    ENV_CONFIGS.forEach(env => {
+      const effectiveTok = getEffectiveToken(env.key);
+      const meta = getTokenStatusMeta(effectiveTok);
+
+      // Left-hand per-env input badge & border
+      const perEnvTokMeta = getTokenStatusMeta(state.envTokens[env.key] || '');
+      const perEnvBadge = document.getElementById(`per-env-status-${env.key}`);
+      const perEnvInp = document.getElementById(`token-input-${env.key}`);
+      if (perEnvBadge) {
+        perEnvBadge.className = `badge ${perEnvTokMeta.badgeCls}`;
+        perEnvBadge.textContent = perEnvTokMeta.badgeText;
+        perEnvBadge.title = perEnvTokMeta.title;
+      }
+      applyTokenStateClass(perEnvInp, perEnvTokMeta.inputCls);
+
+      // Right-hand env selector tab pill (without rebuilding DOM if already present)
+      if (selectorEl) {
+        const pillBtn = selectorEl.querySelector(`button[data-inspect-env="${env.key}"]`);
+        if (pillBtn) {
+          pillBtn.classList.remove('env-pill-valid', 'env-pill-warning', 'env-pill-expired');
+          if (perEnvTokMeta.pillCls) pillBtn.classList.add(perEnvTokMeta.pillCls);
+          pillBtn.title = `${env.label}: ${perEnvTokMeta.badgeText}`;
+          const dotSpan = pillBtn.querySelector('.env-pill-dot');
+          if (dotSpan) dotSpan.textContent = perEnvTokMeta.dot;
+        }
+      }
+
+      // Environment card token badge
+      const cardBadge = document.getElementById(`env-token-badge-${env.key}`);
+      if (cardBadge) {
+        cardBadge.innerHTML = `<span class="badge ${meta.badgeCls}" title="${escapeHtml(meta.title)}">${escapeHtml(meta.shortText)}</span>`;
+      }
+    });
+
+    // 3. Active JWT Inspector banner, badge, countdown, and progress bar
+    const inspectEnv = state.tokenMode === 'shared' ? 'prod' : state.activeJwtInspectEnv;
+    const rawToken = state.tokenMode === 'shared' ? state.sharedToken : (state.envTokens[inspectEnv] || '');
+    const meta = getTokenStatusMeta(rawToken);
+    if (meta.timing) {
+      const t = meta.timing;
+      const bannerEl = document.getElementById('jwt-status-banner');
+      const badgeEl = document.getElementById('jwt-status-badge');
+      const countdownEl = document.getElementById('jwt-live-countdown');
+      const progressEl = document.getElementById('jwt-progress-fill');
+      if (bannerEl) {
+        bannerEl.className = `jwt-status-banner ${t.state}`;
+      }
+      if (badgeEl) {
+        badgeEl.className = `badge ${t.state === 'valid' ? 'badge-green' : (t.state === 'warning' ? 'badge-amber' : 'badge-red')}`;
+        badgeEl.textContent = t.badge;
+      }
+      if (countdownEl) {
+        countdownEl.textContent = t.detail;
+      }
+      if (progressEl) {
+        progressEl.style.width = `${t.pct.toFixed(1)}%`;
+        progressEl.style.backgroundColor = t.state === 'valid'
+          ? 'var(--accent-green)'
+          : (t.state === 'warning' ? 'var(--accent-amber)' : 'var(--accent-red)');
+      }
+    }
+  }
+
+  function renderJwtInspector() {
+    const inspectEnv = state.tokenMode === 'shared' ? 'prod' : state.activeJwtInspectEnv;
+    const rawToken = state.tokenMode === 'shared'
+      ? state.sharedToken
+      : (state.envTokens[inspectEnv] || '');
+    const decoded = decodeJwt(rawToken);
+    const container = document.getElementById('jwt-decoded-content');
+    const copyBtn = document.getElementById('btn-copy-jwt-payload');
+    const rawPre = document.getElementById('jwt-raw-pre');
+
+    // Update env selector pills in per-env mode
+    const selectorEl = document.getElementById('jwt-env-selector');
+    if (state.tokenMode === 'per-env') {
+      selectorEl.classList.remove('collapsed');
+      selectorEl.innerHTML = ENV_CONFIGS.map(env => {
+        const meta = getTokenStatusMeta(state.envTokens[env.key] || '');
+        const activeCls = state.activeJwtInspectEnv === env.key ? 'active' : '';
+        return `<button type="button" class="${activeCls} ${meta.pillCls}" data-inspect-env="${env.key}" title="${escapeHtml(env.label)}: ${escapeHtml(meta.badgeText)}"><span class="env-pill-dot">${meta.dot}</span> ${escapeHtml(env.label)}</button>`;
+      }).join('');
+      selectorEl.querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeJwtInspectEnv = btn.getAttribute('data-inspect-env');
+          renderJwtInspector();
+        });
+      });
+    } else {
+      selectorEl.classList.add('collapsed');
+    }
+
+    if (decoded.empty) {
+      copyBtn.disabled = true;
+      rawPre.textContent = '';
+      container.innerHTML = `
+        <div class="empty-state" style="padding:24px 12px;">
+          Paste a JWT token on the left to inspect its header, expiry countdown, issuer, user identity, and 75F permission flags.
+        </div>`;
+      updateAllTokenStatusIndicators();
+      return;
+    }
+
+    if (!decoded.validFormat) {
+      copyBtn.disabled = true;
+      rawPre.textContent = '';
+      container.innerHTML = `
+        <div class="alert-banner alert-error">
+          <strong>Invalid JWT Format:</strong> ${escapeHtml(decoded.error)}
+        </div>`;
+      updateAllTokenStatusIndicators();
+      return;
+    }
+
+    copyBtn.disabled = false;
+    const { header, payload, signatureLength } = decoded;
+    const timing = evaluateJwtTiming(payload);
+    const user = payload.userData && typeof payload.userData === 'object' ? payload.userData : {};
+    const fullName = [user.firstName, user.lastName].filter(Boolean).join(' ') || payload.name || payload.sub || '—';
+    const email = user.emailId || payload.email || '—';
+    const iatSec = normalizeEpochSeconds(payload.iat);
+    const expSec = normalizeEpochSeconds(payload.exp);
+    const iatFmt = formatEpoch(payload.iat);
+    const expFmt = formatEpoch(payload.exp);
+    const nbfFmt = payload.nbf ? formatEpoch(payload.nbf) : null;
+    const browserTz = getBrowserTimezoneInfo();
+    const totalLifetime = (iatSec !== null && expSec !== null)
+      ? formatDuration(expSec - iatSec)
+      : '—';
+
+    const progressColor = timing.state === 'valid'
+      ? 'var(--accent-green)'
+      : (timing.state === 'warning' ? 'var(--accent-amber)' : 'var(--accent-red)');
+    const badgeCls = timing.state === 'valid'
+      ? 'badge-green'
+      : (timing.state === 'warning' ? 'badge-amber' : 'badge-red');
+
+    // Collect permission flags from userData (is* or numeric 0/1 booleans)
+    const permEntries = Object.entries(user).filter(([k, v]) =>
+      k.startsWith('is') || typeof v === 'boolean'
+    );
+
+    const permHtml = permEntries.length > 0
+      ? `<div style="display:flex;flex-direction:column;gap:5px;">
+           <div class="claim-label">75F User Permissions (${permEntries.filter(([,v]) => v === 1 || v === true).length}/${permEntries.length} enabled)</div>
+           <div class="perm-pills">
+             ${permEntries.map(([k, v]) => {
+               const on = v === 1 || v === true;
+               return `<span class="badge ${on ? 'badge-green' : 'badge-neutral'}">${on ? '✓' : '·'} ${escapeHtml(k)}</span>`;
+             }).join('')}
+           </div>
+         </div>`
+      : '';
+
+    container.innerHTML = `
+      <div id="jwt-status-banner" class="jwt-status-banner ${timing.state}">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span id="jwt-status-badge" class="badge ${badgeCls}">${escapeHtml(timing.badge)}</span>
+          <strong style="font-size:13px;" id="jwt-live-countdown">${escapeHtml(timing.detail)}</strong>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;color:var(--text-secondary);">
+          <span class="badge badge-blue" title="Browser/laptop local timezone">🕒 ${escapeHtml(browserTz.label)}</span>
+          <span class="badge badge-neutral">alg: ${escapeHtml(header.alg || '—')}</span>
+          <span class="badge badge-neutral">iss: ${escapeHtml(payload.iss || '—')}</span>
+          <span class="badge badge-neutral">sig: ${signatureLength} chars</span>
+        </div>
+      </div>
+
+      <div class="jwt-progress-track" title="Token lifetime elapsed">
+        <div id="jwt-progress-fill" class="jwt-progress-fill" style="width:${timing.pct.toFixed(1)}%;background-color:${progressColor};"></div>
+      </div>
+
+      <div class="claims-grid">
+        <div class="claim-box">
+          <div class="claim-label">User</div>
+          <div class="claim-value">${escapeHtml(fullName)}</div>
+          <div class="claim-sub">${escapeHtml(email)}</div>
+        </div>
+        <div class="claim-box">
+          <div class="claim-label">Role &amp; Cert Level</div>
+          <div class="claim-value">${escapeHtml(payload.role || '—')}</div>
+          <div class="claim-sub">Level: ${escapeHtml(user.certificateLevel || '—')} • Strategy: ${escapeHtml(user.strategy || '—')}</div>
+        </div>
+        <div class="claim-box" title="UTC: ${escapeHtml(iatFmt.utc)}">
+          <div class="claim-label">Issued At (iat)</div>
+          <div class="claim-value">${escapeHtml(iatFmt.local)}</div>
+          <div class="claim-sub">Local: ${escapeHtml(iatFmt.tzLabel)}</div>
+        </div>
+        <div class="claim-box" title="UTC: ${escapeHtml(expFmt.utc)}">
+          <div class="claim-label">Expires At (exp)</div>
+          <div class="claim-value">${escapeHtml(expFmt.local)}</div>
+          <div class="claim-sub">Local: ${escapeHtml(expFmt.tzLabel)} • TTL ${escapeHtml(totalLifetime)}</div>
+        </div>
+        ${user.userId ? `
+        <div class="claim-box" style="grid-column:span 2;">
+          <div class="claim-label">User ID</div>
+          <div class="claim-value mono" style="font-size:11.5px;">${escapeHtml(user.userId)}</div>
+        </div>` : ''}
+        ${nbfFmt ? `
+        <div class="claim-box" title="UTC: ${escapeHtml(nbfFmt.utc)}">
+          <div class="claim-label">Not Before (nbf)</div>
+          <div class="claim-value">${escapeHtml(nbfFmt.local)}</div>
+          <div class="claim-sub">Local: ${escapeHtml(nbfFmt.tzLabel)}</div>
+        </div>` : ''}
+      </div>
+
+      ${permHtml}
+    `;
+
+    rawPre.textContent = JSON.stringify({ header, payload }, null, 2);
+    updateAllTokenStatusIndicators();
+  }
+
+  // Live 1-second JWT expiry ticker across all token inputs, env pills, inspector & env cards
+  setInterval(() => {
+    updateAllTokenStatusIndicators();
+  }, 1000);
+
+  // =========================================================================
+  // Version Comparison, Release Notes Sanitization & Date Formatting
+  // =========================================================================
+  function parseVersionSegments(v) {
+    if (!v || typeof v !== 'string') return [];
+    return v.trim().replace(/^v/i, '').split('.').map(seg => {
+      const m = seg.match(/^(\d+)(.*)$/);
+      return m ? { num: parseInt(m[1], 10), suffix: m[2] || '' } : { num: -1, suffix: seg };
+    });
+  }
+
+  function compareVersions(a, b) {
+    const sa = parseVersionSegments(a);
+    const sb = parseVersionSegments(b);
+    const len = Math.max(sa.length, sb.length);
+    for (let i = 0; i < len; i++) {
+      const pa = sa[i] || { num: 0, suffix: '' };
+      const pb = sb[i] || { num: 0, suffix: '' };
+      if (pa.num !== pb.num) return pa.num - pb.num;
+      if (pa.suffix !== pb.suffix) return pa.suffix.localeCompare(pb.suffix);
+    }
+    return 0;
+  }
+
+  function unwrapReleaseNotes(raw) {
+    if (!raw || typeof raw !== 'string') return '';
+    let s = raw.trim();
+    if (!s) return '';
+    // Unwrap double-JSON-encoded strings like "\"<div ...>...</div>\""
+    if (s.startsWith('"') && s.endsWith('"')) {
+      try {
+        const parsed = JSON.parse(s);
+        if (typeof parsed === 'string') s = parsed;
+      } catch (e) {
+        s = s.slice(1, -1).replace(/\\"/g, '"').replace(/\\n/g, '\n');
+      }
+    }
+    // Convert literal \n outside HTML tags cleanly if leftover
+    s = s.replace(/\\n/g, '\n');
+    return s;
+  }
+
+  function sanitizeReleaseNotesHtml(raw) {
+    const unwrapped = unwrapReleaseNotes(raw);
+    if (!unwrapped) return '<span style="color:var(--text-muted);">No release notes provided.</span>';
+
+    const tpl = document.createElement('template');
+    tpl.innerHTML = unwrapped;
+
+    const blockedTags = new Set(['SCRIPT', 'IFRAME', 'OBJECT', 'EMBED', 'STYLE', 'LINK', 'META', 'BASE', 'FORM']);
+    const walk = (node) => {
+      const children = Array.from(node.childNodes);
+      for (const child of children) {
+        if (child.nodeType === Node.COMMENT_NODE) {
+          child.remove();
+          continue;
+        }
+        if (child.nodeType === Node.ELEMENT_NODE) {
+          if (blockedTags.has(child.tagName)) {
+            child.remove();
+            continue;
+          }
+          // Strip unsafe attributes & hard-coded Teams classes/colors that clash with dark mode
+          for (const attr of Array.from(child.attributes)) {
+            const name = attr.name.toLowerCase();
+            if (name.startsWith('on')) {
+              child.removeAttribute(attr.name);
+            } else if ((name === 'href' || name === 'src') && /^\s*javascript:/i.test(attr.value)) {
+              child.removeAttribute(attr.name);
+            } else if (name === 'class' || name === 'id') {
+              child.removeAttribute(attr.name);
+            } else if (name === 'style') {
+              // Keep bold/italic/margin cues while removing fixed font colors/backgrounds
+              const cleaned = attr.value
+                .replace(/color\s*:[^;]+;?/gi, '')
+                .replace(/background(-color)?\s*:[^;]+;?/gi, '')
+                .replace(/font-family\s*:[^;]+;?/gi, '');
+              if (cleaned.trim()) child.setAttribute('style', cleaned);
+              else child.removeAttribute('style');
+            }
+          }
+          if (child.tagName === 'A') {
+            child.setAttribute('target', '_blank');
+            child.setAttribute('rel', 'noopener noreferrer');
+          }
+          walk(child);
+        }
+      }
+    };
+    walk(tpl.content);
+    return tpl.innerHTML || '<span style="color:var(--text-muted);">No release notes provided.</span>';
+  }
+
+  function releaseNotesToPlainText(raw) {
+    const unwrapped = unwrapReleaseNotes(raw);
+    if (!unwrapped) return '';
+    const tpl = document.createElement('template');
+    tpl.innerHTML = unwrapped;
+    return (tpl.content.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  function formatTimestamp(iso) {
+    if (!iso) return { short: '—', full: '—' };
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return { short: String(iso), full: String(iso) };
+    return {
+      short: d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: '2-digit' }),
+      full: d.toLocaleString(undefined, {
+        year: 'numeric', month: 'short', day: '2-digit',
+        hour: '2-digit', minute: '2-digit',
+        timeZoneName: 'short'
+      })
+    };
+  }
+
+  // =========================================================================
+  // API Fetching Engine (GET /artifact?target=...)
+  // =========================================================================
+  async function discoverTargetsFromOpenApi(signal) {
+    const discovered = new Set();
+    for (const env of ENV_CONFIGS) {
+      if (!state.envEnabled[env.key]) continue;
+      const base = (state.envBaseUrls[env.key] || env.defaultBaseUrl).replace(/\/+$/, '');
+      try {
+        const res = await fetch(`${base}/v3/api-docs`, { signal });
+        if (!res.ok) continue;
+        const spec = await res.json();
+        const params = spec?.paths?.['/artifact']?.get?.parameters || [];
+        const targetParam = params.find(p => p.name === 'target');
+        const enums = targetParam?.schema?.enum;
+        if (Array.isArray(enums)) {
+          enums.forEach(t => discovered.add(t));
+        }
+      } catch (err) {
+        if (err.name === 'AbortError') throw err;
+      }
+    }
+    if (discovered.size > 0) {
+      state.targets = Array.from(discovered).sort();
+    } else {
+      state.targets = [...DEFAULT_TARGETS];
+    }
+    updateTargetSelectors();
+  }
+
+  async function fetchSingleTarget(envKey, target, signal) {
+    const base = (state.envBaseUrls[envKey] || '').replace(/\/+$/, '');
+    const token = getEffectiveToken(envKey);
+    const appHeader = document.getElementById('select-app-header').value || 'INTERNAL';
+    const regionIdVal = document.getElementById('input-region-id').value.trim();
+
+    const params = new URLSearchParams({ target });
+    if (regionIdVal !== '') params.set('regionId', regionIdVal);
+
+    const url = `${base}/artifact?${params.toString()}`;
+    const t0 = performance.now();
+    try {
+      const headers = { '75f-application': appHeader };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const res = await fetch(url, { method: 'GET', headers, signal });
+      const latencyMs = Math.round(performance.now() - t0);
+      if (!res.ok) {
+        let errBody = '';
+        try { errBody = await res.text(); } catch (e) { /* ignore */ }
+        return {
+          ok: false,
+          status: res.status,
+          latencyMs,
+          artifacts: [],
+          error: `HTTP ${res.status} ${res.statusText}${errBody ? `: ${errBody.slice(0, 180)}` : ''}`
+        };
+      }
+      const data = await res.json();
+      const artifacts = Array.isArray(data) ? data : [];
+      return { ok: true, status: res.status, latencyMs, artifacts, error: '' };
+    } catch (err) {
+      const latencyMs = Math.round(performance.now() - t0);
+      if (err.name === 'AbortError') throw err;
+      return {
+        ok: false,
+        status: 0,
+        latencyMs,
+        artifacts: [],
+        error: err.message || 'Network / CORS error'
+      };
+    }
+  }
+
+  async function fetchBundlesForEnv(envKey, signal) {
+    const base = (state.envBaseUrls[envKey] || '').replace(/\/+$/, '');
+    const token = getEffectiveToken(envKey);
+    const appHeader = document.getElementById('select-app-header').value || 'INTERNAL';
+    const regionIdVal = document.getElementById('input-region-id').value.trim();
+
+    const params = new URLSearchParams();
+    if (regionIdVal !== '') params.set('regionId', regionIdVal);
+    const qs = params.toString();
+    const url = `${base}/bundle${qs ? `?${qs}` : ''}`;
+    const t0 = performance.now();
+    try {
+      const headers = { '75f-application': appHeader };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const res = await fetch(url, { method: 'GET', headers, signal });
+      const latencyMs = Math.round(performance.now() - t0);
+      if (!res.ok) {
+        let errBody = '';
+        try { errBody = await res.text(); } catch (e) { /* ignore */ }
+        const out = {
+          ok: false,
+          status: res.status,
+          latencyMs,
+          bundles: [],
+          error: `HTTP ${res.status} ${res.statusText}${errBody ? `: ${errBody.slice(0, 180)}` : ''}`
+        };
+        state.bundleResults[envKey] = out;
+        return out;
+      }
+      const data = await res.json();
+      const bundles = Array.isArray(data) ? data : [];
+      const out = { ok: true, status: res.status, latencyMs, bundles, error: '' };
+      state.bundleResults[envKey] = out;
+      state.envStatus[envKey].bundleCount = bundles.length;
+      const recBundle = bundles.find(b => b.status === 'RECOMMENDED');
+      state.envStatus[envKey].recommendedBundleName = recBundle ? (recBundle.name || recBundle.id) : '';
+      return out;
+    } catch (err) {
+      const latencyMs = Math.round(performance.now() - t0);
+      if (err.name === 'AbortError') throw err;
+      const out = {
+        ok: false,
+        status: 0,
+        latencyMs,
+        bundles: [],
+        error: err.message || 'Network / CORS error'
+      };
+      state.bundleResults[envKey] = out;
+      return out;
+    }
+  }
+
+  async function runPool(items, concurrency, workerFn) {
+    let idx = 0;
+    const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+      while (idx < items.length) {
+        const current = items[idx++];
+        await workerFn(current);
+      }
+    });
+    await Promise.all(workers);
+  }
+
+  async function fetchEnvironment(envKey, targetsToQuery, includeBundles, signal) {
+    const envStatus = state.envStatus[envKey];
+    const startTs = performance.now();
+    envStatus.phase = 'fetching';
+    envStatus.doneCount = 0;
+    envStatus.totalCount = targetsToQuery.length + (includeBundles ? 1 : 0);
+    envStatus.totalArtifacts = 0;
+    envStatus.recommendedCount = 0;
+    envStatus.bundleCount = 0;
+    envStatus.recommendedBundleName = '';
+    envStatus.errorMsg = '';
+    envStatus.elapsedMs = 0;
+
+    if (!state.results[envKey]) state.results[envKey] = {};
+    if (targetsToQuery.length === state.targets.length) {
+      state.results[envKey] = {};
+    }
+
+    const concurrency = parseInt(document.getElementById('select-concurrency').value, 10) || 6;
+    let authErrorCount = 0;
+    let firstError = '';
+
+    const artifactPromise = targetsToQuery.length > 0
+      ? runPool(targetsToQuery, concurrency, async (target) => {
+          const res = await fetchSingleTarget(envKey, target, signal);
+          state.results[envKey][target] = res;
+          envStatus.doneCount++;
+          if (res.ok) {
+            envStatus.totalArtifacts += res.artifacts.length;
+            envStatus.recommendedCount += res.artifacts.filter(a => a.status === 'RECOMMENDED').length;
+          } else {
+            if (res.status === 401 || res.status === 403) authErrorCount++;
+            if (!firstError) firstError = `[${target}] ${res.error}`;
+          }
+          renderEnvCards();
+        })
+      : Promise.resolve();
+
+    const bundlePromise = includeBundles
+      ? fetchBundlesForEnv(envKey, signal).then(bRes => {
+          envStatus.doneCount++;
+          if (!bRes.ok) {
+            if (bRes.status === 401 || bRes.status === 403) authErrorCount++;
+            if (!firstError) firstError = `[BUNDLE] ${bRes.error}`;
+          }
+          renderEnvCards();
+        })
+      : Promise.resolve();
+
+    await Promise.all([artifactPromise, bundlePromise]);
+
+    envStatus.elapsedMs = Math.round(performance.now() - startTs);
+    if (authErrorCount > 0 && envStatus.totalArtifacts === 0 && envStatus.bundleCount === 0) {
+      envStatus.phase = 'error';
+      envStatus.errorMsg = firstError || 'Unauthorized (401/403). Verify JWT token.';
+    } else if (firstError && envStatus.totalArtifacts === 0 && envStatus.bundleCount === 0) {
+      envStatus.phase = 'error';
+      envStatus.errorMsg = firstError;
+    } else {
+      envStatus.phase = 'done';
+      if (firstError) envStatus.errorMsg = firstError;
+    }
+    renderEnvCards();
+  }
+
+  async function startFetch(envKeys, options = {}) {
+    if (state.fetching) return;
+    const bundlesOnly = Boolean(options.bundlesOnly);
+
+    const selectedEnvs = envKeys.filter(k => state.envEnabled[k]);
+    if (selectedEnvs.length === 0) {
+      showToast('Select at least one environment to fetch.', 'error');
+      return;
+    }
+
+    const missingTokens = selectedEnvs.filter(k => !getEffectiveToken(k));
+    if (missingTokens.length > 0) {
+      const names = missingTokens.map(k => ENV_CONFIGS.find(e => e.key === k).label).join(', ');
+      showToast(`Missing JWT token for: ${names}`, 'error');
+      return;
+    }
+
+    state.fetching = true;
+    state.abortController = new AbortController();
+    const signal = state.abortController.signal;
+
+    document.getElementById('btn-fetch-all').disabled = true;
+    document.getElementById('btn-fetch-bundles-only').disabled = true;
+    document.getElementById('btn-abort-fetch').classList.remove('collapsed');
+    document.getElementById('global-error-banner').classList.add('collapsed');
+    document.getElementById('global-fetch-status').textContent = 'Starting API queries...';
+
+    try {
+      if (!bundlesOnly && document.getElementById('chk-discover-targets').checked) {
+        document.getElementById('global-fetch-status').textContent = 'Discovering targets from /v3/api-docs...';
+        selectedEnvs.forEach(k => {
+          state.envStatus[k].phase = 'discovering';
+        });
+        renderEnvCards();
+        await discoverTargetsFromOpenApi(signal);
+      }
+
+      const singleTarget = document.getElementById('select-single-target').value;
+      const targetsToQuery = bundlesOnly
+        ? []
+        : ((singleTarget && singleTarget !== '__ALL__') ? [singleTarget] : [...state.targets]);
+      const includeBundles = bundlesOnly || document.getElementById('chk-include-bundles').checked;
+
+      document.getElementById('global-fetch-status').textContent = bundlesOnly
+        ? `Querying GET /bundle across ${selectedEnvs.length} environment(s)...`
+        : `Querying ${targetsToQuery.length} target(s)${includeBundles ? ' + CCU bundles' : ''} across ${selectedEnvs.length} environment(s)...`;
+
+      await Promise.all(selectedEnvs.map(k => fetchEnvironment(k, targetsToQuery, includeBundles, signal)));
+
+      state.lastFetchedAt = new Date();
+      document.getElementById('global-fetch-status').textContent =
+        `Completed at ${state.lastFetchedAt.toLocaleTimeString()}`;
+      document.getElementById('last-updated-banner').textContent =
+        `Last fetched: ${state.lastFetchedAt.toLocaleString()}`;
+
+      if (bundlesOnly) {
+        switchTab('bundles');
+      }
+      showToast(bundlesOnly ? 'CCU Bundles pull completed!' : 'API pull completed!', 'success');
+    } catch (err) {
+      if (err.name === 'AbortError') {
+        selectedEnvs.forEach(k => {
+          if (state.envStatus[k].phase === 'fetching' || state.envStatus[k].phase === 'discovering') {
+            state.envStatus[k].phase = 'aborted';
+          }
+        });
+        document.getElementById('global-fetch-status').textContent = 'Fetch cancelled by user.';
+        showToast('Fetch cancelled', 'info');
+      } else {
+        const banner = document.getElementById('global-error-banner');
+        banner.textContent = `Unexpected error: ${err.message || err}`;
+        banner.classList.remove('collapsed');
+      }
+    } finally {
+      state.fetching = false;
+      state.abortController = null;
+      document.getElementById('btn-fetch-all').disabled = false;
+      document.getElementById('btn-fetch-bundles-only').disabled = false;
+      document.getElementById('btn-abort-fetch').classList.add('collapsed');
+      renderAllDataViews();
+    }
+  }
+
+  // =========================================================================
+  // Data Aggregation & Matrix Computation
+  // =========================================================================
+  function getTargetSummaryForEnv(envKey, target) {
+    const res = state.results[envKey]?.[target];
+    if (!res) return { fetched: false };
+    if (!res.ok) return { fetched: true, error: res.error, status: res.status, artifacts: [] };
+
+    const list = res.artifacts || [];
+    const recommended = list.filter(a => a.status === 'RECOMMENDED');
+    const betas = list.filter(a => a.status === 'LATEST_BETA');
+    const available = list.filter(a => a.status === 'AVAILABLE');
+
+    // Pick highest version among RECOMMENDED if multiple exist, else first
+    recommended.sort((a, b) => compareVersions(b.versionString, a.versionString));
+    available.sort((a, b) => compareVersions(b.versionString, a.versionString));
+    betas.sort((a, b) => compareVersions(b.versionString, a.versionString));
+
+    const primaryRec = recommended[0] || null;
+    const newestAvail = available[0] || null;
+    const newestBeta = betas[0] || null;
+
+    let newerAvailable = null;
+    if (primaryRec && newestAvail && compareVersions(newestAvail.versionString, primaryRec.versionString) > 0) {
+      newerAvailable = newestAvail;
+    } else if (!primaryRec && newestAvail) {
+      newerAvailable = newestAvail;
+    }
+
+    const types = Array.from(new Set(list.map(a => a.type).filter(Boolean)));
+    return {
+      fetched: true,
+      ok: true,
+      artifacts: list,
+      recommended,
+      primaryRec,
+      newerAvailable,
+      newestBeta,
+      types
+    };
+  }
+
+  function buildMatrixRows() {
+    return state.targets.map(target => {
+      const perEnv = {};
+      const allTypes = new Set();
+      let hasAnyArtifacts = false;
+      let hasAnyRecommended = false;
+      let hasNewerAvailable = false;
+
+      for (const env of ENV_CONFIGS) {
+        const s = getTargetSummaryForEnv(env.key, target);
+        perEnv[env.key] = s;
+        if (s.ok && s.artifacts.length > 0) hasAnyArtifacts = true;
+        if (s.primaryRec) hasAnyRecommended = true;
+        if (s.newerAvailable) hasNewerAvailable = true;
+        if (s.types) s.types.forEach(t => allTypes.add(t));
+      }
+
+      // Compute parity across fetched & ok environments
+      const fetchedOkEnvs = ENV_CONFIGS.filter(e => perEnv[e.key].ok);
+      const recVersions = fetchedOkEnvs
+        .map(e => perEnv[e.key].primaryRec ? perEnv[e.key].primaryRec.versionString : null);
+
+      let parity = 'NOT_FETCHED';
+      if (fetchedOkEnvs.length > 0) {
+        const nonNull = recVersions.filter(Boolean);
+        if (nonNull.length === 0) {
+          parity = 'NO_REC';
+        } else if (fetchedOkEnvs.length === 1) {
+          parity = 'SINGLE_ENV';
+        } else {
+          const unique = new Set(recVersions); // includes null if one env lacks RECOMMENDED
+          if (unique.size === 1) {
+            parity = 'IN_SYNC';
+          } else if (nonNull.length < fetchedOkEnvs.length && new Set(nonNull).size === 1) {
+            parity = 'PARTIAL';
+          } else {
+            parity = 'DIFFERS';
+          }
+        }
+      }
+
+      return {
+        target,
+        typeLabel: Array.from(allTypes).join(', ') || '—',
+        perEnv,
+        hasAnyArtifacts,
+        hasAnyRecommended,
+        hasNewerAvailable,
+        parity
+      };
+    });
+  }
+
+  function getFlatArtifacts() {
+    const out = [];
+    for (const env of ENV_CONFIGS) {
+      for (const target of state.targets) {
+        const res = state.results[env.key]?.[target];
+        if (res && res.ok && Array.isArray(res.artifacts)) {
+          for (const a of res.artifacts) {
+            out.push({
+              envKey: env.key,
+              envLabel: env.label,
+              ...a
+            });
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  // =========================================================================
+  // UI Rendering
+  // =========================================================================
+  function renderPerEnvTokenInputs() {
+    const container = document.getElementById('per-env-inputs-container');
+    container.innerHTML = ENV_CONFIGS.map(env => {
+      const meta = getTokenStatusMeta(state.envTokens[env.key] || '');
+      return `
+      <div style="display:flex;flex-direction:column;gap:4px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+          <label for="token-input-${env.key}" style="font-size:11.5px;font-weight:700;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span class="env-dot" style="background:${env.color};"></span>
+            ${escapeHtml(env.label)} Token
+            <span id="per-env-status-${env.key}" class="badge ${meta.badgeCls}" title="${escapeHtml(meta.title)}">${escapeHtml(meta.badgeText)}</span>
+          </label>
+          <div style="display:flex;gap:4px;">
+            <button type="button" class="btn btn-xs" data-copy-to-all="${env.key}" title="Copy this token to all 3 environments">Copy to All</button>
+            <button type="button" class="btn btn-xs" data-clear-env="${env.key}">Clear</button>
+          </div>
+        </div>
+        <input type="text" id="token-input-${env.key}" class="input mono ${state.maskTokens ? 'token-masked' : ''} ${meta.inputCls}"
+          value="${escapeHtml(state.envTokens[env.key] || '')}"
+          placeholder="Bearer JWT for ${escapeHtml(env.label)}..."
+          spellcheck="false">
+      </div>
+    `;
+    }).join('');
+
+    ENV_CONFIGS.forEach(env => {
+      const inp = document.getElementById(`token-input-${env.key}`);
+      inp.addEventListener('input', () => {
+        state.envTokens[env.key] = normalizeToken(inp.value);
+        state.activeJwtInspectEnv = env.key;
+        savePreferences();
+        renderJwtInspector();
+        renderEnvCardsTokenBadges();
+      });
+    });
+
+    container.querySelectorAll('[data-copy-to-all]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const src = btn.getAttribute('data-copy-to-all');
+        const val = normalizeToken(state.envTokens[src] || '');
+        ENV_CONFIGS.forEach(e => { state.envTokens[e.key] = val; });
+        savePreferences();
+        renderPerEnvTokenInputs();
+        renderJwtInspector();
+        renderEnvCardsTokenBadges();
+        showToast('Copied token to all environments', 'info');
+      });
+    });
+
+    container.querySelectorAll('[data-clear-env]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const k = btn.getAttribute('data-clear-env');
+        state.envTokens[k] = '';
+        savePreferences();
+        renderPerEnvTokenInputs();
+        renderJwtInspector();
+        renderEnvCardsTokenBadges();
+      });
+    });
+  }
+
+  function getEnvTokenBadgeHtml(envKey) {
+    const meta = getTokenStatusMeta(getEffectiveToken(envKey));
+    return `<span class="badge ${meta.badgeCls}" title="${escapeHtml(meta.title)}">${escapeHtml(meta.shortText)}</span>`;
+  }
+
+  function renderEnvCardsTokenBadges() {
+    ENV_CONFIGS.forEach(env => {
+      const el = document.getElementById(`env-token-badge-${env.key}`);
+      if (el) el.innerHTML = getEnvTokenBadgeHtml(env.key);
+    });
+  }
+
+  function renderEnvCards() {
+    const container = document.getElementById('env-cards-container');
+    container.innerHTML = ENV_CONFIGS.map(env => {
+      const enabled = state.envEnabled[env.key];
+      const st = state.envStatus[env.key];
+      const baseUrl = state.envBaseUrls[env.key] || env.defaultBaseUrl;
+      const pct = st.totalCount > 0 ? Math.round((st.doneCount / st.totalCount) * 100) : 0;
+
+      let statusText = 'Idle';
+      let statusCls = 'badge-neutral';
+      if (st.phase === 'discovering') {
+        statusText = 'Syncing /v3/api-docs...';
+        statusCls = 'badge-blue';
+      } else if (st.phase === 'fetching') {
+        statusText = `Fetching ${st.doneCount}/${st.totalCount}`;
+        statusCls = 'badge-blue';
+      } else if (st.phase === 'done') {
+        const bPart = st.bundleCount > 0 ? ` • ${st.bundleCount} Bundles` : '';
+        statusText = `${st.recommendedCount} Rec • ${st.totalArtifacts} Artifacts${bPart} (${st.elapsedMs}ms)`;
+        statusCls = 'badge-green';
+      } else if (st.phase === 'error') {
+        statusText = 'Error';
+        statusCls = 'badge-red';
+      } else if (st.phase === 'aborted') {
+        statusText = `Cancelled (${st.doneCount}/${st.totalCount})`;
+        statusCls = 'badge-amber';
+      }
+
+      return `
+        <div class="env-card ${enabled ? 'enabled' : ''} ${st.phase === 'error' ? 'env-error' : ''}">
+          <div class="env-card-top">
+            <label class="env-checkbox-label">
+              <input type="checkbox" data-env-toggle="${env.key}" ${enabled ? 'checked' : ''}>
+              <span class="env-dot" style="background:${env.color};"></span>
+              <span>${escapeHtml(env.label)}</span>
+            </label>
+            <div style="display:flex;align-items:center;gap:5px;">
+              <span id="env-token-badge-${env.key}">${getEnvTokenBadgeHtml(env.key)}</span>
+              <button type="button" class="btn btn-xs" data-fetch-single-env="${env.key}" ${state.fetching ? 'disabled' : ''}>Fetch</button>
+            </div>
+          </div>
+          <div class="env-url-text mono">
+            <a href="${escapeHtml(baseUrl)}/v3/api-docs" target="_blank" rel="noopener noreferrer" style="color:var(--text-secondary);text-decoration:none;" title="Open OpenAPI v3/api-docs">${escapeHtml(baseUrl)}</a>
+          </div>
+          <div class="env-progress-bar">
+            <div class="env-progress-fill" style="width:${pct}%;background:${st.phase === 'error' ? 'var(--accent-red)' : env.color};"></div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+            <span class="badge ${statusCls}">${escapeHtml(statusText)}</span>
+            ${st.errorMsg ? `<span style="font-size:11px;color:var(--accent-red);word-break:break-word;">${escapeHtml(st.errorMsg)}</span>` : ''}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    container.querySelectorAll('[data-env-toggle]').forEach(chk => {
+      chk.addEventListener('change', () => {
+        const k = chk.getAttribute('data-env-toggle');
+        state.envEnabled[k] = chk.checked;
+        savePreferences();
+        renderEnvCards();
+      });
+    });
+
+    container.querySelectorAll('[data-fetch-single-env]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const k = btn.getAttribute('data-fetch-single-env');
+        if (!state.envEnabled[k]) state.envEnabled[k] = true;
+        startFetch([k]);
+      });
+    });
+  }
+
+  function renderEnvUrlOverrides() {
+    const container = document.getElementById('env-url-overrides');
+    container.innerHTML = ENV_CONFIGS.map(env => `
+      <div>
+        <label style="display:block;font-size:11px;font-weight:700;color:var(--text-muted);margin-bottom:4px;">${escapeHtml(env.label)} Base URL</label>
+        <input type="url" class="input mono" style="width:100%;font-size:11.5px;" data-env-url="${env.key}" value="${escapeHtml(state.envBaseUrls[env.key])}">
+      </div>
+    `).join('');
+
+    container.querySelectorAll('[data-env-url]').forEach(inp => {
+      inp.addEventListener('change', () => {
+        const k = inp.getAttribute('data-env-url');
+        state.envBaseUrls[k] = inp.value.trim() || ENV_CONFIGS.find(e => e.key === k).defaultBaseUrl;
+        savePreferences();
+        renderEnvCards();
+      });
+    });
+  }
+
+  function updateTargetSelectors() {
+    document.getElementById('targets-count-label').textContent = `${state.targets.length} OpenAPI targets ready`;
+    document.getElementById('kpi-targets-total').textContent = String(state.targets.length);
+    document.getElementById('count-tab-coverage').textContent = String(state.targets.length);
+
+    const singleSel = document.getElementById('select-single-target');
+    const prevSingle = singleSel.value;
+    singleSel.innerHTML = `<option value="__ALL__">All Available Targets (${state.targets.length})</option>` +
+      state.targets.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+    if (state.targets.includes(prevSingle)) singleSel.value = prevSingle;
+
+    const artSel = document.getElementById('artifacts-target-filter');
+    const prevArt = artSel.value;
+    artSel.innerHTML = `<option value="ALL">All Targets (${state.targets.length})</option>` +
+      state.targets.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+    if (state.targets.includes(prevArt)) artSel.value = prevArt;
+
+    const rawSel = document.getElementById('raw-target-select');
+    const prevRaw = rawSel.value;
+    rawSel.innerHTML =
+      `<option value="__RECOMMENDED_SUMMARY__">All Recommended Summary (Env)</option>` +
+      `<option value="__BUNDLES_RECOMMENDED__">Recommended CCU Bundle (Env)</option>` +
+      `<option value="__BUNDLES_ALL__">All CCU Bundles (Env)</option>` +
+      `<option value="__ALL_ENV__">All Artifacts Combined (Env)</option>` +
+      state.targets.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+    if (prevRaw) rawSel.value = prevRaw;
+  }
+
+  function getFlatBundles() {
+    const out = [];
+    for (const env of ENV_CONFIGS) {
+      const br = state.bundleResults[env.key];
+      if (br && br.ok && Array.isArray(br.bundles)) {
+        for (const b of br.bundles) {
+          out.push({ envKey: env.key, envLabel: env.label, ...b });
+        }
+      }
+    }
+    return out;
+  }
+
+  function findArtifactInState(envKey, target, artifactId) {
+    const res = state.results[envKey]?.[target];
+    const direct = res?.artifacts?.find(a => a.id === artifactId);
+    if (direct) return direct;
+    const br = state.bundleResults[envKey];
+    if (br && br.ok) {
+      const fields = ['ccuArtifact', 'cmArtifact', 'bacArtifact', 'homeArtifact', 'remoteArtifact'];
+      for (const b of br.bundles) {
+        for (const f of fields) {
+          const art = b[f];
+          if (art && art.id === artifactId) return art;
+        }
+      }
+    }
+    return null;
+  }
+
+  function switchTab(tab) {
+    state.activeTab = tab;
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-tab') === tab));
+    ['matrix', 'bundles', 'artifacts', 'coverage', 'raw'].forEach(t => {
+      document.getElementById(`tab-panel-${t}`).classList.toggle('collapsed', t !== tab);
+    });
+  }
+
+  function renderKpis(matrixRows, flatArtifacts, flatBundles) {
+    const updateEnvKpi = (envKey, valId, subId) => {
+      const valEl = document.getElementById(valId);
+      const subEl = document.getElementById(subId);
+      const st = state.envStatus[envKey];
+      if (st.phase === 'idle') {
+        valEl.textContent = '—';
+        subEl.textContent = 'Not fetched yet';
+        return;
+      }
+      const recTargets = matrixRows.filter(r => r.perEnv[envKey].primaryRec).length;
+      const totalArt = flatArtifacts.filter(a => a.envKey === envKey).length;
+      valEl.textContent = String(recTargets);
+      subEl.textContent = `${totalArt} total artifacts • ${st.elapsedMs}ms`;
+    };
+
+    updateEnvKpi('prod', 'kpi-prod-rec', 'kpi-prod-sub');
+    updateEnvKpi('carrier', 'kpi-carrier-rec', 'kpi-carrier-sub');
+    updateEnvKpi('airoverse', 'kpi-airoverse-rec', 'kpi-airoverse-sub');
+
+    const mismatches = matrixRows.filter(r => r.parity === 'DIFFERS' || r.parity === 'PARTIAL').length;
+    const anyFetched = ENV_CONFIGS.some(e => state.envStatus[e.key].phase !== 'idle');
+    document.getElementById('kpi-mismatches').textContent = anyFetched ? String(mismatches) : '—';
+    document.getElementById('kpi-mismatches-sub').textContent = anyFetched
+      ? `${matrixRows.filter(r => r.parity === 'IN_SYNC').length} targets in sync`
+      : 'Targets differing across fetched envs';
+
+    const anyBundlesFetched = ENV_CONFIGS.some(e => state.bundleResults[e.key] !== null);
+    const recBundleNames = ENV_CONFIGS.map(e => {
+      const br = state.bundleResults[e.key];
+      if (!br) return '—';
+      if (!br.ok) return 'ERR';
+      const rec = br.bundles.find(b => b.status === 'RECOMMENDED');
+      return rec ? (rec.ccuArtifact?.versionString ? `v${rec.ccuArtifact.versionString}` : rec.name) : 'None';
+    });
+    const recBundleCount = flatBundles.filter(b => b.status === 'RECOMMENDED').length;
+    document.getElementById('kpi-bundles-rec').textContent = anyBundlesFetched ? String(recBundleCount) : '—';
+    document.getElementById('kpi-bundles-sub').textContent = anyBundlesFetched
+      ? `CCU: ${recBundleNames.join(' / ')}`
+      : 'Prod / Carrier / Airoverse';
+
+    const hasExportData = flatArtifacts.length > 0 || flatBundles.length > 0;
+    document.getElementById('btn-export-matrix-csv').disabled = flatArtifacts.length === 0;
+    document.getElementById('btn-export-bundles-csv').disabled = flatBundles.length === 0;
+    document.getElementById('btn-export-all-csv').disabled = flatArtifacts.length === 0;
+    document.getElementById('btn-export-xlsx').disabled = !hasExportData;
+    document.getElementById('btn-copy-md').disabled = !hasExportData;
+  }
+
+  function renderMatrixEnvCell(summary, envKey, target) {
+    if (!summary || !summary.fetched) {
+      return '<span style="color:var(--text-muted);font-size:11.5px;">Not fetched</span>';
+    }
+    if (summary.error) {
+      return `<span class="badge badge-red" title="${escapeHtml(summary.error)}">Error (${summary.status || 'NET'})</span>`;
+    }
+    if (summary.artifacts.length === 0) {
+      return '<span style="color:var(--text-muted);font-size:11.5px;">0 artifacts</span>';
+    }
+
+    const rec = summary.primaryRec;
+    const newer = summary.newerAvailable;
+    const beta = summary.newestBeta;
+    const parts = [];
+
+    if (rec) {
+      const ts = formatTimestamp(rec.lastUpdatedBy?.timestamp);
+      const minReq = rec.minRequiredVersionString ? ` • min ≥ ${rec.minRequiredVersionString}` : '';
+      const size = typeof rec.fileSizeMB === 'number' ? `${rec.fileSizeMB} MB` : '';
+      parts.push(`
+        <div class="ver-main">
+          <button type="button" class="ver-btn" data-open-artifact="${escapeHtml(envKey)}|${escapeHtml(target)}|${escapeHtml(rec.id)}" title="View release notes &amp; details">
+            ★ v${escapeHtml(rec.versionString)}
+          </button>
+          ${size ? `<span class="badge badge-neutral">${escapeHtml(size)}</span>` : ''}
+        </div>
+        <div class="ver-meta">
+          <div class="mono" style="font-size:11px;color:var(--text-primary);">${escapeHtml(rec.filename || '—')}${escapeHtml(minReq)}</div>
+          <div>${escapeHtml(rec.lastUpdatedBy?.emailId || '—')} • <span title="${escapeHtml(ts.full)}">${escapeHtml(ts.short)}</span></div>
+        </div>
+      `);
+    } else {
+      parts.push(`<span class="badge badge-neutral">No RECOMMENDED (${summary.artifacts.length} total)</span>`);
+    }
+
+    if (newer) {
+      parts.push(`
+        <div class="ver-hint">
+          ↑ Newer AVAILABLE:
+          <button type="button" class="btn btn-xs" style="padding:1px 6px;" data-open-artifact="${escapeHtml(envKey)}|${escapeHtml(target)}|${escapeHtml(newer.id)}">
+            v${escapeHtml(newer.versionString)}
+          </button>
+        </div>
+      `);
+    }
+    if (beta) {
+      parts.push(`
+        <div>
+          <button type="button" class="ver-btn beta" style="font-size:10.5px;padding:1px 7px;" data-open-artifact="${escapeHtml(envKey)}|${escapeHtml(target)}|${escapeHtml(beta.id)}">
+            β LATEST_BETA v${escapeHtml(beta.versionString)}
+          </button>
+        </div>
+      `);
+    }
+
+    return `<div class="ver-cell">${parts.join('')}</div>`;
+  }
+
+  function renderMatrixTable(matrixRows) {
+    const search = document.getElementById('matrix-search').value.trim().toLowerCase();
+    const typeFilter = document.getElementById('matrix-type-filter').value;
+    const mode = state.matrixMode;
+
+    const anyFetched = ENV_CONFIGS.some(e => state.envStatus[e.key].phase !== 'idle');
+    if (!anyFetched) {
+      document.getElementById('count-tab-matrix').textContent = '0';
+      document.getElementById('matrix-tbody').innerHTML = `
+        <tr><td colspan="7"><div class="empty-state">
+          Enter your JWT token and click <strong>Fetch All Targets Across Selected Environments</strong> to load recommended versions for 75F Prod, Carrier, and Airoverse.
+        </div></td></tr>`;
+      return;
+    }
+
+    const filtered = matrixRows.filter(row => {
+      if (mode === 'HAS_DATA' && !row.hasAnyArtifacts) return false;
+      if (mode === 'RECOMMENDED_ONLY' && !row.hasAnyRecommended) return false;
+      if (mode === 'MISMATCHES' && row.parity !== 'DIFFERS' && row.parity !== 'PARTIAL') return false;
+      if (mode === 'NEWER_AVAILABLE' && !row.hasNewerAvailable) return false;
+
+      if (typeFilter !== 'ALL' && !row.typeLabel.includes(typeFilter)) return false;
+
+      if (search) {
+        const hay = [
+          row.target,
+          row.typeLabel,
+          ...ENV_CONFIGS.map(e => {
+            const r = row.perEnv[e.key].primaryRec;
+            return r ? `${r.versionString} ${r.filename} ${r.lastUpdatedBy?.emailId || ''}` : '';
+          })
+        ].join(' ').toLowerCase();
+        if (!hay.includes(search)) return false;
+      }
+      return true;
+    });
+
+    document.getElementById('count-tab-matrix').textContent = String(filtered.length);
+
+    if (filtered.length === 0) {
+      document.getElementById('matrix-tbody').innerHTML = `
+        <tr><td colspan="7"><div class="empty-state">No targets match the current matrix filter.</div></td></tr>`;
+      return;
+    }
+
+    const parityBadge = (p) => {
+      switch (p) {
+        case 'IN_SYNC': return '<span class="badge badge-green">✓ In Sync</span>';
+        case 'DIFFERS': return '<span class="badge badge-amber">⚠ Differs</span>';
+        case 'PARTIAL': return '<span class="badge badge-red">◐ Partial</span>';
+        case 'SINGLE_ENV': return '<span class="badge badge-blue">1 Env</span>';
+        case 'NO_REC': return '<span class="badge badge-neutral">No Rec</span>';
+        default: return '<span class="badge badge-neutral">—</span>';
+      }
+    };
+
+    const tbody = document.getElementById('matrix-tbody');
+    tbody.innerHTML = filtered.map(row => {
+      const totalAll = ENV_CONFIGS.reduce((acc, e) => acc + (row.perEnv[e.key].artifacts?.length || 0), 0);
+      const isMismatch = row.parity === 'DIFFERS' || row.parity === 'PARTIAL';
+      return `
+        <tr class="${isMismatch ? 'row-mismatch' : ''}">
+          <td>
+            <strong class="mono" style="font-size:13px;">${escapeHtml(row.target)}</strong>
+            <div style="font-size:11px;color:var(--text-muted);">${totalAll} artifact${totalAll === 1 ? '' : 's'}</div>
+          </td>
+          <td>${row.typeLabel !== '—' ? `<span class="badge ${row.typeLabel.includes('ANDROID') ? 'badge-purple' : 'badge-teal'}">${escapeHtml(row.typeLabel)}</span>` : '—'}</td>
+          <td>${renderMatrixEnvCell(row.perEnv.prod, 'prod', row.target)}</td>
+          <td>${renderMatrixEnvCell(row.perEnv.carrier, 'carrier', row.target)}</td>
+          <td>${renderMatrixEnvCell(row.perEnv.airoverse, 'airoverse', row.target)}</td>
+          <td>${parityBadge(row.parity)}</td>
+          <td>
+            <button type="button" class="btn btn-xs" data-compare-target="${escapeHtml(row.target)}">Compare All</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    tbody.querySelectorAll('[data-open-artifact]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const [envKey, target, id] = btn.getAttribute('data-open-artifact').split('|');
+        openArtifactModal(envKey, target, id);
+      });
+    });
+
+    tbody.querySelectorAll('[data-compare-target]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        openTargetCompareModal(btn.getAttribute('data-compare-target'));
+      });
+    });
+  }
+
+  function renderAllArtifactsTable(flatArtifacts) {
+    const search = document.getElementById('artifacts-search').value.trim().toLowerCase();
+    const envF = document.getElementById('artifacts-env-filter').value;
+    const statusF = document.getElementById('artifacts-status-filter').value;
+    const typeF = document.getElementById('artifacts-type-filter').value;
+    const targetF = document.getElementById('artifacts-target-filter').value;
+    const pageSizeVal = document.getElementById('artifacts-page-size').value;
+
+    let filtered = flatArtifacts.filter(a => {
+      if (envF !== 'ALL' && a.envKey !== envF) return false;
+      if (statusF !== 'ALL' && a.status !== statusF) return false;
+      if (typeF !== 'ALL' && a.type !== typeF) return false;
+      if (targetF !== 'ALL' && a.target !== targetF) return false;
+      if (search) {
+        const hay = `${a.envLabel} ${a.target} ${a.type} ${a.status} ${a.versionString} ${a.filename} ${a.id} ${a.lastUpdatedBy?.emailId || ''}`.toLowerCase();
+        if (!hay.includes(search)) return false;
+      }
+      return true;
+    });
+
+    const { key, dir } = state.artifactsSort;
+    const mul = dir === 'asc' ? 1 : -1;
+    filtered.sort((a, b) => {
+      if (key === 'env') return a.envLabel.localeCompare(b.envLabel) * mul;
+      if (key === 'target') return (a.target || '').localeCompare(b.target || '') * mul;
+      if (key === 'type') return (a.type || '').localeCompare(b.type || '') * mul;
+      if (key === 'status') return (a.status || '').localeCompare(b.status || '') * mul;
+      if (key === 'version') return compareVersions(a.versionString, b.versionString) * mul;
+      const ta = Date.parse(a.lastUpdatedBy?.timestamp || '') || 0;
+      const tb = Date.parse(b.lastUpdatedBy?.timestamp || '') || 0;
+      return (ta - tb) * mul;
+    });
+
+    document.getElementById('count-tab-artifacts').textContent = String(filtered.length);
+
+    const tbody = document.getElementById('artifacts-tbody');
+    const pagBar = document.getElementById('artifacts-pagination');
+
+    if (filtered.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="9"><div class="empty-state">No artifacts match the active filters.</div></td></tr>';
+      pagBar.innerHTML = '';
+      return;
+    }
+
+    const pageSize = pageSizeVal === 'ALL' ? filtered.length : parseInt(pageSizeVal, 10);
+    const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+    if (state.artifactsPage > totalPages) state.artifactsPage = totalPages;
+    const startIdx = (state.artifactsPage - 1) * pageSize;
+    const pageItems = filtered.slice(startIdx, startIdx + pageSize);
+
+    const statusBadge = (s) => {
+      if (s === 'RECOMMENDED') return 'badge-green';
+      if (s === 'LATEST_BETA') return 'badge-purple';
+      if (s === 'AVAILABLE') return 'badge-blue';
+      if (s === 'DEPRECATED') return 'badge-red';
+      return 'badge-neutral';
+    };
+
+    const envBadge = (k) => {
+      if (k === 'prod') return 'badge-blue';
+      if (k === 'carrier') return 'badge-teal';
+      return 'badge-purple';
+    };
+
+    tbody.innerHTML = pageItems.map(a => {
+      const ts = formatTimestamp(a.lastUpdatedBy?.timestamp);
+      const assocCount = Array.isArray(a.associatedArtifacts) ? a.associatedArtifacts.length : 0;
+      return `
+        <tr>
+          <td><span class="badge ${envBadge(a.envKey)}">${escapeHtml(a.envLabel)}</span></td>
+          <td class="mono"><strong>${escapeHtml(a.target)}</strong></td>
+          <td><span class="badge ${a.type === 'ANDROID' ? 'badge-purple' : 'badge-teal'}">${escapeHtml(a.type || '—')}</span></td>
+          <td><span class="badge ${statusBadge(a.status)}">${escapeHtml(a.status || '—')}</span></td>
+          <td class="mono"><strong>v${escapeHtml(a.versionString || '—')}</strong></td>
+          <td class="mono" style="font-size:11.5px;">${escapeHtml(a.minRequiredVersionString || '—')}</td>
+          <td>
+            <div class="mono" style="font-size:11.5px;">${escapeHtml(a.filename || '—')}</div>
+            <div style="font-size:11px;color:var(--text-secondary);">
+              ${typeof a.fileSizeMB === 'number' ? `${a.fileSizeMB} MB` : '—'}
+              ${assocCount > 0 ? ` • ${assocCount} associated` : ''}
+            </div>
+          </td>
+          <td>
+            <div style="font-size:11.5px;">${escapeHtml(a.lastUpdatedBy?.emailId || '—')}</div>
+            <div style="font-size:11px;color:var(--text-muted);" title="${escapeHtml(ts.full)}">${escapeHtml(ts.full)}</div>
+          </td>
+          <td>
+            <button type="button" class="btn btn-xs" data-art-detail="${escapeHtml(a.envKey)}|${escapeHtml(a.target)}|${escapeHtml(a.id)}">Notes / JSON</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    tbody.querySelectorAll('[data-art-detail]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const [envKey, target, id] = btn.getAttribute('data-art-detail').split('|');
+        openArtifactModal(envKey, target, id);
+      });
+    });
+
+    pagBar.innerHTML = `
+      <div>Showing ${startIdx + 1}–${Math.min(startIdx + pageSize, filtered.length)} of ${filtered.length} artifacts</div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <button type="button" class="btn btn-xs" id="btn-prev-page" ${state.artifactsPage <= 1 ? 'disabled' : ''}>◀ Prev</button>
+        <span>Page ${state.artifactsPage} / ${totalPages}</span>
+        <button type="button" class="btn btn-xs" id="btn-next-page" ${state.artifactsPage >= totalPages ? 'disabled' : ''}>Next ▶</button>
+      </div>
+    `;
+    const prevBtn = document.getElementById('btn-prev-page');
+    const nextBtn = document.getElementById('btn-next-page');
+    if (prevBtn) prevBtn.addEventListener('click', () => { state.artifactsPage--; renderAllArtifactsTable(flatArtifacts); });
+    if (nextBtn) nextBtn.addEventListener('click', () => { state.artifactsPage++; renderAllArtifactsTable(flatArtifacts); });
+  }
+
+  function renderCoverageTable() {
+    const search = document.getElementById('coverage-search').value.trim().toLowerCase();
+    const errorsOnly = document.getElementById('chk-coverage-errors-only').checked;
+    const nonEmptyOnly = document.getElementById('chk-coverage-nonempty-only').checked;
+
+    const rows = state.targets.filter(t => {
+      if (search && !t.toLowerCase().includes(search)) return false;
+      if (errorsOnly) {
+        const hasErr = ENV_CONFIGS.some(e => {
+          const r = state.results[e.key]?.[t];
+          return r && !r.ok;
+        });
+        if (!hasErr) return false;
+      }
+      if (nonEmptyOnly) {
+        const hasArt = ENV_CONFIGS.some(e => {
+          const r = state.results[e.key]?.[t];
+          return r && r.ok && r.artifacts.length > 0;
+        });
+        if (!hasArt) return false;
+      }
+      return true;
+    });
+
+    const cellHtml = (envKey, target) => {
+      const r = state.results[envKey]?.[target];
+      if (!r) return '<span style="color:var(--text-muted);font-size:11.5px;">Not fetched</span>';
+      if (!r.ok) {
+        return `<span class="badge badge-red" title="${escapeHtml(r.error)}">HTTP ${r.status || 'ERR'} (${r.latencyMs}ms)</span>`;
+      }
+      const rec = r.artifacts.find(a => a.status === 'RECOMMENDED');
+      return `
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span class="badge ${r.artifacts.length > 0 ? 'badge-blue' : 'badge-neutral'}">200 OK • ${r.artifacts.length} items</span>
+          ${rec ? `<span class="badge badge-green">★ v${escapeHtml(rec.versionString)}</span>` : ''}
+          <span style="font-size:11px;color:var(--text-muted);">${r.latencyMs}ms</span>
+        </div>
+      `;
+    };
+
+    document.getElementById('coverage-tbody').innerHTML = rows.map((t, idx) => `
+      <tr>
+        <td style="color:var(--text-muted);">${idx + 1}</td>
+        <td class="mono"><strong>${escapeHtml(t)}</strong></td>
+        <td>${cellHtml('prod', t)}</td>
+        <td>${cellHtml('carrier', t)}</td>
+        <td>${cellHtml('airoverse', t)}</td>
+      </tr>
+    `).join('');
+  }
+
+  function computeValueParity(valuesByEnv) {
+    const fetchedOk = ENV_CONFIGS.filter(e => state.bundleResults[e.key]?.ok);
+    if (fetchedOk.length === 0) return 'NOT_FETCHED';
+    const vals = fetchedOk.map(e => valuesByEnv[e.key] ?? null);
+    const nonNull = vals.filter(Boolean);
+    if (nonNull.length === 0) return 'NONE';
+    if (fetchedOk.length === 1) return 'SINGLE_ENV';
+    if (new Set(vals).size === 1) return 'IN_SYNC';
+    if (nonNull.length < fetchedOk.length && new Set(nonNull).size === 1) return 'PARTIAL';
+    return 'DIFFERS';
+  }
+
+  function parityBadgeHtml(p) {
+    switch (p) {
+      case 'IN_SYNC': return '<span class="badge badge-green">✓ In Sync</span>';
+      case 'DIFFERS': return '<span class="badge badge-amber">⚠ Differs</span>';
+      case 'PARTIAL': return '<span class="badge badge-red">◐ Partial</span>';
+      case 'SINGLE_ENV': return '<span class="badge badge-blue">1 Env</span>';
+      case 'NONE': return '<span class="badge badge-neutral">None</span>';
+      default: return '<span class="badge badge-neutral">—</span>';
+    }
+  }
+
+  function renderBundlesTab(flatBundles) {
+    document.getElementById('count-tab-bundles').textContent = String(flatBundles.length);
+
+    const anyBundleAttempted = ENV_CONFIGS.some(e => state.bundleResults[e.key] !== null);
+    const cmpTbody = document.getElementById('bundles-compare-tbody');
+    const parityHeadEl = document.getElementById('bundles-rec-parity-badge');
+
+    if (!anyBundleAttempted) {
+      parityHeadEl.innerHTML = '';
+      cmpTbody.innerHTML = '<tr><td colspan="5"><div class="empty-state">Click <strong>Fetch All Targets &amp; Bundles</strong> or <strong>Fetch CCU Bundles Only</strong> to load CCU bundles.</div></td></tr>';
+    } else {
+      const recByEnv = {};
+      const betaByEnv = {};
+      ENV_CONFIGS.forEach(e => {
+        const br = state.bundleResults[e.key];
+        if (br && br.ok) {
+          recByEnv[e.key] = br.bundles.find(b => b.status === 'RECOMMENDED') || null;
+          betaByEnv[e.key] = br.bundles.find(b => b.status === 'LATEST_BETA') || null;
+        } else {
+          recByEnv[e.key] = null;
+          betaByEnv[e.key] = null;
+        }
+      });
+
+      const componentDefs = [
+        { key: 'ccuArtifact', label: 'CCU App (ccuArtifact)', target: 'CCU' },
+        { key: 'cmArtifact', label: 'CM Firmware (cmArtifact)', target: 'CM' },
+        { key: 'bacArtifact', label: 'BACnet App (bacArtifact)', target: 'BAC' },
+        { key: 'homeArtifact', label: 'Home App (homeArtifact)', target: 'HOME' },
+        { key: 'remoteArtifact', label: 'Remote App (remoteArtifact)', target: 'REMOTE' }
+      ];
+
+      const rowsHtml = [];
+
+      // Row 1: Bundle Name & Status
+      const bundleNameVals = {};
+      ENV_CONFIGS.forEach(e => { bundleNameVals[e.key] = recByEnv[e.key]?.name || null; });
+      const bundleNameParity = computeValueParity(bundleNameVals);
+      rowsHtml.push(`
+        <tr class="${bundleNameParity === 'DIFFERS' || bundleNameParity === 'PARTIAL' ? 'row-mismatch' : ''}">
+          <td><strong>Bundle Name &amp; Status</strong></td>
+          ${ENV_CONFIGS.map(e => {
+            const br = state.bundleResults[e.key];
+            if (!br) return '<td><span style="color:var(--text-muted);font-size:11.5px;">Not fetched</span></td>';
+            if (!br.ok) return `<td><span class="badge badge-red" title="${escapeHtml(br.error)}">Error (${br.status || 'NET'})</span></td>`;
+            const rec = recByEnv[e.key];
+            const beta = betaByEnv[e.key];
+            return `<td>
+              ${rec ? `
+                <div style="display:flex;flex-direction:column;gap:4px;">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <span class="badge badge-green">★ RECOMMENDED</span>
+                    <strong>${escapeHtml(rec.name || rec.id)}</strong>
+                  </div>
+                  ${rec.description ? `<div style="font-size:11.5px;color:var(--text-secondary);">${escapeHtml(rec.description)}</div>` : ''}
+                  <div><button type="button" class="btn btn-xs" data-open-bundle="${escapeHtml(e.key)}|${escapeHtml(rec.id)}">Notes / JSON</button></div>
+                </div>` : '<span class="badge badge-neutral">No RECOMMENDED bundle</span>'}
+              ${beta ? `<div style="margin-top:5px;"><button type="button" class="btn btn-xs" data-open-bundle="${escapeHtml(e.key)}|${escapeHtml(beta.id)}">β Beta: ${escapeHtml(beta.name || beta.id)}</button></div>` : ''}
+            </td>`;
+          }).join('')}
+          <td>${parityBadgeHtml(bundleNameParity)}</td>
+        </tr>
+      `);
+
+      // Rows 2..6: Component Artifacts
+      let anyCompDiff = bundleNameParity === 'DIFFERS' || bundleNameParity === 'PARTIAL';
+      componentDefs.forEach(comp => {
+        const vals = {};
+        ENV_CONFIGS.forEach(e => { vals[e.key] = recByEnv[e.key]?.[comp.key]?.versionString || null; });
+        const p = computeValueParity(vals);
+        if (p === 'DIFFERS' || p === 'PARTIAL') anyCompDiff = true;
+
+        rowsHtml.push(`
+          <tr class="${p === 'DIFFERS' || p === 'PARTIAL' ? 'row-mismatch' : ''}">
+            <td><strong>${escapeHtml(comp.label)}</strong></td>
+            ${ENV_CONFIGS.map(e => {
+              const br = state.bundleResults[e.key];
+              if (!br) return '<td><span style="color:var(--text-muted);font-size:11.5px;">Not fetched</span></td>';
+              if (!br.ok) return '<td><span style="color:var(--text-muted);font-size:11.5px;">—</span></td>';
+              const rec = recByEnv[e.key];
+              const art = rec ? rec[comp.key] : null;
+              if (!art) return '<td><span style="color:var(--text-muted);font-size:11.5px;">Not in bundle</span></td>';
+
+              const standalone = getTargetSummaryForEnv(e.key, comp.target);
+              const standaloneDiffers = standalone.ok && standalone.primaryRec &&
+                standalone.primaryRec.versionString !== art.versionString;
+              const minReq = art.minRequiredVersionString ? ` • min ≥ ${art.minRequiredVersionString}` : '';
+              const size = typeof art.fileSizeMB === 'number' ? `${art.fileSizeMB} MB` : '';
+              return `<td>
+                <div class="ver-cell">
+                  <div class="ver-main">
+                    <button type="button" class="ver-btn" data-open-bundle-art="${escapeHtml(e.key)}|${escapeHtml(art.target || comp.target)}|${escapeHtml(art.id)}">
+                      v${escapeHtml(art.versionString)}
+                    </button>
+                    ${size ? `<span class="badge badge-neutral">${escapeHtml(size)}</span>` : ''}
+                  </div>
+                  <div class="ver-meta">
+                    <div class="mono" style="font-size:11px;color:var(--text-primary);">${escapeHtml(art.filename || '—')}${escapeHtml(minReq)}</div>
+                    ${standaloneDiffers ? `<div class="ver-hint">⚠ Standalone RECOMMENDED is v${escapeHtml(standalone.primaryRec.versionString)}</div>` : ''}
+                  </div>
+                </div>
+              </td>`;
+            }).join('')}
+            <td>${parityBadgeHtml(p)}</td>
+          </tr>
+        `);
+      });
+
+      // Row 7: Updated By & Timestamp
+      rowsHtml.push(`
+        <tr>
+          <td><strong>Bundle Last Updated</strong></td>
+          ${ENV_CONFIGS.map(e => {
+            const rec = recByEnv[e.key];
+            if (!rec) return '<td><span style="color:var(--text-muted);font-size:11.5px;">—</span></td>';
+            const ts = formatTimestamp(rec.lastUpdatedBy?.timestamp);
+            return `<td>
+              <div style="font-size:12px;">${escapeHtml(rec.lastUpdatedBy?.emailId || '—')}</div>
+              <div style="font-size:11px;color:var(--text-muted);">${escapeHtml(ts.full)}</div>
+            </td>`;
+          }).join('')}
+          <td><span class="badge badge-neutral">—</span></td>
+        </tr>
+      `);
+
+      parityHeadEl.innerHTML = anyCompDiff
+        ? '<span class="badge badge-amber">⚠ Recommended Bundle Differs Across Envs</span>'
+        : '<span class="badge badge-green">✓ Recommended Bundles Aligned</span>';
+
+      cmpTbody.innerHTML = rowsHtml.join('');
+      cmpTbody.querySelectorAll('[data-open-bundle]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const [ek, bid] = btn.getAttribute('data-open-bundle').split('|');
+          openBundleModal(ek, bid);
+        });
+      });
+      cmpTbody.querySelectorAll('[data-open-bundle-art]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const [ek, tgt, aid] = btn.getAttribute('data-open-bundle-art').split('|');
+          openArtifactModal(ek, tgt, aid);
+        });
+      });
+    }
+
+    // All Bundles Table
+    const search = document.getElementById('bundles-search').value.trim().toLowerCase();
+    const envF = document.getElementById('bundles-env-filter').value;
+    const statusF = document.getElementById('bundles-status-filter').value;
+
+    const filtered = flatBundles.filter(b => {
+      if (envF !== 'ALL' && b.envKey !== envF) return false;
+      if (statusF !== 'ALL' && b.status !== statusF) return false;
+      if (search) {
+        const hay = [
+          b.envLabel, b.name, b.description, b.status, b.id,
+          b.ccuArtifact?.versionString, b.cmArtifact?.versionString,
+          b.bacArtifact?.versionString, b.homeArtifact?.versionString,
+          b.remoteArtifact?.versionString, b.lastUpdatedBy?.emailId
+        ].filter(Boolean).join(' ').toLowerCase();
+        if (!hay.includes(search)) return false;
+      }
+      return true;
+    });
+
+    document.getElementById('bundles-all-subtitle').textContent = `${filtered.length} of ${flatBundles.length} bundles`;
+    const allTbody = document.getElementById('bundles-all-tbody');
+    if (filtered.length === 0) {
+      allTbody.innerHTML = '<tr><td colspan="10"><div class="empty-state">No CCU bundles match the current filters.</div></td></tr>';
+      return;
+    }
+
+    const statusBadge = (s) => {
+      if (s === 'RECOMMENDED') return 'badge-green';
+      if (s === 'LATEST_BETA') return 'badge-purple';
+      if (s === 'AVAILABLE') return 'badge-blue';
+      if (s === 'DEPRECATED') return 'badge-red';
+      return 'badge-neutral';
+    };
+    const envBadge = (k) => k === 'prod' ? 'badge-blue' : (k === 'carrier' ? 'badge-teal' : 'badge-purple');
+    const verChip = (envKey, art) => {
+      if (!art) return '<span style="color:var(--text-muted);">—</span>';
+      return `<button type="button" class="btn btn-xs mono" data-bundle-art-cell="${escapeHtml(envKey)}|${escapeHtml(art.target || '')}|${escapeHtml(art.id)}" title="${escapeHtml(art.filename || '')}">v${escapeHtml(art.versionString || '—')}</button>`;
+    };
+
+    allTbody.innerHTML = filtered.map(b => {
+      const ts = formatTimestamp(b.lastUpdatedBy?.timestamp);
+      return `
+        <tr>
+          <td><span class="badge ${envBadge(b.envKey)}">${escapeHtml(b.envLabel)}</span></td>
+          <td>
+            <strong>${escapeHtml(b.name || b.id)}</strong>
+            ${b.description ? `<div style="font-size:11px;color:var(--text-secondary);">${escapeHtml(b.description)}</div>` : ''}
+          </td>
+          <td><span class="badge ${statusBadge(b.status)}">${escapeHtml(b.status || '—')}</span></td>
+          <td>${verChip(b.envKey, b.ccuArtifact)}</td>
+          <td>${verChip(b.envKey, b.cmArtifact)}</td>
+          <td>${verChip(b.envKey, b.bacArtifact)}</td>
+          <td>${verChip(b.envKey, b.homeArtifact)}</td>
+          <td>${verChip(b.envKey, b.remoteArtifact)}</td>
+          <td>
+            <div style="font-size:11.5px;">${escapeHtml(b.lastUpdatedBy?.emailId || '—')}</div>
+            <div style="font-size:11px;color:var(--text-muted);">${escapeHtml(ts.full)}</div>
+          </td>
+          <td><button type="button" class="btn btn-xs" data-bundle-detail="${escapeHtml(b.envKey)}|${escapeHtml(b.id)}">Notes / JSON</button></td>
+        </tr>
+      `;
+    }).join('');
+
+    allTbody.querySelectorAll('[data-bundle-art-cell]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const [ek, tgt, aid] = btn.getAttribute('data-bundle-art-cell').split('|');
+        openArtifactModal(ek, tgt, aid);
+      });
+    });
+    allTbody.querySelectorAll('[data-bundle-detail]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const [ek, bid] = btn.getAttribute('data-bundle-detail').split('|');
+        openBundleModal(ek, bid);
+      });
+    });
+  }
+
+  function renderRawJsonTab() {
+    const envKey = document.getElementById('raw-env-select').value;
+    const targetSel = document.getElementById('raw-target-select').value;
+    const pre = document.getElementById('raw-json-output');
+
+    if (targetSel === '__BUNDLES_RECOMMENDED__' || targetSel === '__BUNDLES_ALL__') {
+      const br = state.bundleResults[envKey];
+      if (!br) {
+        pre.textContent = `No CCU bundles fetched yet for ${envKey}.`;
+        document.getElementById('count-tab-raw').textContent = '0';
+        return;
+      }
+      if (!br.ok) {
+        pre.textContent = JSON.stringify({ error: br.error, status: br.status }, null, 2);
+        document.getElementById('count-tab-raw').textContent = '0';
+        return;
+      }
+      const payload = targetSel === '__BUNDLES_RECOMMENDED__'
+        ? br.bundles.filter(b => b.status === 'RECOMMENDED')
+        : br.bundles;
+      document.getElementById('count-tab-raw').textContent = String(payload.length);
+      pre.textContent = JSON.stringify(payload, null, 2);
+      return;
+    }
+
+    const envRes = state.results[envKey] || {};
+    const keys = Object.keys(envRes);
+    if (keys.length === 0) {
+      pre.textContent = `No data fetched yet for ${envKey}.`;
+      document.getElementById('count-tab-raw').textContent = '0';
+      return;
+    }
+
+    let payload;
+    if (targetSel === '__RECOMMENDED_SUMMARY__') {
+      payload = {};
+      for (const t of state.targets) {
+        const r = envRes[t];
+        if (!r || !r.ok) continue;
+        const recs = r.artifacts.filter(a => a.status === 'RECOMMENDED');
+        if (recs.length > 0) payload[t] = recs;
+      }
+      document.getElementById('count-tab-raw').textContent = String(Object.keys(payload).length);
+    } else if (targetSel === '__ALL_ENV__') {
+      payload = {};
+      for (const t of state.targets) {
+        if (envRes[t]) payload[t] = envRes[t].artifacts || [];
+      }
+      document.getElementById('count-tab-raw').textContent = String(Object.keys(payload).length);
+    } else {
+      payload = envRes[targetSel] ? envRes[targetSel].artifacts : [];
+      document.getElementById('count-tab-raw').textContent = String(Array.isArray(payload) ? payload.length : 0);
+    }
+
+    pre.textContent = JSON.stringify(payload, null, 2);
+  }
+
+  function renderAllDataViews() {
+    const matrixRows = buildMatrixRows();
+    const flatArtifacts = getFlatArtifacts();
+    const flatBundles = getFlatBundles();
+    renderKpis(matrixRows, flatArtifacts, flatBundles);
+    renderMatrixTable(matrixRows);
+    renderBundlesTab(flatBundles);
+    renderAllArtifactsTable(flatArtifacts);
+    renderCoverageTable();
+    renderRawJsonTab();
+  }
+
+  // =========================================================================
+  // Modals: Artifact Details / Release Notes & Target Comparison
+  // =========================================================================
+  function openModal(title, subtitle, bodyHtml) {
+    document.getElementById('modal-title').textContent = title;
+    document.getElementById('modal-subtitle').textContent = subtitle;
+    document.getElementById('modal-body').innerHTML = bodyHtml;
+    document.getElementById('detail-modal').classList.remove('collapsed');
+  }
+
+  function closeModal() {
+    document.getElementById('detail-modal').classList.add('collapsed');
+  }
+
+  function openArtifactModal(envKey, target, artifactId) {
+    const artifact = findArtifactInState(envKey, target, artifactId);
+    if (!artifact) return;
+    const envLabel = ENV_CONFIGS.find(e => e.key === envKey)?.label || envKey;
+    const ts = formatTimestamp(artifact.lastUpdatedBy?.timestamp);
+    const sanitizedNotes = sanitizeReleaseNotesHtml(artifact.releaseNotes);
+    const plainNotes = releaseNotesToPlainText(artifact.releaseNotes);
+    const assoc = Array.isArray(artifact.associatedArtifacts) ? artifact.associatedArtifacts : [];
+
+    const html = `
+      <div class="claims-grid">
+        <div class="claim-box">
+          <div class="claim-label">Environment</div>
+          <div class="claim-value">${escapeHtml(envLabel)}</div>
+        </div>
+        <div class="claim-box">
+          <div class="claim-label">Target / Type</div>
+          <div class="claim-value">${escapeHtml(artifact.target)} • ${escapeHtml(artifact.type || '—')}</div>
+        </div>
+        <div class="claim-box">
+          <div class="claim-label">Version &amp; Status</div>
+          <div class="claim-value">v${escapeHtml(artifact.versionString || '—')} (${escapeHtml(artifact.status || '—')})</div>
+        </div>
+        <div class="claim-box">
+          <div class="claim-label">Min Required Version</div>
+          <div class="claim-value">${escapeHtml(artifact.minRequiredVersionString || 'None')}</div>
+        </div>
+        <div class="claim-box">
+          <div class="claim-label">Filename</div>
+          <div class="claim-value mono" style="font-size:11.5px;">${escapeHtml(artifact.filename || '—')}</div>
+        </div>
+        <div class="claim-box">
+          <div class="claim-label">Size &amp; Updated</div>
+          <div class="claim-value">${typeof artifact.fileSizeMB === 'number' ? `${artifact.fileSizeMB} MB` : '—'}</div>
+          <div class="claim-sub">${escapeHtml(artifact.lastUpdatedBy?.emailId || '—')} • ${escapeHtml(ts.full)}</div>
+        </div>
+      </div>
+
+      ${assoc.length > 0 ? `
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <div class="claim-label">Associated Artifacts (${assoc.length})</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            ${assoc.map(x => `<span class="badge badge-teal mono">${escapeHtml(x.target)} v${escapeHtml(x.versionString)} (${escapeHtml(x.id)})</span>`).join('')}
+          </div>
+        </div>` : ''}
+
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <div class="claim-label">Release Notes</div>
+          <div class="segmented" id="modal-notes-tabs">
+            <button type="button" class="active" data-notes-view="rendered">Rendered</button>
+            <button type="button" data-notes-view="plain">Plain Text</button>
+            <button type="button" data-notes-view="json">Artifact JSON</button>
+          </div>
+        </div>
+        <div id="modal-notes-rendered" class="release-notes-frame">${sanitizedNotes}</div>
+        <pre id="modal-notes-plain" class="raw-json-box collapsed">${escapeHtml(plainNotes || 'No release notes.')}</pre>
+        <pre id="modal-notes-json" class="raw-json-box collapsed">${escapeHtml(JSON.stringify(artifact, null, 2))}</pre>
+      </div>
+    `;
+
+    openModal(
+      `${artifact.target} v${artifact.versionString} — ${artifact.status}`,
+      `${envLabel} • Artifact ID: ${artifact.id}`,
+      html
+    );
+
+    document.querySelectorAll('#modal-notes-tabs button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const view = btn.getAttribute('data-notes-view');
+        document.querySelectorAll('#modal-notes-tabs button').forEach(b => b.classList.toggle('active', b === btn));
+        document.getElementById('modal-notes-rendered').classList.toggle('collapsed', view !== 'rendered');
+        document.getElementById('modal-notes-plain').classList.toggle('collapsed', view !== 'plain');
+        document.getElementById('modal-notes-json').classList.toggle('collapsed', view !== 'json');
+      });
+    });
+  }
+
+  function openBundleModal(envKey, bundleId) {
+    const br = state.bundleResults[envKey];
+    const bundle = br?.bundles?.find(b => b.id === bundleId);
+    if (!bundle) return;
+    const envLabel = ENV_CONFIGS.find(e => e.key === envKey)?.label || envKey;
+    const ts = formatTimestamp(bundle.lastUpdatedBy?.timestamp);
+    const sanitizedNotes = sanitizeReleaseNotesHtml(bundle.releaseNotes);
+    const plainNotes = releaseNotesToPlainText(bundle.releaseNotes);
+
+    const compList = [
+      { label: 'CCU App', key: 'ccuArtifact' },
+      { label: 'CM Firmware', key: 'cmArtifact' },
+      { label: 'BACnet App', key: 'bacArtifact' },
+      { label: 'Home App', key: 'homeArtifact' },
+      { label: 'Remote App', key: 'remoteArtifact' }
+    ];
+
+    const compCardsHtml = compList.map(c => {
+      const a = bundle[c.key];
+      if (!a) {
+        return `<div class="claim-box"><div class="claim-label">${escapeHtml(c.label)}</div><div class="claim-value" style="color:var(--text-muted);">None</div></div>`;
+      }
+      return `
+        <div class="claim-box">
+          <div class="claim-label">${escapeHtml(c.label)}</div>
+          <div class="claim-value" style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <span class="mono">v${escapeHtml(a.versionString || '—')}</span>
+            <button type="button" class="btn btn-xs" data-bundle-modal-art="${escapeHtml(envKey)}|${escapeHtml(a.target || '')}|${escapeHtml(a.id)}">Details</button>
+          </div>
+          <div class="claim-sub mono">${escapeHtml(a.filename || '—')}</div>
+        </div>
+      `;
+    }).join('');
+
+    const html = `
+      <div class="claims-grid">
+        <div class="claim-box">
+          <div class="claim-label">Environment</div>
+          <div class="claim-value">${escapeHtml(envLabel)}</div>
+        </div>
+        <div class="claim-box">
+          <div class="claim-label">Bundle Name &amp; Status</div>
+          <div class="claim-value">${escapeHtml(bundle.name || '—')} (${escapeHtml(bundle.status || '—')})</div>
+        </div>
+        <div class="claim-box">
+          <div class="claim-label">Last Updated</div>
+          <div class="claim-value">${escapeHtml(bundle.lastUpdatedBy?.emailId || '—')}</div>
+          <div class="claim-sub">${escapeHtml(ts.full)}</div>
+        </div>
+        ${bundle.description ? `
+        <div class="claim-box" style="grid-column:span 2;">
+          <div class="claim-label">Description</div>
+          <div class="claim-value">${escapeHtml(bundle.description)}</div>
+        </div>` : ''}
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <div class="claim-label">Hydrated Bundle Artifacts</div>
+        <div class="claims-grid">${compCardsHtml}</div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <div class="claim-label">Bundle Release Notes</div>
+          <div class="segmented" id="modal-bundle-notes-tabs">
+            <button type="button" class="active" data-bnotes-view="rendered">Rendered</button>
+            <button type="button" data-bnotes-view="plain">Plain Text</button>
+            <button type="button" data-bnotes-view="json">Bundle JSON</button>
+          </div>
+        </div>
+        <div id="modal-bnotes-rendered" class="release-notes-frame">${sanitizedNotes}</div>
+        <pre id="modal-bnotes-plain" class="raw-json-box collapsed">${escapeHtml(plainNotes || 'No release notes.')}</pre>
+        <pre id="modal-bnotes-json" class="raw-json-box collapsed">${escapeHtml(JSON.stringify(bundle, null, 2))}</pre>
+      </div>
+    `;
+
+    openModal(
+      `CCU Bundle: ${bundle.name || bundle.id} — ${bundle.status}`,
+      `${envLabel} • Bundle ID: ${bundle.id}`,
+      html
+    );
+
+    document.querySelectorAll('[data-bundle-modal-art]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const [ek, tgt, aid] = btn.getAttribute('data-bundle-modal-art').split('|');
+        openArtifactModal(ek, tgt, aid);
+      });
+    });
+
+    document.querySelectorAll('#modal-bundle-notes-tabs button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const view = btn.getAttribute('data-bnotes-view');
+        document.querySelectorAll('#modal-bundle-notes-tabs button').forEach(b => b.classList.toggle('active', b === btn));
+        document.getElementById('modal-bnotes-rendered').classList.toggle('collapsed', view !== 'rendered');
+        document.getElementById('modal-bnotes-plain').classList.toggle('collapsed', view !== 'plain');
+        document.getElementById('modal-bnotes-json').classList.toggle('collapsed', view !== 'json');
+      });
+    });
+  }
+
+  function openTargetCompareModal(target) {
+    const statusBadge = (s) => {
+      if (s === 'RECOMMENDED') return 'badge-green';
+      if (s === 'LATEST_BETA') return 'badge-purple';
+      if (s === 'AVAILABLE') return 'badge-blue';
+      if (s === 'DEPRECATED') return 'badge-red';
+      return 'badge-neutral';
+    };
+
+    const colsHtml = ENV_CONFIGS.map(env => {
+      const res = state.results[env.key]?.[target];
+      if (!res) {
+        return `<div class="token-panel"><strong>${escapeHtml(env.label)}</strong><div style="color:var(--text-muted);font-size:12px;">Not fetched</div></div>`;
+      }
+      if (!res.ok) {
+        return `<div class="token-panel"><strong>${escapeHtml(env.label)}</strong><div class="badge badge-red">${escapeHtml(res.error)}</div></div>`;
+      }
+      const list = res.artifacts || [];
+      if (list.length === 0) {
+        return `<div class="token-panel"><strong>${escapeHtml(env.label)}</strong><div style="color:var(--text-muted);font-size:12px;">0 artifacts</div></div>`;
+      }
+      return `
+        <div class="token-panel">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <strong style="display:flex;align-items:center;gap:6px;">
+              <span class="env-dot" style="background:${env.color};"></span>${escapeHtml(env.label)}
+            </strong>
+            <span class="badge badge-neutral">${list.length} versions</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:7px;max-height:52vh;overflow-y:auto;">
+            ${list.map(a => {
+              const ts = formatTimestamp(a.lastUpdatedBy?.timestamp);
+              return `
+                <div style="background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:6px;padding:8px 10px;">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+                    <strong class="mono">v${escapeHtml(a.versionString)}</strong>
+                    <span class="badge ${statusBadge(a.status)}">${escapeHtml(a.status)}</span>
+                  </div>
+                  <div class="mono" style="font-size:11px;color:var(--text-secondary);margin-top:3px;">${escapeHtml(a.filename || '—')}</div>
+                  <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">
+                    ${escapeHtml(a.lastUpdatedBy?.emailId || '—')} • ${escapeHtml(ts.short)}
+                  </div>
+                  <div style="margin-top:5px;">
+                    <button type="button" class="btn btn-xs" data-modal-open-art="${escapeHtml(env.key)}|${escapeHtml(target)}|${escapeHtml(a.id)}">View Notes / JSON</button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    openModal(
+      `Target Comparison: ${target}`,
+      'All versions across 75F Prod, Carrier, and Airoverse',
+      `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;">${colsHtml}</div>`
+    );
+
+    document.querySelectorAll('[data-modal-open-art]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const [envKey, t, id] = btn.getAttribute('data-modal-open-art').split('|');
+        openArtifactModal(envKey, t, id);
+      });
+    });
+  }
+
+  // =========================================================================
+  // Exports (CSV, Multi-Sheet XLSX, Markdown Summary)
+  // =========================================================================
+  function csvCell(val) {
+    const s = val === null || val === undefined ? '' : String(val);
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function exportMatrixCsv() {
+    const rows = buildMatrixRows().filter(r => r.hasAnyArtifacts);
+    if (rows.length === 0) return showToast('No data to export', 'error');
+    const headers = [
+      'Target', 'Type', 'Parity',
+      '75F Prod Recommended', '75F Prod Filename', '75F Prod Updated By', '75F Prod Timestamp',
+      'Carrier Recommended', 'Carrier Filename', 'Carrier Updated By', 'Carrier Timestamp',
+      'Airoverse Recommended', 'Airoverse Filename', 'Airoverse Updated By', 'Airoverse Timestamp'
+    ];
+    const lines = [headers.map(csvCell).join(',')];
+    rows.forEach(r => {
+      const p = r.perEnv.prod.primaryRec;
+      const c = r.perEnv.carrier.primaryRec;
+      const a = r.perEnv.airoverse.primaryRec;
+      lines.push([
+        r.target, r.typeLabel, r.parity,
+        p?.versionString || '', p?.filename || '', p?.lastUpdatedBy?.emailId || '', p?.lastUpdatedBy?.timestamp || '',
+        c?.versionString || '', c?.filename || '', c?.lastUpdatedBy?.emailId || '', c?.lastUpdatedBy?.timestamp || '',
+        a?.versionString || '', a?.filename || '', a?.lastUpdatedBy?.emailId || '', a?.lastUpdatedBy?.timestamp || ''
+      ].map(csvCell).join(','));
+    });
+    downloadBlob(new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), '75f_recommended_versions_matrix.csv');
+    showToast('Exported Matrix CSV', 'success');
+  }
+
+  function exportAllArtifactsCsv() {
+    const list = getFlatArtifacts();
+    if (list.length === 0) return showToast('No artifacts to export', 'error');
+    const headers = [
+      'Environment', 'Target', 'Type', 'Status', 'Version', 'MinRequiredVersion',
+      'Filename', 'SizeMB', 'UpdatedBy', 'Timestamp', 'ArtifactId'
+    ];
+    const lines = [headers.map(csvCell).join(',')];
+    list.forEach(x => {
+      lines.push([
+        x.envLabel, x.target, x.type || '', x.status || '', x.versionString || '',
+        x.minRequiredVersionString || '', x.filename || '', x.fileSizeMB ?? '',
+        x.lastUpdatedBy?.emailId || '', x.lastUpdatedBy?.timestamp || '', x.id || ''
+      ].map(csvCell).join(','));
+    });
+    downloadBlob(new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), '75f_all_artifacts.csv');
+    showToast('Exported All Artifacts CSV', 'success');
+  }
+
+  function exportBundlesCsv() {
+    const list = getFlatBundles();
+    if (list.length === 0) return showToast('No CCU bundles to export', 'error');
+    const headers = [
+      'Environment', 'BundleName', 'Status', 'Description',
+      'CCU_Version', 'CCU_Filename', 'CM_Version', 'CM_Filename',
+      'BAC_Version', 'HOME_Version', 'REMOTE_Version',
+      'UpdatedBy', 'Timestamp', 'BundleId'
+    ];
+    const lines = [headers.map(csvCell).join(',')];
+    list.forEach(b => {
+      lines.push([
+        b.envLabel, b.name || '', b.status || '', b.description || '',
+        b.ccuArtifact?.versionString || '', b.ccuArtifact?.filename || '',
+        b.cmArtifact?.versionString || '', b.cmArtifact?.filename || '',
+        b.bacArtifact?.versionString || '', b.homeArtifact?.versionString || '',
+        b.remoteArtifact?.versionString || '',
+        b.lastUpdatedBy?.emailId || '', b.lastUpdatedBy?.timestamp || '', b.id || ''
+      ].map(csvCell).join(','));
+    });
+    downloadBlob(new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), '75f_ccu_bundles.csv');
+    showToast('Exported CCU Bundles CSV', 'success');
+  }
+
+  // Zero-dependency XLSX ZIP generator
+  function createZip(files) {
+    const encoder = new TextEncoder();
+    const crcTable = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+      let c = i;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      crcTable[i] = c;
+    }
+    const crc32 = (bytes) => {
+      let crc = -1;
+      for (let i = 0; i < bytes.length; i++) crc = (crc >>> 8) ^ crcTable[(crc ^ bytes[i]) & 0xFF];
+      return (crc ^ -1) >>> 0;
+    };
+    const encoded = files.map(f => ({
+      nameBytes: encoder.encode(f.name),
+      dataBytes: typeof f.content === 'string' ? encoder.encode(f.content) : f.content
+    }));
+    let totalSize = 0;
+    encoded.forEach(f => {
+      f.crc = crc32(f.dataBytes);
+      f.offset = totalSize;
+      totalSize += 30 + f.nameBytes.length + f.dataBytes.length;
+    });
+    const cdOffset = totalSize;
+    let cdSize = 0;
+    encoded.forEach(f => {
+      const len = 46 + f.nameBytes.length;
+      cdSize += len;
+      totalSize += len;
+    });
+    totalSize += 22;
+
+    const buf = new Uint8Array(totalSize);
+    const view = new DataView(buf.buffer);
+    let pos = 0;
+    encoded.forEach(f => {
+      view.setUint32(pos, 0x04034b50, true);
+      view.setUint16(pos + 4, 20, true);
+      view.setUint32(pos + 14, f.crc, true);
+      view.setUint32(pos + 18, f.dataBytes.length, true);
+      view.setUint32(pos + 22, f.dataBytes.length, true);
+      view.setUint16(pos + 26, f.nameBytes.length, true);
+      pos += 30;
+      buf.set(f.nameBytes, pos); pos += f.nameBytes.length;
+      buf.set(f.dataBytes, pos); pos += f.dataBytes.length;
+    });
+    encoded.forEach(f => {
+      view.setUint32(pos, 0x02014b50, true);
+      view.setUint16(pos + 4, 20, true);
+      view.setUint16(pos + 6, 20, true);
+      view.setUint32(pos + 16, f.crc, true);
+      view.setUint32(pos + 20, f.dataBytes.length, true);
+      view.setUint32(pos + 24, f.dataBytes.length, true);
+      view.setUint16(pos + 28, f.nameBytes.length, true);
+      view.setUint32(pos + 42, f.offset, true);
+      pos += 46;
+      buf.set(f.nameBytes, pos); pos += f.nameBytes.length;
+    });
+    view.setUint32(pos, 0x06054b50, true);
+    view.setUint16(pos + 8, encoded.length, true);
+    view.setUint16(pos + 10, encoded.length, true);
+    view.setUint32(pos + 12, cdSize, true);
+    view.setUint32(pos + 16, cdOffset, true);
+    return buf;
+  }
+
+  function escapeXml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+  }
+
+  function colIndexToLetter(idx) {
+    let s = '';
+    let n = idx + 1;
+    while (n > 0) {
+      const rem = (n - 1) % 26;
+      s = String.fromCharCode(65 + rem) + s;
+      n = Math.floor((n - 1) / 26);
+    }
+    return s;
+  }
+
+  function buildWorksheetXml(headers, rows) {
+    const widths = headers.map((h, ci) => {
+      let maxLen = h.length;
+      for (const r of rows) {
+        const len = String(r[ci] ?? '').length;
+        if (len > maxLen) maxLen = len;
+      }
+      return Math.min(Math.max(maxLen + 4, 12), 55);
+    });
+    const colsXml = widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('');
+    let sheetData = '<sheetData><row r="1" ht="24" customHeight="1">';
+    headers.forEach((h, ci) => {
+      sheetData += `<c r="${colIndexToLetter(ci)}1" s="1" t="inlineStr"><is><t>${escapeXml(h)}</t></is></c>`;
+    });
+    sheetData += '</row>';
+    rows.forEach((row, rIdx) => {
+      const rNum = rIdx + 2;
+      sheetData += `<row r="${rNum}" ht="19" customHeight="1">`;
+      row.forEach((val, ci) => {
+        sheetData += `<c r="${colIndexToLetter(ci)}${rNum}" s="0" t="inlineStr"><is><t>${escapeXml(String(val ?? ''))}</t></is></c>`;
+      });
+      sheetData += '</row>';
+    });
+    sheetData += '</sheetData>';
+    const lastCol = colIndexToLetter(headers.length - 1);
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<sheetViews><sheetView tabSelected="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
+      '<sheetFormatPr defaultRowHeight="18"/>' +
+      `<cols>${colsXml}</cols>${sheetData}<autoFilter ref="A1:${lastCol}${rows.length + 1}"/></worksheet>`;
+  }
+
+  function buildMultiSheetXlsx(sheets) {
+    const stylesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<fonts count="2"><font><sz val="11"/><name val="Calibri"/><color rgb="FF0F172A"/></font><font><b/><sz val="11"/><name val="Calibri"/><color rgb="FFFFFFFF"/></font></fonts>' +
+      '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1E293B"/></fill></fill></fills>' +
+      '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFE2E8F0"/></left><right style="thin"><color rgb="FFE2E8F0"/></right><top style="thin"><color rgb="FFE2E8F0"/></top><bottom style="thin"><color rgb="FFE2E8F0"/></bottom></border></borders>' +
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+      '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf></cellXfs>' +
+      '</styleSheet>';
+    const sheetsMeta = sheets.map((s, idx) => ({
+      name: s.name.replace(/[\[\]:*?/\\]/g, '').slice(0, 31) || `Sheet${idx + 1}`,
+      id: idx + 1,
+      file: `worksheets/sheet${idx + 1}.xml`,
+      xml: buildWorksheetXml(s.headers, s.rows)
+    }));
+    const workbookXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+      '<sheets>' + sheetsMeta.map(s => `<sheet name="${escapeXml(s.name)}" sheetId="${s.id}" r:id="rId${s.id}"/>`).join('') + '</sheets></workbook>';
+    const wbRelsXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      sheetsMeta.map(s => `<Relationship Id="rId${s.id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="${s.file}"/>`).join('') +
+      `<Relationship Id="rId${sheetsMeta.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+    const relsXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+    const contentTypesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-officedocument.relationships+xml"/>' +
+      '<Default Extension="xml" ContentType="application/xml"/>' +
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+      '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+      sheetsMeta.map(s => `<Override PartName="/xl/${s.file}" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('') +
+      '</Types>';
+    return createZip([
+      { name: '[Content_Types].xml', content: contentTypesXml },
+      { name: '_rels/.rels', content: relsXml },
+      { name: 'xl/_rels/workbook.xml.rels', content: wbRelsXml },
+      { name: 'xl/workbook.xml', content: workbookXml },
+      { name: 'xl/styles.xml', content: stylesXml },
+      ...sheetsMeta.map(s => ({ name: `xl/${s.file}`, content: s.xml }))
+    ]);
+  }
+
+  function exportXlsx() {
+    const matrix = buildMatrixRows().filter(r => r.hasAnyArtifacts);
+    const flat = getFlatArtifacts();
+    const flatBundles = getFlatBundles();
+    if (flat.length === 0 && flatBundles.length === 0) return showToast('No data to export', 'error');
+
+    const matrixHeaders = [
+      'Target', 'Type', 'Parity',
+      '75F Prod Recommended', '75F Prod Filename', '75F Prod Updated',
+      'Carrier Recommended', 'Carrier Filename', 'Carrier Updated',
+      'Airoverse Recommended', 'Airoverse Filename', 'Airoverse Updated'
+    ];
+    const toMatrixRow = (r) => {
+      const p = r.perEnv.prod.primaryRec;
+      const c = r.perEnv.carrier.primaryRec;
+      const a = r.perEnv.airoverse.primaryRec;
+      return [
+        r.target, r.typeLabel, r.parity,
+        p?.versionString || '—', p?.filename || '—', p?.lastUpdatedBy?.timestamp || '—',
+        c?.versionString || '—', c?.filename || '—', c?.lastUpdatedBy?.timestamp || '—',
+        a?.versionString || '—', a?.filename || '—', a?.lastUpdatedBy?.timestamp || '—'
+      ];
+    };
+
+    const mismatchRows = matrix
+      .filter(r => r.parity === 'DIFFERS' || r.parity === 'PARTIAL')
+      .map(toMatrixRow);
+
+    const allHeaders = [
+      'Environment', 'Target', 'Type', 'Status', 'Version', 'MinRequiredVersion',
+      'Filename', 'SizeMB', 'UpdatedBy', 'Timestamp', 'ArtifactId'
+    ];
+    const allRows = flat.map(x => [
+      x.envLabel, x.target, x.type || '', x.status || '', x.versionString || '',
+      x.minRequiredVersionString || '', x.filename || '', x.fileSizeMB ?? '',
+      x.lastUpdatedBy?.emailId || '', x.lastUpdatedBy?.timestamp || '', x.id || ''
+    ]);
+
+    const bundleHeaders = [
+      'Environment', 'BundleName', 'Status', 'Description',
+      'CCU', 'CM', 'BAC', 'HOME', 'REMOTE', 'UpdatedBy', 'Timestamp', 'BundleId'
+    ];
+    const bundleRows = flatBundles.map(b => [
+      b.envLabel, b.name || '', b.status || '', b.description || '',
+      b.ccuArtifact?.versionString || '—', b.cmArtifact?.versionString || '—',
+      b.bacArtifact?.versionString || '—', b.homeArtifact?.versionString || '—',
+      b.remoteArtifact?.versionString || '—',
+      b.lastUpdatedBy?.emailId || '—', b.lastUpdatedBy?.timestamp || '—', b.id || ''
+    ]);
+
+    const sheets = [];
+    if (flatBundles.length > 0) {
+      sheets.push({ name: 'CCU Bundles', headers: bundleHeaders, rows: bundleRows });
+    }
+    if (flat.length > 0) {
+      sheets.push({ name: 'Recommended Matrix', headers: matrixHeaders, rows: matrix.map(toMatrixRow) });
+      sheets.push({ name: 'Mismatches', headers: matrixHeaders, rows: mismatchRows });
+      sheets.push({ name: 'All Artifacts', headers: allHeaders, rows: allRows });
+    }
+
+    const bytes = buildMultiSheetXlsx(sheets);
+    downloadBlob(
+      new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+      '75f_recommended_versions.xlsx'
+    );
+    showToast('Exported Excel (.xlsx)', 'success');
+  }
+
+  function copyMarkdownSummary() {
+    const matrix = buildMatrixRows().filter(r => r.hasAnyRecommended);
+    const recBundles = getFlatBundles().filter(b => b.status === 'RECOMMENDED');
+    if (matrix.length === 0 && recBundles.length === 0) return showToast('No recommended versions to copy', 'error');
+
+    const sections = [];
+    if (recBundles.length > 0) {
+      sections.push('### Recommended CCU Bundles');
+      sections.push('| Environment | Bundle | CCU | CM | BAC | HOME | REMOTE |');
+      sections.push('|---|---|---|---|---|---|---|');
+      recBundles.forEach(b => {
+        sections.push(`| ${b.envLabel} | ${b.name || b.id} | ${b.ccuArtifact?.versionString || '—'} | ${b.cmArtifact?.versionString || '—'} | ${b.bacArtifact?.versionString || '—'} | ${b.homeArtifact?.versionString || '—'} | ${b.remoteArtifact?.versionString || '—'} |`);
+      });
+    }
+    if (matrix.length > 0) {
+      if (sections.length > 0) sections.push('');
+      sections.push('### Recommended Artifact Versions');
+      sections.push('| Target | Type | 75F Prod | Carrier | Airoverse | Parity |');
+      sections.push('|---|---|---|---|---|---|');
+      matrix.forEach(r => {
+        const p = r.perEnv.prod.primaryRec?.versionString || '—';
+        const c = r.perEnv.carrier.primaryRec?.versionString || '—';
+        const a = r.perEnv.airoverse.primaryRec?.versionString || '—';
+        sections.push(`| ${r.target} | ${r.typeLabel} | ${p} | ${c} | ${a} | ${r.parity} |`);
+      });
+    }
+
+    navigator.clipboard.writeText(sections.join('\n')).then(
+      () => showToast('Copied Markdown summary to clipboard', 'success'),
+      () => showToast('Clipboard write blocked', 'error')
+    );
+  }
+
+  // =========================================================================
+  // Preferences Persistence
+  // =========================================================================
+  function loadPreferences() {
+    state.rememberTokens = readStorage(PREF_KEYS.REMEMBER_TOKENS, 'false') === 'true';
+    document.getElementById('chk-remember-tokens').checked = state.rememberTokens;
+
+    const savedMode = readStorage(PREF_KEYS.TOKEN_MODE, 'shared');
+    if (savedMode === 'per-env') state.tokenMode = 'per-env';
+
+    const savedAppHeader = readStorage(PREF_KEYS.APP_HEADER, 'INTERNAL');
+    if (['INTERNAL', 'CCU', 'FACILISIGHT'].includes(savedAppHeader)) {
+      document.getElementById('select-app-header').value = savedAppHeader;
+    }
+
+    try {
+      const urls = JSON.parse(readStorage(PREF_KEYS.ENV_URLS, '{}'));
+      ENV_CONFIGS.forEach(e => {
+        if (urls[e.key]) state.envBaseUrls[e.key] = urls[e.key];
+      });
+    } catch (e) { /* ignore */ }
+
+    try {
+      const enabled = JSON.parse(readStorage(PREF_KEYS.ENV_ENABLED, '{}'));
+      ENV_CONFIGS.forEach(e => {
+        if (typeof enabled[e.key] === 'boolean') state.envEnabled[e.key] = enabled[e.key];
+      });
+    } catch (e) { /* ignore */ }
+
+    if (state.rememberTokens) {
+      state.sharedToken = readStorage(PREF_KEYS.SHARED_TOKEN, '');
+      try {
+        const et = JSON.parse(readStorage(PREF_KEYS.ENV_TOKENS, '{}'));
+        ENV_CONFIGS.forEach(e => {
+          if (et[e.key]) state.envTokens[e.key] = et[e.key];
+        });
+      } catch (e) { /* ignore */ }
+      document.getElementById('input-shared-token').value = state.sharedToken;
+    }
+  }
+
+  function savePreferences() {
+    writeStorage(PREF_KEYS.REMEMBER_TOKENS, String(state.rememberTokens));
+    writeStorage(PREF_KEYS.TOKEN_MODE, state.tokenMode);
+    writeStorage(PREF_KEYS.APP_HEADER, document.getElementById('select-app-header').value);
+    writeStorage(PREF_KEYS.ENV_URLS, JSON.stringify(state.envBaseUrls));
+    writeStorage(PREF_KEYS.ENV_ENABLED, JSON.stringify(state.envEnabled));
+
+    if (state.rememberTokens) {
+      writeStorage(PREF_KEYS.SHARED_TOKEN, state.sharedToken);
+      writeStorage(PREF_KEYS.ENV_TOKENS, JSON.stringify(state.envTokens));
+    } else {
+      removeStorage(PREF_KEYS.SHARED_TOKEN);
+      removeStorage(PREF_KEYS.ENV_TOKENS);
+    }
+  }
+
+  function syncTokenModeUI() {
+    const isShared = state.tokenMode === 'shared';
+    document.getElementById('mode-shared-btn').classList.toggle('active', isShared);
+    document.getElementById('mode-per-env-btn').classList.toggle('active', !isShared);
+    document.getElementById('shared-token-wrap').classList.toggle('collapsed', !isShared);
+    document.getElementById('per-env-token-wrap').classList.toggle('collapsed', isShared);
+    renderJwtInspector();
+    renderEnvCardsTokenBadges();
+  }
+
+  // =========================================================================
+  // Event Wiring & Init
+  // =========================================================================
+  function wireEvents() {
+    // Token mode toggle
+    document.getElementById('mode-shared-btn').addEventListener('click', () => {
+      state.tokenMode = 'shared';
+      savePreferences();
+      syncTokenModeUI();
+    });
+    document.getElementById('mode-per-env-btn').addEventListener('click', () => {
+      state.tokenMode = 'per-env';
+      savePreferences();
+      renderPerEnvTokenInputs();
+      syncTokenModeUI();
+    });
+
+    // Remember tokens toggle
+    document.getElementById('chk-remember-tokens').addEventListener('change', (e) => {
+      state.rememberTokens = e.target.checked;
+      savePreferences();
+      showToast(state.rememberTokens ? 'Tokens will be remembered in localStorage' : 'Cleared saved tokens from localStorage', 'info');
+    });
+
+    // Shared token input
+    const sharedInp = document.getElementById('input-shared-token');
+    sharedInp.addEventListener('input', () => {
+      state.sharedToken = normalizeToken(sharedInp.value);
+      savePreferences();
+      renderJwtInspector();
+      renderEnvCardsTokenBadges();
+    });
+
+    document.getElementById('btn-mask-shared').addEventListener('click', (e) => {
+      state.maskTokens = !state.maskTokens;
+      sharedInp.classList.toggle('token-masked', state.maskTokens);
+      e.target.textContent = state.maskTokens ? '👁️ Show' : '🙈 Hide';
+    });
+
+    document.getElementById('btn-mask-env').addEventListener('click', (e) => {
+      state.maskTokens = !state.maskTokens;
+      e.target.textContent = state.maskTokens ? '👁️ Show Tokens' : '🙈 Hide Tokens';
+      renderPerEnvTokenInputs();
+    });
+
+    document.getElementById('btn-paste-shared').addEventListener('click', async () => {
+      try {
+        const text = await navigator.clipboard.readText();
+        const norm = normalizeToken(text);
+        sharedInp.value = norm;
+        state.sharedToken = norm;
+        savePreferences();
+        renderJwtInspector();
+        renderEnvCardsTokenBadges();
+        showToast('Token pasted and decoded', 'success');
+      } catch (err) {
+        showToast('Clipboard read permission denied — paste directly in box', 'error');
+      }
+    });
+
+    document.getElementById('btn-clear-shared').addEventListener('click', () => {
+      sharedInp.value = '';
+      state.sharedToken = '';
+      savePreferences();
+      renderJwtInspector();
+      renderEnvCardsTokenBadges();
+    });
+
+    // JWT Inspector controls
+    document.getElementById('btn-toggle-jwt-raw').addEventListener('click', () => {
+      state.showJwtRaw = !state.showJwtRaw;
+      document.getElementById('jwt-raw-section').classList.toggle('collapsed', !state.showJwtRaw);
+    });
+
+    document.getElementById('btn-copy-jwt-payload').addEventListener('click', () => {
+      const txt = document.getElementById('jwt-raw-pre').textContent;
+      if (!txt) return;
+      navigator.clipboard.writeText(txt).then(
+        () => showToast('Copied decoded JWT claims', 'success'),
+        () => showToast('Clipboard write blocked', 'error')
+      );
+    });
+
+    // Collapsibles
+    document.getElementById('btn-toggle-auth-collapse').addEventListener('click', (e) => {
+      const body = document.getElementById('auth-card-body');
+      const isCol = body.classList.toggle('collapsed');
+      e.target.textContent = isCol ? 'Expand' : 'Collapse';
+    });
+
+    document.getElementById('btn-toggle-advanced').addEventListener('click', () => {
+      document.getElementById('advanced-settings-panel').classList.toggle('collapsed');
+    });
+
+    document.getElementById('select-app-header').addEventListener('change', savePreferences);
+    document.getElementById('btn-reset-endpoints').addEventListener('click', () => {
+      ENV_CONFIGS.forEach(e => { state.envBaseUrls[e.key] = e.defaultBaseUrl; });
+      document.getElementById('select-app-header').value = 'INTERNAL';
+      document.getElementById('input-region-id').value = '';
+      savePreferences();
+      renderEnvUrlOverrides();
+      renderEnvCards();
+      showToast('Reset endpoints & headers to defaults', 'info');
+    });
+
+    // Fetch triggers
+    document.getElementById('btn-fetch-all').addEventListener('click', () => {
+      startFetch(ENV_CONFIGS.map(e => e.key));
+    });
+    document.getElementById('btn-fetch-bundles-only').addEventListener('click', () => {
+      startFetch(ENV_CONFIGS.map(e => e.key), { bundlesOnly: true });
+    });
+    document.getElementById('btn-abort-fetch').addEventListener('click', () => {
+      if (state.abortController) state.abortController.abort();
+    });
+
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
+    });
+
+    // Bundle filters
+    ['bundles-search', 'bundles-env-filter', 'bundles-status-filter'].forEach(id => {
+      const evt = id === 'bundles-search' ? 'input' : 'change';
+      document.getElementById(id).addEventListener(evt, () => renderBundlesTab(getFlatBundles()));
+    });
+
+    // Matrix filters
+    document.getElementById('matrix-search').addEventListener('input', () => renderMatrixTable(buildMatrixRows()));
+    document.getElementById('matrix-type-filter').addEventListener('change', () => renderMatrixTable(buildMatrixRows()));
+    document.querySelectorAll('#matrix-mode-pills .filter-pill').forEach(pill => {
+      pill.addEventListener('click', () => {
+        state.matrixMode = pill.getAttribute('data-mode');
+        document.querySelectorAll('#matrix-mode-pills .filter-pill').forEach(p => p.classList.toggle('active', p === pill));
+        renderMatrixTable(buildMatrixRows());
+      });
+    });
+
+    // Artifacts filters & sorting
+    ['artifacts-search', 'artifacts-env-filter', 'artifacts-status-filter', 'artifacts-type-filter', 'artifacts-target-filter', 'artifacts-page-size'].forEach(id => {
+      const evt = id === 'artifacts-search' ? 'input' : 'change';
+      document.getElementById(id).addEventListener(evt, () => {
+        state.artifactsPage = 1;
+        renderAllArtifactsTable(getFlatArtifacts());
+      });
+    });
+
+    document.querySelectorAll('th.sortable').forEach(th => {
+      th.addEventListener('click', () => {
+        const k = th.getAttribute('data-sort');
+        if (state.artifactsSort.key === k) {
+          state.artifactsSort.dir = state.artifactsSort.dir === 'asc' ? 'desc' : 'asc';
+        } else {
+          state.artifactsSort.key = k;
+          state.artifactsSort.dir = k === 'updated' || k === 'version' ? 'desc' : 'asc';
+        }
+        renderAllArtifactsTable(getFlatArtifacts());
+      });
+    });
+
+    // Coverage filters
+    document.getElementById('coverage-search').addEventListener('input', renderCoverageTable);
+    document.getElementById('chk-coverage-errors-only').addEventListener('change', renderCoverageTable);
+    document.getElementById('chk-coverage-nonempty-only').addEventListener('change', renderCoverageTable);
+
+    // Raw JSON tab
+    document.getElementById('raw-env-select').addEventListener('change', renderRawJsonTab);
+    document.getElementById('raw-target-select').addEventListener('change', renderRawJsonTab);
+    document.getElementById('btn-copy-raw-json').addEventListener('click', () => {
+      const txt = document.getElementById('raw-json-output').textContent;
+      navigator.clipboard.writeText(txt).then(
+        () => showToast('Copied JSON to clipboard', 'success'),
+        () => showToast('Clipboard write blocked', 'error')
+      );
+    });
+    document.getElementById('btn-download-raw-json').addEventListener('click', () => {
+      const txt = document.getElementById('raw-json-output').textContent;
+      const envKey = document.getElementById('raw-env-select').value;
+      const targetSel = document.getElementById('raw-target-select').value;
+      downloadBlob(new Blob([txt], { type: 'application/json' }), `${envKey}_${targetSel}.json`);
+    });
+
+    // Exports
+    document.getElementById('btn-export-matrix-csv').addEventListener('click', exportMatrixCsv);
+    document.getElementById('btn-export-bundles-csv').addEventListener('click', exportBundlesCsv);
+    document.getElementById('btn-export-all-csv').addEventListener('click', exportAllArtifactsCsv);
+    document.getElementById('btn-export-xlsx').addEventListener('click', exportXlsx);
+    document.getElementById('btn-copy-md').addEventListener('click', copyMarkdownSummary);
+
+    // Modal close
+    document.getElementById('btn-close-modal').addEventListener('click', closeModal);
+    document.getElementById('detail-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'detail-modal') closeModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeModal();
+    });
+  }
+
+  function init() {
+    loadPreferences();
+    updateTargetSelectors();
+    renderPerEnvTokenInputs();
+    renderEnvUrlOverrides();
+    syncTokenModeUI();
+    renderEnvCards();
+    renderAllDataViews();
+    wireEvents();
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
