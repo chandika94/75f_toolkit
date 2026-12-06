@@ -1161,7 +1161,10 @@
         <span>🔐 Bearer JWT Token &amp; Live Decoder</span>
         <span class="card-subtitle">Decodes client-side only • Sent as <code>Authorization: Bearer &lt;token&gt;</code> + <code>75f-application: INTERNAL</code></span>
       </div>
-      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span id="bridge-status-badge" class="badge badge-neutral" title="Chrome/Edge extension bridge status">🔌 Bridge: Checking...</span>
+        <button type="button" class="btn btn-xs btn-primary" id="btn-auto-pull-portals" title="Automatically read localStorage['bearer_token'] from open 75F Prod, Carrier, and Airoverse portal tabs">⚡ Auto-Pull from Open Portals</button>
+        <button type="button" class="btn btn-xs" id="btn-toggle-bridge-help" title="How to enable zero-paste automatic extraction">Extension Setup</button>
         <div class="segmented" role="group" aria-label="Token Input Mode">
           <button type="button" id="mode-shared-btn" class="active">Shared Token (All Envs)</button>
           <button type="button" id="mode-per-env-btn">Per-Environment Tokens</button>
@@ -1174,6 +1177,18 @@
       </div>
     </div>
     <div class="card-body" id="auth-card-body">
+      <div id="bridge-setup-drawer" class="alert-banner alert-info collapsed" style="flex-direction:column;gap:6px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px;flex-wrap:wrap;">
+          <strong>🔌 Zero-Paste Portal Token Bridge Setup (<code>token_bridge_extension/</code>)</strong>
+          <button type="button" class="btn btn-xs" id="btn-close-bridge-help">Dismiss</button>
+        </div>
+        <div style="font-size:12px;color:var(--text-secondary);line-height:1.5;">
+          1. Open <code>chrome://extensions</code> (or <code>edge://extensions</code>) and enable <strong>Developer mode</strong>.<br>
+          2. Click <strong>Load unpacked</strong> and select the <code>token_bridge_extension/</code> folder in this repository.<br>
+          3. Click <strong>Details</strong> on <em>75F Toolkit - Portal Token Bridge</em>, turn ON <strong>Allow access to file URLs</strong>, click <strong>Reload</strong> on the extension, then reload this tab.<br>
+          4. Keep your portal tabs open &amp; signed in (<code>altius.75f.io</code>, <code>supportui.carrierclimavision.com</code>, <code>portal.airoverse.com</code>) — tokens will auto-extract without pasting.
+        </div>
+      </div>
       <div class="auth-grid">
         <!-- Left: Token Input(s) -->
         <div class="token-panel">
@@ -1200,7 +1215,13 @@
           <div id="per-env-token-wrap" class="collapsed" style="display:flex;flex-direction:column;gap:10px;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
               <span style="font-size:12px;font-weight:700;">Environment-Specific JWT Tokens</span>
-              <button type="button" class="btn btn-xs" id="btn-mask-env">👁️ Show Tokens</button>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-xs" id="btn-copy-ls-snippet" title="Copy DevTools Console command to copy localStorage['bearer_token'] from an open portal tab">📋 Copy <code>bearer_token</code> Snippet</button>
+                <button type="button" class="btn btn-xs" id="btn-mask-env">👁️ Show Tokens</button>
+              </div>
+            </div>
+            <div style="font-size:11px;color:var(--text-secondary);background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:6px;padding:7px 9px;line-height:1.45;">
+              Browsers block cross-origin <code>localStorage</code> reads from standalone HTML files (Same-Origin Policy). Open a portal below, run the copied <code>bearer_token</code> snippet in DevTools Console (<code>F12</code>), then click <strong>Paste</strong> on that environment.
             </div>
             <div id="per-env-inputs-container" style="display:flex;flex-direction:column;gap:9px;"></div>
           </div>
@@ -1633,21 +1654,26 @@
       key: 'prod',
       label: '75F Prod',
       color: '#3b82f6',
-      defaultBaseUrl: 'https://version-management-api.prod.service.75f.io'
+      defaultBaseUrl: 'https://version-management-api.prod.service.75f.io',
+      portalUrl: 'https://altius.75f.io'
     },
     {
       key: 'carrier',
       label: 'Carrier',
       color: '#14b8a6',
-      defaultBaseUrl: 'https://version-management-api.carrier.service.75f.io'
+      defaultBaseUrl: 'https://version-management-api.carrier.service.75f.io',
+      portalUrl: 'https://supportui.carrierclimavision.com'
     },
     {
       key: 'airoverse',
       label: 'Airoverse',
       color: '#8b5cf6',
-      defaultBaseUrl: 'https://version-management-api.airoverse.service.75f.io'
+      defaultBaseUrl: 'https://version-management-api.airoverse.service.75f.io',
+      portalUrl: 'https://portal.airoverse.com'
     }
   ];
+
+  const LS_EXTRACT_SNIPPET = "(() => { let raw = localStorage.getItem('bearer_token') || sessionStorage.getItem('bearer_token'); let key = raw ? 'bearer_token' : ''; if (!raw) { for (const st of [localStorage, sessionStorage]) { for (let i = 0; i < st.length; i++) { const k = st.key(i), v = st.getItem(k); if (k && /bearer|token|jwt|auth/i.test(k) && v && v.includes('.')) { raw = v; key = k; break; } } if (raw) break; } } if (!raw) { console.warn('No bearer_token found. localStorage keys:', Object.keys(localStorage), 'sessionStorage keys:', Object.keys(sessionStorage)); return 'NOT_FOUND'; } let tok = raw; try { const p = JSON.parse(raw); tok = typeof p === 'string' ? p : (p?.bearer_token || p?.token || p?.access_token || p?.jwt || raw); } catch {} tok = String(tok).trim().replace(/^Bearer\\s+/i, ''); copy(tok); return `Copied ${key} (${tok.length} chars) to clipboard`; })()";
 
   const PREF_KEYS = {
     THEME: '75f_theme',
@@ -1689,6 +1715,9 @@
     results: { prod: {}, carrier: {}, airoverse: {} },
     // bundleResults[envKey] = { ok, status, latencyMs, bundles: [], error }
     bundleResults: { prod: null, carrier: null, airoverse: null },
+    bridgeConnected: false,
+    bridgeAutoPulledOnce: false,
+    bridgePullSilent: false,
     activeTab: 'matrix',
     matrixMode: 'HAS_DATA',
     artifactsSort: { key: 'updated', dir: 'desc' },
@@ -1781,7 +1810,38 @@
 
   function normalizeToken(raw) {
     if (!raw || typeof raw !== 'string') return '';
-    return raw.trim().replace(/^Bearer\s+/i, '').replace(/\s+/g, '');
+    let s = raw.trim();
+    if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith('{') && s.endsWith('}'))) {
+      try {
+        const parsed = JSON.parse(s);
+        if (typeof parsed === 'string') {
+          s = parsed;
+        } else if (parsed && typeof parsed === 'object') {
+          const candidate = parsed.bearer_token || parsed.token || parsed.access_token || parsed.jwt;
+          if (typeof candidate === 'string') s = candidate;
+        }
+      } catch (e) { /* ignore non-JSON input */ }
+    }
+    return String(s).trim().replace(/^Bearer\s+/i, '').replace(/\s+/g, '');
+  }
+
+  function tryAutoReadSameOriginBearerToken() {
+    let origin = '';
+    try {
+      origin = window.location?.origin || '';
+    } catch (e) { /* ignore */ }
+    if (!origin || origin === 'null' || origin.startsWith('file:')) return;
+    const matchedEnv = ENV_CONFIGS.find(e => e.portalUrl === origin);
+    if (!matchedEnv) return;
+    const raw = readStorage('bearer_token', '');
+    const tok = normalizeToken(raw);
+    if (!tok) return;
+    if (!state.envTokens[matchedEnv.key]) state.envTokens[matchedEnv.key] = tok;
+    if (!state.sharedToken) {
+      state.sharedToken = tok;
+      const sharedInp = document.getElementById('input-shared-token');
+      if (sharedInp) sharedInp.value = tok;
+    }
   }
 
   function getEffectiveToken(envKey) {
@@ -2784,14 +2844,16 @@
             ${escapeHtml(env.label)} Token
             <span id="per-env-status-${env.key}" class="badge ${meta.badgeCls}" title="${escapeHtml(meta.title)}">${escapeHtml(meta.badgeText)}</span>
           </label>
-          <div style="display:flex;gap:4px;">
+          <div style="display:flex;gap:4px;flex-wrap:wrap;">
+            <a class="btn btn-xs" href="${escapeHtml(env.portalUrl)}" target="_blank" rel="noopener noreferrer" title="Open ${escapeHtml(env.portalUrl)}">Portal ↗</a>
+            <button type="button" class="btn btn-xs" data-paste-env="${env.key}" title="Paste token from clipboard">📋 Paste</button>
             <button type="button" class="btn btn-xs" data-copy-to-all="${env.key}" title="Copy this token to all 3 environments">Copy to All</button>
             <button type="button" class="btn btn-xs" data-clear-env="${env.key}">Clear</button>
           </div>
         </div>
         <input type="text" id="token-input-${env.key}" class="input mono ${state.maskTokens ? 'token-masked' : ''} ${meta.inputCls}"
           value="${escapeHtml(state.envTokens[env.key] || '')}"
-          placeholder="Bearer JWT for ${escapeHtml(env.label)}..."
+          placeholder="Bearer JWT from ${escapeHtml(env.portalUrl)} localStorage['bearer_token']..."
           spellcheck="false">
       </div>
     `;
@@ -2805,6 +2867,26 @@
         savePreferences();
         renderJwtInspector();
         renderEnvCardsTokenBadges();
+      });
+    });
+
+    container.querySelectorAll('[data-paste-env]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const k = btn.getAttribute('data-paste-env');
+        try {
+          const text = await navigator.clipboard.readText();
+          const norm = normalizeToken(text);
+          state.envTokens[k] = norm;
+          state.activeJwtInspectEnv = k;
+          const inp = document.getElementById(`token-input-${k}`);
+          if (inp) inp.value = norm;
+          savePreferences();
+          renderJwtInspector();
+          renderEnvCardsTokenBadges();
+          showToast(`Pasted token for ${ENV_CONFIGS.find(e => e.key === k)?.label || k}`, 'success');
+        } catch (err) {
+          showToast('Clipboard read permission denied — paste directly in box', 'error');
+        }
       });
     });
 
@@ -4345,6 +4427,113 @@
     }
   }
 
+  function applyBridgeTokensResult(payload, silent = false) {
+    const byEnv = payload?.byEnv;
+    if (!byEnv || typeof byEnv !== 'object') return;
+
+    let pulledCount = 0;
+    let changed = false;
+    const summaryParts = [];
+    let firstUpdatedEnv = null;
+
+    ENV_CONFIGS.forEach(env => {
+      const info = byEnv[env.key];
+      if (!info) return;
+      if (info.token) {
+        const clean = normalizeToken(info.token);
+        if (clean) {
+          if (state.envTokens[env.key] !== clean) {
+            state.envTokens[env.key] = clean;
+            changed = true;
+          }
+          pulledCount++;
+          if (!firstUpdatedEnv) firstUpdatedEnv = env.key;
+          summaryParts.push(`${env.label}: ${info.expired ? 'Expired' : 'OK'}`);
+          return;
+        }
+      }
+      const reason = info.status === 'tab_not_open'
+        ? 'tab not open'
+        : (info.status === 'token_missing' ? 'no bearer_token' : (info.error || 'missing'));
+      summaryParts.push(`${env.label}: ${reason}`);
+    });
+
+    if (pulledCount > 0) {
+      if (silent && !changed) return;
+      state.tokenMode = 'per-env';
+      if (firstUpdatedEnv && !state.envTokens[state.activeJwtInspectEnv]) {
+        state.activeJwtInspectEnv = firstUpdatedEnv;
+      }
+      savePreferences();
+      renderPerEnvTokenInputs();
+      syncTokenModeUI();
+      if (!silent) {
+        showToast(`Auto-pulled ${pulledCount} portal token(s) (${summaryParts.join(' • ')})`, 'success');
+      }
+    } else if (!silent) {
+      showToast(`No bearer_token found (${summaryParts.join(' • ')})`, 'error');
+    }
+  }
+
+  function updateBridgeStatusBadge(connected) {
+    state.bridgeConnected = connected;
+    const badge = document.getElementById('bridge-status-badge');
+    if (!badge) return;
+    if (connected) {
+      badge.className = 'badge badge-green';
+      badge.textContent = '🔌 Bridge: Connected';
+      badge.title = '75F Portal Token Bridge extension is active';
+    } else {
+      badge.className = 'badge badge-neutral';
+      badge.textContent = '🔌 Bridge: Not Detected';
+      badge.title = 'Click Extension Setup to enable zero-paste automatic extraction';
+    }
+  }
+
+  function requestPortalTokensFromBridge(silent = false) {
+    state.bridgePullSilent = silent;
+    if (state.bridgeConnected) {
+      window.postMessage({ source: '75f-recommended-versions', type: 'PULL_PORTAL_TOKENS' }, '*');
+      return;
+    }
+    window.postMessage({ source: '75f-recommended-versions', type: 'PING_BRIDGE' }, '*');
+    setTimeout(() => {
+      if (state.bridgeConnected) {
+        window.postMessage({ source: '75f-recommended-versions', type: 'PULL_PORTAL_TOKENS' }, '*');
+      } else if (!silent) {
+        document.getElementById('bridge-setup-drawer')?.classList.remove('collapsed');
+        showToast('Extension bridge not detected — load token_bridge_extension/ and allow file URLs', 'error');
+      }
+    }, 450);
+  }
+
+  function setupExtensionBridgeListener() {
+    window.addEventListener('message', (event) => {
+      if (event.source !== window || !event.data || event.data.source !== '75f-token-bridge-ext') return;
+      const { type, payload, error, automatic } = event.data;
+      if (type === 'BRIDGE_READY') {
+        updateBridgeStatusBadge(true);
+        document.getElementById('bridge-setup-drawer')?.classList.add('collapsed');
+        if (!state.bridgeAutoPulledOnce) {
+          state.bridgeAutoPulledOnce = true;
+          requestPortalTokensFromBridge(true);
+        }
+      } else if (type === 'PORTAL_TOKENS_RESULT' && payload) {
+        updateBridgeStatusBadge(true);
+        applyBridgeTokensResult(payload, automatic || state.bridgePullSilent);
+        state.bridgePullSilent = false;
+      } else if (type === 'PORTAL_TOKENS_ERROR') {
+        showToast(`Bridge error: ${error || 'Unknown error'}`, 'error');
+      }
+    });
+
+    // Ping in case content script already announced before our listener attached
+    window.postMessage({ source: '75f-recommended-versions', type: 'PING_BRIDGE' }, '*');
+    setTimeout(() => {
+      if (!state.bridgeConnected) updateBridgeStatusBadge(false);
+    }, 900);
+  }
+
   function syncTokenModeUI() {
     const isShared = state.tokenMode === 'shared';
     document.getElementById('mode-shared-btn').classList.toggle('active', isShared);
@@ -4400,6 +4589,13 @@
       renderPerEnvTokenInputs();
     });
 
+    document.getElementById('btn-copy-ls-snippet').addEventListener('click', () => {
+      navigator.clipboard.writeText(LS_EXTRACT_SNIPPET).then(
+        () => showToast('Copied DevTools snippet — run it in Console (F12) on the portal tab', 'success'),
+        () => showToast('Clipboard write blocked', 'error')
+      );
+    });
+
     document.getElementById('btn-paste-shared').addEventListener('click', async () => {
       try {
         const text = await navigator.clipboard.readText();
@@ -4443,6 +4639,16 @@
       const body = document.getElementById('auth-card-body');
       const isCol = body.classList.toggle('collapsed');
       e.target.textContent = isCol ? 'Expand' : 'Collapse';
+    });
+
+    document.getElementById('btn-auto-pull-portals').addEventListener('click', () => {
+      requestPortalTokensFromBridge(false);
+    });
+    document.getElementById('btn-toggle-bridge-help').addEventListener('click', () => {
+      document.getElementById('bridge-setup-drawer').classList.toggle('collapsed');
+    });
+    document.getElementById('btn-close-bridge-help').addEventListener('click', () => {
+      document.getElementById('bridge-setup-drawer').classList.add('collapsed');
     });
 
     document.getElementById('btn-toggle-advanced').addEventListener('click', () => {
@@ -4556,6 +4762,7 @@
 
   function init() {
     loadPreferences();
+    tryAutoReadSameOriginBearerToken();
     updateTargetSelectors();
     renderPerEnvTokenInputs();
     renderEnvUrlOverrides();
@@ -4563,6 +4770,7 @@
     renderEnvCards();
     renderAllDataViews();
     wireEvents();
+    setupExtensionBridgeListener();
   }
 
   init();
