@@ -27,6 +27,498 @@ function loadDecoder() {
   return ctx;
 }
 
+function lifecycleLine(tag, body, time = '20:00:00.100', thread = 2331) {
+  return `12-06 ${time} 1546 ${thread} I ${tag}: ${body}`;
+}
+
+test('lifecycle parser supports every requested tag and preserves exact OTA failures', () => {
+  const ctx = loadDecoder();
+  const lines = [
+    lifecycleLine('appalive', 'App has been running for 123 minutes'),
+    lifecycleLine('otaCache', '3201100 New request saved'),
+    lifecycleLine('seqCache', '3201100 has been removed from request map'),
+    lifecycleLine('OTA_PROCESS', '[UPDATE] [FAILED] [Node Address:3201] Skipping sequence update due to RF Signal Dead'),
+    lifecycleLine('CCU_LOW_CODE', 'Is Alive? false For device id: @00000000-0000-0000-0000-000000000001'),
+    lifecycleLine('CONNECT_NODE', 'Delivery time updated for device @00000000-0000-0000-0000-000000000002'),
+    lifecycleLine('CCU_SEQUENCE_APPLY', 'Removed devices: [00000000-0000-0000-0000-000000000001]'),
+    lifecycleLine('CCU_DOWNLOAD', 'Download completed for ID: 24'),
+    lifecycleLine('CCU_PCN', 'Connect Modules completed'),
+    lifecycleLine('CCU_OTA_PROCESS', 'OTA Error: 50 register limit reached for Protocol Converter Node')
+  ];
+  const raw = ctx.extractMessagesFromInput(lines.join('\n'));
+  const model = ctx.buildSessionFromDecodedPackets([], raw.telemetryEvents).lifecycle;
+  assert.equal(model.events.length, lines.length);
+  assert.equal(model.errors.length, 2);
+  const limit = model.errors.find(event => event.message.includes('50 register'));
+  assert.equal(limit.message, 'OTA Error: 50 register limit reached for Protocol Converter Node');
+  assert.equal(limit.targets[0].label, 'CCU / unassociated device');
+  assert.equal(model.events.find(event => event.tag === 'otaCache').nodeAddress, null);
+  assert.equal(model.events.find(event => event.tag === 'seqCache').status, 'queue-removed');
+  assert.equal(model.events.find(event => event.tag === 'appalive').metadata.uptimeMinutes, 123);
+  assert.equal(model.events.find(event => event.tag === 'CCU_DOWNLOAD').category, 'download');
+  assert.notEqual(model.events.find(event => event.tag === 'CCU_PCN').status, 'completed');
+  assert.match(ctx.buildLifecycleCsv(model.errors), /50 register limit reached/);
+});
+
+test('timeout checks, cache cleanup and historical alerts are not failed OTA or live reboots', () => {
+  const ctx = loadDecoder();
+  const raw = ctx.extractMessagesFromInput([
+    lifecycleLine('OTA_PROCESS', 'OTA timeout check is running'),
+    lifecycleLine('OTA_PROCESS', 'stopOtaUpdateTimeoutTimer'),
+    lifecycleLine('seqCache', 'Shared preferences sequence cleared successfully'),
+    lifecycleLine('CCU_ALERTS', '{"historical":"Node: 3201 Device Rebooted"}'),
+    lifecycleLine('OTA_PROCESS', 'Error parsing node reboot message: missing reboot data'),
+    lifecycleLine('OTA_PROCESS', 'Node: 3201 Device :FIRMWARE_DEVICE_SMART_NODE Device Rebooted')
+  ].join('\n'));
+  const model = ctx.buildSessionFromDecodedPackets([], raw.telemetryEvents).lifecycle;
+  assert.equal(model.errors.length, 1);
+  assert.equal(model.events.filter(event => event.category === 'reboot' && event.status === 'observed').length, 1);
+  assert.equal(model.events.some(event => event.tag === 'CCU_ALERTS'), false);
+});
+
+test('sequence metadata survives interleaved threads, streaming boundaries and truncated EOF', async () => {
+  const ctx = loadDecoder();
+  const header = [
+    lifecycleLine('CCU_SERIAL', '"lwMeshAddress" : 3201,'),
+    lifecycleLine('CCU_SERIAL', '"messageType" : "CCU_TO_CM_OVER_USB_SEQUENCE_METADATA",'),
+    lifecycleLine('CCU_SERIAL', '"lengthInBytes" : 2262,'),
+    lifecycleLine('CCU_SERIAL', '"name" : [69, 78, 86, 0],'),
+    lifecycleLine('CCU_SERIAL', '[71, 129, 12, 0, 0, 109, 0, 0, 0]', '20:00:00.100', 8888),
+    lifecycleLine('CCU_SERIAL', '"sequenceId" : 65535,'),
+    lifecycleLine('CCU_SERIAL', `"signature" : [${Array(32).fill(205).join(',')}],`),
+    lifecycleLine('CCU_SERIAL', '"slaveId" : 100'),
+    lifecycleLine('CCU_SERIAL', '"lwMeshAddress" : 3203,', '20:00:00.200'),
+    lifecycleLine('CCU_SERIAL', '"messageType" : "CCU_TO_CM_OVER_USB_SEQUENCE_METADATA",', '20:00:00.200'),
+    lifecycleLine('CCU_SERIAL', '"lengthInBytes" : 10,', '20:00:00.200')
+  ];
+  const text = 'x'.repeat(4 * 1024 * 1024 - 260) + '\n' + header.join('\n');
+  const paste = ctx.extractMessagesFromInput(text);
+  const metadata = paste.telemetryEvents.filter(event => event.kind === 'lifecycle' && event.metadata);
+  assert.equal(metadata.length, 2);
+  assert.equal(metadata[0].nodeAddress, 3201);
+  assert.equal(metadata[0].slaveId, 100);
+  assert.equal(metadata[0].metadata.name, 'ENV');
+  assert.equal(metadata[0].metadata.signature, 'cd'.repeat(32));
+  assert.equal(metadata[0].metadata.incomplete, false);
+  assert.equal(metadata[1].metadata.incomplete, true);
+  assert.equal(metadata[1].nodeAddress, 3203);
+  assert.equal(paste.length, 1, 'metadata arrays do not become spurious PCN packets');
+  const fallback = [], scanCtx = {};
+  text.split('\n').forEach((line, index) => {
+    const event = ctx.parseLogcatTelemetryLine(line, index + 1, scanCtx);
+    if (event) fallback.push(event);
+    else ctx.parseLogcatLineFast(line, index + 1, scanCtx);
+  });
+  assert.equal(JSON.stringify(fallback), JSON.stringify(paste.telemetryEvents));
+  const start = source.indexOf('const LOG_WORKER_SRC =');
+  vm.runInContext(source.slice(start, source.indexOf('\nasync function scanInBackground', start)), ctx);
+  for (const input of [{ text }, { file: new Blob([text]) }]) {
+    const messages = [];
+    const worker = vm.createContext({ TextDecoder, performance, self: { postMessage: message => messages.push(message) } });
+    vm.runInContext(vm.runInContext('LOG_WORKER_SRC', ctx), worker);
+    await worker.self.onmessage({ data: input });
+    const result = messages.find(message => message.type === 'done');
+    assert.ok(result);
+    assert.equal(JSON.stringify(result.telemetryEvents), JSON.stringify(paste.telemetryEvents));
+    assert.equal(result.packets.length, paste.length);
+  }
+});
+
+test('malformed metadata and sequence apply structures surface explicit parser errors', () => {
+  const ctx = loadDecoder();
+  const scanCtx = {};
+  const event = ctx.parseLogcatTelemetryLine(lifecycleLine('CCU_SERIAL',
+    '"messageType" : "CCU_TO_CM_OVER_USB_SEQUENCE_METADATA",'), 1, scanCtx);
+  ctx.parseLogcatTelemetryLine(lifecycleLine('CCU_SERIAL', '"signature" : [1, 999],'), 2, scanCtx);
+  assert.match(event.metadata.warning, /Invalid signature/);
+  assert.equal(event.metadata.incomplete, true);
+  ctx.parseLogcatTelemetryLine(lifecycleLine('CCU_SERIAL', '}'), 3, scanCtx);
+  ctx.parseLogcatTelemetryLine(lifecycleLine('CCU_SERIAL', '"name" : [88],'), 4, scanCtx);
+  assert.equal(event.metadata.name, undefined, 'a closed incomplete metadata block cannot consume another message');
+  for (const body of ['{broken', '{"appliedData":null}', '{"appliedData":{"appliedData":[{"entitiesAdded":{},"entitiesRemoved":[]}]}}']) {
+    const applied = ctx.parseLogcatTelemetryLine(lifecycleLine('CCU_SEQUENCE_APPLY',
+      'Handle entitiesApplied jsonObject: ' + body), 3, {});
+    assert.equal(applied.status, 'error');
+    assert.match(applied.metadata.warning, /Malformed entitiesApplied JSON/);
+  }
+});
+
+test('device references distinguish same-slave PCN modules and Connect Nodes in lifecycle events', () => {
+  const ctx = loadDecoder();
+  const module = pcnModuleEvidence(3201, 2, 400);
+  const direct = '@00000000-0000-0000-0000-000000000500';
+  const raw = ctx.extractMessagesFromInput([
+    ...module.lines,
+    lifecycleLine('Room_DB', `HayStackEntity(allEntries={${direct}={id:${direct} addr:"3202" domainName:"connectNodeDevice"}})`),
+    lifecycleLine('CCU_LOW_CODE', 'Is Alive? false For device id: @00000000-0000-0000-0000-000000000401'),
+    lifecycleLine('CONNECT_NODE', `Delivery time updated for device ${direct}`),
+    lifecycleLine('OTA_PROCESS', 'PcnConnectNode: 3201 Device :FIRMWARE_DEVICE_CONNECT_MODULE Server Id 2 Device Rebooted')
+  ].join('\n'));
+  const model = ctx.buildSessionFromDecodedPackets([], raw.telemetryEvents).lifecycle;
+  const moduleEvent = model.events.find(event => event.tag === 'CCU_LOW_CODE');
+  assert.match(moduleEvent.targets[0].label, /PCN 3201 Connect Module 2/);
+  const nodeEvent = model.events.find(event => event.tag === 'CONNECT_NODE');
+  assert.match(nodeEvent.targets[0].label, /Connect Node 3202/);
+  assert.notEqual(moduleEvent.targets[0].nodeAddress, nodeEvent.targets[0].nodeAddress);
+  const reboot = model.events.find(event => event.category === 'reboot');
+  assert.equal(reboot.nodeAddress, 3201);
+  assert.match(reboot.targets[0].source, /server ID may be OTA context/);
+});
+
+test('equipment recreation is linked only with logged same-zone/model or same-device/model evidence', () => {
+  const ctx = loadDecoder();
+  const room = '@00000000-0000-0000-0000-000000000600';
+  const oldDevice = '@00000000-0000-0000-0000-000000000601';
+  const newDevice = '@00000000-0000-0000-0000-000000000602';
+  const roomLine = lifecycleLine('Room_DB', `HayStackEntity(allEntries={${room}={id:${room} room dis:"11_SNv2_PCN"}})`);
+  const deviceLine = id => lifecycleLine('Room_DB',
+    `HayStackEntity(allEntries={${id}={id:${id} addr:"3201" domainName:"pcnDevice" roomRef:"${room}" pcn}})`);
+  const raw = ctx.extractMessagesFromInput([
+    roomLine, deviceLine(oldDevice), deviceLine(newDevice),
+    lifecycleLine('CCU_SEQUENCE_APPLY', `Deleted existing equip for deviceId: ${oldDevice.slice(1)} with model: abc123`, '20:01:00.000'),
+    lifecycleLine('CCU_SEQUENCE_APPLY', `Created equip: abc123 v0.0.1 name: accontroller for deviceId: ${newDevice.slice(1)}`, '20:02:00.000'),
+    lifecycleLine('CCU_SEQUENCE_APPLY', `Created equip: def456 v0.0.1 name: different for deviceId: ${newDevice.slice(1)}`, '20:03:00.000')
+  ].join('\n'));
+  const events = ctx.buildSessionFromDecodedPackets([], raw.telemetryEvents).lifecycle.events;
+  assert.equal(events[0].status, 'removed');
+  assert.equal(events[1].status, 're-paired');
+  assert.equal(events[1].metadata.repairEvidence, 'Same logged zone and model');
+  assert.equal(events[1].metadata.previousDeviceRefs[0], oldDevice);
+  assert.match(events[1].targets[0].label, /11_SNv2_PCN/);
+  assert.equal(events[2].status, 'added');
+});
+
+test('nested sequence apply tracks explicit added/removed IDs and links shared sequence downloads', () => {
+  const ctx = loadDecoder();
+  const evidence = pcnModuleEvidence(3201, 2, 700);
+  const id = '00000000-0000-0000-0000-000000000700', seqId = '00000000-0000-0000-0000-000000000799';
+  const appliedData = JSON.stringify({ appliedData: [{ finalEntities: [id], entitiesRemoved: [], entitiesAdded: [id] }], seqId });
+  const raw = ctx.extractMessagesFromInput([
+    ...evidence.lines,
+    lifecycleLine('CCU_SEQUENCE_APPLY', 'Handle entitiesApplied jsonObject: ' + JSON.stringify({ appliedData })),
+    lifecycleLine('CCU_DOWNLOAD', `Starting download of file https://updates.example/file?seqId=${seqId}`)
+  ].join('\n'));
+  const model = ctx.buildSessionFromDecodedPackets([], raw.telemetryEvents).lifecycle;
+  assert.equal(model.events.find(event => event.category === 'equipment').status, 'added');
+  assert.match(model.events.find(event => event.category === 'download').targets[0].label, /PCN 3201/);
+  assert.match(model.events.find(event => event.category === 'download').targets[0].source, /Shared logged sequence ID/);
+});
+
+test('uptime and lifecycle events are chronological and duplicate overlap does not create false resets', () => {
+  const ctx = loadDecoder();
+  const first = lifecycleLine('appalive', 'Running for 100 minutes', '20:00:00.000');
+  const second = lifecycleLine('appalive', 'Running for 110 minutes', '20:10:00.000');
+  const reset = lifecycleLine('appalive', 'Running for 2 minutes', '20:20:00.000');
+  const raw = ctx.extractMessagesFromInput([first, second, first, reset].join('\n'));
+  const model = ctx.buildSessionFromDecodedPackets([], raw.telemetryEvents).lifecycle;
+  assert.equal(model.duplicateCount, 1);
+  assert.equal(model.events.filter(event => event.status === 'warning').length, 1);
+  assert.match(model.events.find(event => event.status === 'warning').message, /CCU app uptime reset.*Not a device reboot/);
+  assert.deepEqual(Array.from(model.events, event => event.timestamp), [
+    '06-Dec 20:00:00.000', '06-Dec 20:10:00.000', '06-Dec 20:20:00.000', '06-Dec 20:20:00.000'
+  ]);
+});
+
+test('coverage reports sequence response gaps independently of continued diagnostics and deduplicates frames', () => {
+  const ctx = loadDecoder();
+  const read = request(ctx, 'READ_SEQUENCE_REG_INFO', 40000, 2, 2);
+  const next = request(ctx, 'READ_SEQUENCE_REG_INFO', 40000, 4, 2);
+  const diag = request(ctx, 'READ_DIAGNOSTIC_INFO', 60600, 47, 2);
+  const lines = [
+    log(read, 'sendRequestAndLockComm READ_SEQUENCE_REG_INFO'),
+    log(frame(ctx, [2, 3, 4, ...floats([10])]), 'handleModbusResponse :', '150'),
+    log(next, 'sendRequestAndLockComm READ_SEQUENCE_REG_INFO', '200'),
+    log(next, 'sendRequestAndLockComm READ_SEQUENCE_REG_INFO', '300'),
+    log(diag, 'sendRequestAndLockComm READ_DIAGNOSTIC_INFO', '400'),
+    log(frame(ctx, [2, 4, 94, ...Array(94).fill(0)]), 'handleModbusResponse :', '450'),
+    log(next, 'sendRequestAndLockComm READ_SEQUENCE_REG_INFO', '300')
+  ];
+  const raw = ctx.extractMessagesFromInput(lines.join('\n'));
+  const model = ctx.buildSessionFromDecodedPackets(Array.from(raw, packet => ctx.decodeSinglePacket(packet)), raw.telemetryEvents).lifecycle;
+  const sequence = model.coverage.find(group => group.operation === 'READ_SEQUENCE_REG_INFO');
+  const diagnostic = model.coverage.find(group => group.operation === 'READ_DIAGNOSTIC_INFO');
+  assert.equal(sequence.requestCount, 3);
+  assert.equal(sequence.responseCount, 1);
+  assert.equal(sequence.requestOnlyStreak, 2);
+  assert.equal(sequence.count, 4);
+  assert.equal(sequence.lastValidResponse, '06-Dec 20:00:00.150');
+  assert.equal(diagnostic.lastValidResponse, '06-Dec 20:00:00.450');
+  assert.equal(diagnostic.requestOnlyStreak, 0);
+  assert.match(model.events.find(event => event.category === 'coverage').message, /Other operation responses do not recover these values/);
+});
+
+test('valid operation-inferred responses are counted without claiming a matched request', () => {
+  const ctx = loadDecoder();
+  const raw = ctx.extractMessagesFromInput([
+    lifecycleLine('CCU_SERIAL_CONNECT', 'Point Info: @point, 2, 40000', '20:00:00.100'),
+    log(frame(ctx, [2, 3, 4, ...floats([10])]), 'handleModbusResponse :', '150'),
+    lifecycleLine('CCU_SERIAL_CONNECT', 'READ_SEQUENCE_REG_INFO response received', '20:00:00.151'),
+    log(request(ctx, 'READ_SEQUENCE_REG_INFO', 40000, 2, 2), 'sendRequestAndLockComm READ_SEQUENCE_REG_INFO', '200')
+  ].join('\n'));
+  const decoded = Array.from(raw, packet => ctx.decodeSinglePacket(packet));
+  assert.equal(decoded[0].connect.valid, true);
+  assert.equal(decoded[0].connect.matched, false);
+  const coverage = ctx.buildSessionFromDecodedPackets(decoded, raw.telemetryEvents).lifecycle.coverage[0];
+  assert.equal(coverage.responseCount, 1);
+  assert.equal(coverage.inferredResponseCount, 1);
+  assert.equal(coverage.requestOnlyStreak, 1);
+});
+
+test('explicit Connect lock timeouts mark requests and late responses as communication issues', () => {
+  const ctx = loadDecoder();
+  const read = request(ctx, 'READ_SEQUENCE_REG_INFO', 40000, 2, 2);
+  const raw = ctx.extractMessagesFromInput([
+    log(read, 'sendRequestAndLockComm READ_SEQUENCE_REG_INFO'),
+    lifecycleLine('CCU_SERIAL_CONNECT', 'CommLock lock :ConnectModbusSerialComm 8'),
+    lifecycleLine('CCU_SERIAL_CONNECT', 'CommLock Timeout :ConnectModbusSerialComm 8', '20:00:01.200'),
+    log(frame(ctx, [2, 3, 4, ...floats([10])]), 'handleModbusResponse :').replace('20:00:00.100', '20:00:01.300'),
+    lifecycleLine('CCU_SERIAL_CONNECT', 'READ_SEQUENCE_REG_INFO response received SerialMessage [slaveId=2]', '20:00:01.310')
+  ].join('\n'));
+  const decoded = Array.from(raw, packet => ctx.decodeSinglePacket(packet));
+  assert.equal(decoded.length, 2);
+  assert.equal(decoded[0].connect.timeout.elapsedMs, 1100);
+  assert.equal(ctx.summarizeConnectTransaction([decoded[0]]).status, 'Request timed out');
+  assert.equal(decoded[1].connect.matched, false);
+  assert.equal(decoded[1].connect.valid, true, 'communication anomalies do not invalidate properly decoded bytes');
+  assert.equal(decoded[1].connect.previousRequest.timedOut, true);
+  assert.ok(decoded[1].fields.some(field => field.name === 'communicationStatus'));
+  const session = ctx.buildSessionFromDecodedPackets(decoded, raw.telemetryEvents);
+  const unmatched = session.devicesMap.get('connect:2').snapshots[1].transaction;
+  assert.equal(unmatched.status, 'Unmatched response');
+  assert.equal(unmatched.communicationWarning, true);
+  const coverage = session.lifecycle.coverage[0];
+  assert.equal(coverage.timeoutCount, 1);
+  assert.equal(coverage.matchedResponseCount, 0);
+  assert.equal(coverage.unmatchedResponseCount, 1);
+  assert.equal(coverage.requestOnlyStreak, 1, 'inferred/late responses do not clear unanswered request streaks');
+  assert.equal(coverage.lastTimeout, '06-Dec 20:00:01.200');
+  const events = session.lifecycle.events;
+  assert.equal(events.filter(event => event.metadata.communicationIssue === 'timeout').length, 1);
+  const late = events.find(event => event.metadata.communicationIssue === 'late-response');
+  assert.match(late.message, /Potential communication issue/);
+  assert.deepEqual(Array.from(late.targets[0].deviceKeys), ['connect:2']);
+  const timeout = events.find(event => event.metadata.communicationIssue === 'timeout');
+  assert.equal(timeout.status, 'error');
+  assert.deepEqual(Array.from(timeout.targets[0].deviceKeys), ['connect:2']);
+  assert.match(ctx.buildLifecycleCsv([timeout, late]), /communication lock timed out/);
+});
+
+test('inferred responses remain visible but are flagged rather than counted as solicited transactions', () => {
+  const ctx = loadDecoder();
+  const raw = ctx.extractMessagesFromInput([
+    log(request(ctx, 'READ_SEQUENCE_REG_INFO', 40000, 2, 2), 'sendRequestAndLockComm READ_SEQUENCE_REG_INFO'),
+    log(frame(ctx, [2, 3, 4, ...floats([1])]), 'handleModbusResponse :', '150'),
+    log(request(ctx, 'READ_SEQUENCE_REG_INFO', 40000, 2, 2), 'sendRequestAndLockComm READ_SEQUENCE_REG_INFO', '200'),
+    log(frame(ctx, [2, 3, 4, ...floats([2])]), 'handleModbusResponse :').replace('20:00:00.100', '20:00:02.500'),
+    lifecycleLine('CCU_SERIAL_CONNECT', 'READ_SEQUENCE_REG_INFO response received SerialMessage [slaveId=2]', '20:00:02.510')
+  ].join('\n'));
+  const decoded = Array.from(raw, packet => ctx.decodeSinglePacket(packet));
+  const model = ctx.buildSessionFromDecodedPackets(decoded, raw.telemetryEvents).lifecycle;
+  const coverage = model.coverage[0];
+  assert.equal(coverage.requestCount, 2);
+  assert.equal(coverage.responseCount, 2);
+  assert.equal(coverage.matchedResponseCount, 1);
+  assert.equal(coverage.inferredResponseCount, 1);
+  assert.equal(coverage.unmatchedResponseCount, 1);
+  assert.equal(coverage.timeoutCount, 0, 'elapsed time without explicit timeout log does not count as a confirmed lock timeout');
+  assert.equal(coverage.requestOnlyStreak, 1);
+  assert.ok(model.events.some(event => event.metadata.communicationIssue === 'late-response'));
+});
+
+test('response-only operation reports and timeout-only logs are retained without invented requests or slaves', () => {
+  const ctx = loadDecoder();
+  const raw = ctx.extractMessagesFromInput([
+    lifecycleLine('CCU_SERIAL_CONNECT', 'CommLock Timeout :ConnectModbusSerialComm 8', '20:00:01.200'),
+    lifecycleLine('CCU_SERIAL_CONNECT', 'READ_SEQUENCE_REG_INFO response received SerialMessage [slaveId=2]', '20:00:02.000'),
+    lifecycleLine('CCU_SERIAL_CONNECT', 'OTA timeout check is running', '20:00:03.000')
+  ].join('\n'));
+  assert.equal(raw.length, 0);
+  assert.equal(raw.telemetryEvents.length, 2);
+  const model = ctx.buildSessionFromDecodedPackets([], raw.telemetryEvents).lifecycle;
+  assert.equal(model.events[0].metadata.slaveId, null);
+  assert.equal(model.events[0].metadata.operation, 'READ_SEQUENCE_REG_INFO');
+  assert.equal(model.events[1].metadata.communicationIssue, 'response-without-request');
+  assert.match(model.events[1].message, /device-initiated traffic is not proven/);
+  assert.equal(model.events[1].metadata.slaveId, 2);
+  assert.equal(model.coverage.length, 0);
+});
+
+test('healthy Connect responses do not generate communication issues and timeout association requires the sending thread', () => {
+  const ctx = loadDecoder();
+  const raw = ctx.extractMessagesFromInput([
+    log(request(ctx, 'READ_SEQUENCE_REG_INFO', 40000, 2, 2), 'sendRequestAndLockComm READ_SEQUENCE_REG_INFO'),
+    log(frame(ctx, [2, 3, 4, ...floats([10])]), 'handleModbusResponse :', '150'),
+    lifecycleLine('CCU_SERIAL_CONNECT', 'READ_SEQUENCE_REG_INFO response received SerialMessage [slaveId=2]', '20:00:00.160'),
+    lifecycleLine('CCU_SERIAL_CONNECT', 'CommLock Timeout :ConnectModbusSerialComm 8', '20:00:01.200', 9999)
+  ].join('\n'));
+  const decoded = Array.from(raw, packet => ctx.decodeSinglePacket(packet));
+  assert.equal(decoded[0].connect.timeout, undefined);
+  const model = ctx.buildSessionFromDecodedPackets(decoded, raw.telemetryEvents).lifecycle;
+  assert.equal(model.coverage[0].matchedResponseCount, 1);
+  assert.equal(model.coverage[0].unmatchedResponseCount, 0);
+  assert.equal(model.coverage[0].timeoutCount, 0);
+  assert.equal(model.events.filter(event => event.metadata.communicationIssue).length, 1);
+  assert.equal(model.events.find(event => event.metadata.communicationIssue).metadata.requestLine, undefined);
+});
+
+test('duplicate communication evidence is collapsed and wrong-slave responses cannot satisfy a request', () => {
+  const ctx = loadDecoder();
+  const timeout = lifecycleLine('CCU_SERIAL_CONNECT', 'CommLock Timeout :ConnectModbusSerialComm 8', '20:00:01.200');
+  const batch = [
+    log(request(ctx, 'READ_SEQUENCE_REG_INFO', 40000, 2, 2), 'sendRequestAndLockComm READ_SEQUENCE_REG_INFO'),
+    timeout,
+    log(frame(ctx, [3, 3, 4, ...floats([10])]), 'handleModbusResponse :').replace('20:00:00.100', '20:00:01.300')
+  ];
+  const raw = ctx.extractMessagesFromInput([...batch, ...batch].join('\n'));
+  const decoded = Array.from(raw, packet => ctx.decodeSinglePacket(packet));
+  const model = ctx.buildSessionFromDecodedPackets(decoded, raw.telemetryEvents).lifecycle;
+  const slave2 = model.coverage.find(group => group.deviceKey === 'connect:2');
+  const slave3 = model.coverage.find(group => group.deviceKey === 'connect:3');
+  assert.equal(slave2.timeoutCount, 1);
+  assert.equal(slave2.matchedResponseCount, 0);
+  assert.equal(slave3.unmatchedResponseCount, 1);
+  assert.equal(model.events.filter(event => event.metadata.communicationIssue === 'timeout').length, 1);
+  assert.equal(model.events.filter(event => event.metadata.communicationIssue === 'response-without-request').length, 1);
+  assert.equal(model.events.find(event => event.metadata.communicationIssue === 'timeout').duplicateCount, 2);
+});
+
+test('worker, paste and fallback agree on timeouts and unrequested response reports across log chunks', async () => {
+  const ctx = loadDecoder();
+  const requestLine = log(request(ctx, 'READ_SEQUENCE_REG_INFO', 40000, 2, 2), 'sendRequestAndLockComm READ_SEQUENCE_REG_INFO');
+  const text = requestLine + '\n' + 'x'.repeat(4 * 1024 * 1024) + '\n' + [
+    lifecycleLine('CCU_SERIAL_CONNECT', 'CommLock Timeout :ConnectModbusSerialComm 8', '20:00:01.200'),
+    log(frame(ctx, [2, 3, 4, ...floats([10])]), 'handleModbusResponse :').replace('20:00:00.100', '20:00:01.300'),
+    lifecycleLine('CCU_SERIAL_CONNECT', 'READ_SEQUENCE_REG_INFO response received SerialMessage [slaveId=2]', '20:00:01.310'),
+    lifecycleLine('CCU_SERIAL_CONNECT', 'READ_DIAGNOSTIC_INFO response received SerialMessage [slaveId=2]', '20:00:03.000')
+  ].join('\n');
+  const paste = ctx.extractMessagesFromInput(text);
+  const start = source.indexOf('const LOG_WORKER_SRC =');
+  vm.runInContext(source.slice(start, source.indexOf('\nasync function scanInBackground', start)), ctx);
+  for (const input of [{ text }, { file: new Blob([text]) }]) {
+    const messages = [];
+    const worker = vm.createContext({ TextDecoder, performance, self: { postMessage: message => messages.push(message) } });
+    vm.runInContext(vm.runInContext('LOG_WORKER_SRC', ctx), worker);
+    await worker.self.onmessage({ data: input });
+    const result = messages.find(message => message.type === 'done');
+    assert.ok(result);
+    assert.equal(JSON.stringify(result.telemetryEvents), JSON.stringify(paste.telemetryEvents));
+    assert.deepEqual(JSON.parse(JSON.stringify(result.packets)), JSON.parse(JSON.stringify(Array.from(paste))));
+  }
+  const scanStart = source.indexOf('async function scanInBackground');
+  vm.runInContext(source.slice(scanStart, source.indexOf('\n// --- Protobuf Low-Level', scanStart)), ctx);
+  ctx.Blob = Blob;
+  ctx.URL = { createObjectURL: () => 'fallback', revokeObjectURL() {} };
+  ctx.Worker = class { constructor() { throw new Error('Worker unavailable for fallback regression'); } };
+  const fallback = await ctx.scanInBackground({ file: new Blob([text]) }, () => {});
+  assert.equal(JSON.stringify(fallback.telemetryEvents), JSON.stringify(paste.telemetryEvents));
+  assert.deepEqual(JSON.parse(JSON.stringify(fallback.packets)), JSON.parse(JSON.stringify(Array.from(paste))));
+});
+
+test('point identity remapping resets register comparisons and emits a sequence change', () => {
+  const ctx = loadDecoder();
+  const decoded = manyTransactions(ctx, [
+    { op: 'READ_SEQUENCE_REG_INFO', start: 40000, count: 2, data: floats([10]), slave: 2 },
+    { op: 'READ_SEQUENCE_REG_INFO', start: 40000, count: 2, data: floats([99]), slave: 2 }
+  ]);
+  decoded[1].connect.values[0].pointId = '@old';
+  decoded[3].connect.values[0].pointId = '@new';
+  const session = ctx.buildSessionFromDecodedPackets(decoded);
+  const comparison = session.devicesMap.get('connect:2').snapshots[1].connectComparison;
+  assert.equal(comparison.remappedCount, 1);
+  assert.equal(comparison.changes.length, 0);
+  assert.match(ctx.formatConnectComparison(comparison), /baseline reset/);
+  assert.equal(session.lifecycle.events.some(event => event.message.includes('point mapping(s) changed')), true);
+});
+
+test('reboot writes retain RTU packets and distinguish request, acknowledgement and observed reboot', () => {
+  const ctx = loadDecoder();
+  const req = request(ctx, 'CONNECT_MODULE_REBOOT_WRITE', 60000, 1, 2, [0x72, 0xD1]);
+  const raw = ctx.extractMessagesFromInput([
+    log(req, 'sendRequestAndLockComm CONNECT_MODULE_REBOOT_WRITE'),
+    log(frame(ctx, req.slice(0, 6)), 'handleModbusResponse :', '150'),
+    lifecycleLine('OTA_PROCESS', 'Node: 3202 Device :FIRMWARE_DEVICE_CONNECT_NODE Device Rebooted', '20:01:00.000')
+  ].join('\n'));
+  assert.equal(raw.length, 2);
+  const events = ctx.buildSessionFromDecodedPackets(Array.from(raw, packet => ctx.decodeSinglePacket(packet)), raw.telemetryEvents).lifecycle.events;
+  assert.deepEqual(Array.from(events.filter(event => event.category === 'reboot'), event => event.status), ['requested', 'acknowledged', 'observed']);
+});
+
+test('lifecycle filters isolate targets, combine event types and include exact time boundaries', () => {
+  const ctx = loadDecoder();
+  const raw = ctx.extractMessagesFromInput([
+    lifecycleLine('OTA_PROCESS', 'Node: 3201 Device Rebooted', '20:00:00.000'),
+    lifecycleLine('OTA_PROCESS', 'Node: 3202 Device Rebooted', '20:01:00.000'),
+    lifecycleLine('CCU_OTA_PROCESS', 'OTA Error: 50 register limit reached for Protocol Converter Node', '20:02:00.000')
+  ].join('\n'));
+  const model = ctx.buildSessionFromDecodedPackets([], raw.telemetryEvents).lifecycle;
+  const start = ctx.parseTimestampMs('06-Dec 20:01:00.000'), end = ctx.parseTimestampMs('06-Dec 20:02:00.000');
+  assert.equal(ctx.filterLifecycleEvents(model.events, { start, end }).length, 2);
+  assert.equal(ctx.filterLifecycleEvents(model.events, { categories: ['reboot'] }).length, 2);
+  assert.equal(ctx.filterLifecycleEvents(model.events, { categories: [] }).length, 0);
+  assert.equal(ctx.filterLifecycleEvents(model.events, { targetLabel: 'Node 3202' }).length, 1);
+  assert.equal(ctx.filterLifecycleEvents(model.events, { errorsOnly: true, query: '50 register' }).length, 1);
+  assert.equal(model.errors.length, 1, 'ordinary filters do not erase the global error list');
+  assert.equal(model.events.length, 3);
+});
+
+test('PCN sequence diagnostic changes and counter resets stay under their RF parent/slave', () => {
+  const ctx = loadDecoder();
+  const makePacket = (seq, runCount, status, errorCode, crc = 'match') => ({
+    seq, timestamp: `06-Dec 20:00:0${seq}.000`, lineNumber: seq, nodeAddress: 3201,
+    crcVerification: { status: crc }, protoSummary: { entries: [
+      { slaveID: 2, seqRunCount: runCount, seqStatus: status, seqErrorCode: errorCode, isConnected: true },
+      { slaveID: 0, seqRunCount: 0, seqStatus: 0, seqErrorCode: 0 }
+    ] }
+  });
+  const session = { packets: [makePacket(1, 10, 0, 0), makePacket(2, 12, 1, 5),
+    makePacket(3, 1, 1, 0), makePacket(4, 0, 1, 9, 'mismatch')], devicesMap: new Map() };
+  const model = ctx.buildLifecycleModel(session, []);
+  assert.equal(model.events.length, 4);
+  assert.equal(model.errors.length, 1);
+  const reset = model.events.find(event => event.status === 'warning');
+  assert.match(reset.message, /PCN sequence run counter reset: 12.*1.*not proof of reboot/);
+  assert.equal(reset.targets[0].label, 'PCN 3201 / Modbus slave 2');
+  assert.equal(model.events.some(event => event.targets[0].label.includes('slave 0')), false);
+});
+
+test('PCN transmitted sequence metadata records explicit previous-to-current changes', () => {
+  const ctx = loadDecoder();
+  const event = (name, length, signature, timestamp, lineNumber) => ({
+    kind: 'lifecycle', category: 'sequence', status: 'requested', tag: 'CCU_SERIAL', timestamp,
+    lineNumber, nodeAddress: 3201, slaveId: 100, deviceRefs: [], message: 'SEQUENCE_METADATA',
+    metadata: { name, lengthInBytes: length, signature, incomplete: false }
+  });
+  const model = ctx.buildLifecycleModel({ packets: [], devicesMap: new Map() }, [
+    event('PCN_v6', 2262, 'old', '06-Dec 20:00:00.000', 1),
+    event('PCN_v7', 2177, 'new', '06-Dec 20:01:00.000', 2)
+  ]);
+  assert.equal(model.events[1].metadata.changes.length, 3);
+  assert.equal(model.events[1].metadata.changes.find(change => change.field === 'name').previous, 'PCN_v6');
+  assert.equal(model.events[1].metadata.previousMetadataLine, 1);
+});
+
+test('simultaneous sequence metadata for different nodes is not collapsed as duplicate evidence', () => {
+  const ctx = loadDecoder(), scanCtx = {};
+  const events = [];
+  for (const [address, thread] of [[3201, 1111], [3203, 2222]]) {
+    for (const body of [`"lwMeshAddress" : ${address},`,
+      '"messageType" : "CCU_TO_CM_OVER_USB_SEQUENCE_METADATA",', '"lengthInBytes" : 10,']) {
+      const event = ctx.parseLogcatTelemetryLine(lifecycleLine('CCU_SERIAL', body, '20:00:00.000', thread), events.length + 1, scanCtx);
+      if (event) events.push(event);
+    }
+  }
+  const model = ctx.buildSessionFromDecodedPackets([], events).lifecycle;
+  assert.equal(model.events.length, 2);
+  assert.deepEqual(Array.from(model.events, event => event.nodeAddress), [3201, 3203]);
+  const validation = ctx.parseLogcatTelemetryLine(lifecycleLine('OTA_PROCESS',
+    '[VALIDATION] Found sequence update in cache, addresses: [3201, 3203]'), 20, {});
+  const grouped = ctx.buildSessionFromDecodedPackets([], [validation]).lifecycle.events[0];
+  assert.deepEqual(Array.from(grouped.targets, target => target.nodeAddress), [3201, 3203]);
+  const online = ctx.parseLogcatTelemetryLine(lifecycleLine('OTA_PROCESS',
+    'server Id is 100 and Is Device Online for address 3201 ? true'), 21, {});
+  assert.equal(online.slaveId, 100);
+});
+
 function frame(ctx, data) {
   const crc = ctx.calculateModbusCrc(data);
   return [...data, crc & 255, crc >> 8];
@@ -69,6 +561,102 @@ test('Connect transaction operation filters support all, one, multiple and no ty
   assert.deepEqual(ctx.filterConnectTransactions(snapshots,
     new Set(['READ_DIAGNOSTIC_INFO', 'CONNECT_NODE_WRITE']), true).map(s => s.index), [2]);
   assert.equal(snapshots.length, 3);
+});
+
+test('worker and fallback progress report separate PCN and Connect counts for files and pasted logs', async () => {
+  const ctx = loadDecoder();
+  const pcn = '12-06 20:00:00.010 1546 2331 I CCU_SERIAL: [110, 129, 12, 40, 2, 2, 64, 156, 65, 156]';
+  const text = [pcn, 'x'.repeat(4 * 1024 * 1024),
+    log(request(ctx, 'READ_SEQUENCE_REG_INFO', 40000, 2, 2), 'sendRequestAndLockComm READ_SEQUENCE_REG_INFO'),
+    log(frame(ctx, [2, 3, 4, ...floats([10])]), 'handleModbusResponse :', '150')].join('\n');
+  const start = source.indexOf('const LOG_WORKER_SRC =');
+  vm.runInContext(source.slice(start, source.indexOf('\nasync function scanInBackground', start)), ctx);
+  for (const input of [{ text }, { file: new Blob([text]) }]) {
+    const messages = [];
+    const worker = vm.createContext({ TextDecoder, performance, self: { postMessage: message => messages.push(message) } });
+    vm.runInContext(vm.runInContext('LOG_WORKER_SRC', ctx), worker);
+    await worker.self.onmessage({ data: input });
+    const progress = messages.filter(message => message.type === 'progress');
+    assert.deepEqual(JSON.parse(JSON.stringify(progress[0].counts)), { pcn: 1, connect: 0 });
+    assert.deepEqual(JSON.parse(JSON.stringify(progress.at(-1).counts)), { pcn: 1, connect: 2 });
+    assert.equal(progress.at(-1).found, 3);
+    assert.equal(progress.at(-1).pct, 100);
+    assert.deepEqual(JSON.parse(JSON.stringify(messages.find(message => message.type === 'done').counts)), { pcn: 1, connect: 2 });
+  }
+  const scanStart = source.indexOf('async function scanInBackground');
+  vm.runInContext(source.slice(scanStart, source.indexOf('\n// --- Protobuf Low-Level', scanStart)), ctx);
+  ctx.Blob = Blob;
+  ctx.URL = { createObjectURL: () => 'test-worker', revokeObjectURL() {} };
+  ctx.Worker = class { constructor() { throw new Error('Worker unavailable for fallback regression'); } };
+  for (const input of [{ text }, { file: new Blob([text]) }]) {
+    const updates = [];
+    const result = await ctx.scanInBackground(input, (pct, lines, found, counts) => updates.push({ pct, lines, found, counts }));
+    assert.deepEqual(JSON.parse(JSON.stringify(result.counts)), { pcn: 1, connect: 2 });
+    assert.equal(updates.at(-1).pct, 100);
+    assert.equal(updates.at(-1).found, result.packets.length);
+    assert.deepEqual(JSON.parse(JSON.stringify(updates.at(-1).counts)), { pcn: 1, connect: 2 });
+  }
+  assert.equal(ctx.formatScanMessageCounts({ pcn: 1, connect: 2 }), '1 PCN msgs • 2 Connect Modbus msgs');
+});
+
+test('replacement file uploads clear stale state, reveal progress and ignore superseded scans', async () => {
+  const ctx = loadDecoder();
+  const classList = () => {
+    const values = new Set(['collapsed']);
+    return { add: value => values.add(value), remove: value => values.delete(value),
+      contains: value => values.has(value), toggle(value, force) {
+        if (force) values.add(value); else values.delete(value);
+      } };
+  };
+  for (const name of ['decodedWorkspace', 'devicesCard', 'revisionsCard', 'pcnSettingsCard',
+    'correlatedCard', 'headerActions', 'btnToggleInput', 'inputCardBody', 'fileLoadedBanner', 'scanProgressWrap']) {
+    ctx[name] = { classList: classList() };
+  }
+  for (const name of ['badgeMsgCount', 'badgeDetectedMode', 'badgeStatus', 'scanProgressLabel',
+    'scanProgressPct', 'scanProgressFill', 'headerSummaryPill', 'fileBannerName', 'fileBannerStats']) {
+    ctx[name] = { textContent: '', style: {} };
+  }
+  Object.assign(ctx, { modeSelect: { value: 'auto' }, hexInput: { value: 'old text' }, activeScanId: 0,
+    loadedFileMeta: { name: 'old.log' }, currentTelemetryEvents: [{ kind: 'old' }], activeTelemetryModel: { old: true },
+    showToast() {} });
+  vm.runInContext('parsedSession = { old: true }; let activePacketIndex = 0; let currentMsgPage = 0;', ctx);
+  const scans = [];
+  ctx.scanInBackground = (input, progress) => new Promise((resolve, reject) => scans.push({ input, progress, resolve, reject }));
+  ctx.finalizeDecodedSession = (packets, collapse, label) => {
+    ctx.completedFile = label;
+    ctx.inputCardBody.classList.toggle('collapsed', collapse);
+    vm.runInContext('parsedSession = { loaded: true }', ctx);
+  };
+  const start = source.indexOf('async function handleLogFile');
+  vm.runInContext(source.slice(start, source.indexOf('\n}', start) + 2), ctx);
+  const result = { packets: [{ connect: {} }], counts: { pcn: 0, connect: 1 },
+    telemetryEvents: [], lines: 10, elapsedMs: 5 };
+  const first = ctx.handleLogFile({ name: 'first.log', size: 10 });
+  assert.equal(ctx.loadedFileMeta, null);
+  assert.equal(ctx.activeTelemetryModel, null);
+  assert.equal(ctx.currentTelemetryEvents.length, 0);
+  assert.equal(vm.runInContext('parsedSession', ctx), null);
+  assert.equal(ctx.inputCardBody.classList.contains('collapsed'), false);
+  scans[0].resolve(result);
+  await first;
+  assert.equal(ctx.inputCardBody.classList.contains('collapsed'), true);
+  const second = ctx.handleLogFile({ name: 'second.log', size: 20 });
+  assert.equal(ctx.inputCardBody.classList.contains('collapsed'), false);
+  assert.equal(ctx.loadedFileMeta, null);
+  assert.equal(vm.runInContext('parsedSession', ctx), null);
+  scans[1].progress(50, 5, 1, { pcn: 0, connect: 1 });
+  assert.match(ctx.scanProgressPct.textContent, /0 PCN msgs.*1 Connect Modbus msgs/);
+  const third = ctx.handleLogFile({ name: 'third.log', size: 30 });
+  scans[1].progress(99, 9, 1, { pcn: 0, connect: 1 });
+  assert.match(ctx.scanProgressLabel.textContent, /third.log/);
+  scans[1].resolve(result);
+  await second;
+  assert.equal(ctx.loadedFileMeta, null);
+  scans[2].resolve(result);
+  await third;
+  assert.equal(ctx.completedFile, 'third.log');
+  assert.equal(ctx.loadedFileMeta.name, 'third.log');
+  assert.match(ctx.fileBannerStats.textContent, /0 PCN msgs.*1 Connect Modbus msgs/);
 });
 
 function floats(values) {
@@ -995,6 +1583,8 @@ test('all six dashboard graphs share the selected window, including sparse serie
   };
   ctx.document = { getElementById: element, createElement: () => element(Symbol()) };
   ctx.model = telemetryFixture();
+  ctx.model.regSeries[0].shortDis = 'Room <Temperature>';
+  ctx.model.regSeries[0].fullDis = 'Zone Room Temperature';
   ctx.configs = [];
   vm.runInContext(`let activeTelemetryModel = model;
     let chartTimeSelection = { mode: 'duration', duration: 300000 };
@@ -1016,6 +1606,12 @@ test('all six dashboard graphs share the selected window, including sparse serie
     }
   }
   assert.match(element('telemetry-kpi-grid').innerHTML, /1 Diag/);
+  assert.match(html, /#telemetry-summary-table\s+\.col-name\s*\{\s*font-weight:\s*normal;\s*\}/);
+  const summaryHtml = element('telemetry-summary-body').innerHTML;
+  assert.match(summaryHtml, /Room &lt;Temperature&gt;/);
+  assert.match(summaryHtml, /Zone Room Temperature/);
+  assert.doesNotMatch(summaryHtml, /<strong>/);
+  assert.match(summaryHtml, /Slave 100 \(PCN\)/);
   assert.equal(element('chart-time-duration').value, '300000');
   const start = source.indexOf("document.getElementById('chart-time-duration').addEventListener");
   const end = source.indexOf("document.getElementById('btn-export-telemetry-csv').addEventListener", start);
