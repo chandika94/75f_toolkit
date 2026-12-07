@@ -2,7 +2,7 @@
 
 Tool: [pcn_settings_decoder.html](../pcn_settings_decoder.html)
 
-This page decodes CCU logs and single payloads for PCN and Connect Module / Connect Node Modbus traffic. It runs entirely in the browser.
+This page decodes CCU logs and single payloads for PCN (including its configured Connect Modules and external equipment) and Connect Node Modbus traffic. It runs entirely in the browser.
 
 ## Supported functionality
 
@@ -24,7 +24,13 @@ This page decodes CCU logs and single payloads for PCN and Connect Module / Conn
 
 ### Connect log and payload decoding
 
-The device selector separates **PCN RF devices / Connect Modules** (RF node addresses) from **Connect Modbus slaves (Connect Nodes)** (direct RTU slave IDs). A transport address alone does not establish a hardware model. PCN log packets are not auto-classified as RTU merely because their bytes happen to pass a Modbus CRC check.
+The device selector separates **PCN RF devices / connected Modbus slaves** from **Connect Modbus slaves (Connect Nodes)** using logged configuration evidence, not slave numbers. A complete `CONNECTNODE` record containing `connectAddress` and `group` associates a Connect Node address with its RTU slave ID. For example, `connectAddress=3202, group=2` displays **Connect Node 3202 (slave 2)**; the decoder never derives an address by adding an offset to a slave number.
+
+PCN settings and register configurations list Modbus slaves under their parent PCN node. These can be Connect Modules or external equipment; the settings and register lists do not encode that distinction, so the decoder does not infer a type from a slave ID. Slave 100 represents the PCN native device, not an additional Connect Module. The same slave ID can exist on both routes: PCN slave 2 under node 3201 remains separate from Connect Node 3202 / RTU slave 2. Device buttons show the union of slaves seen in logged configuration packets, not necessarily the current configuration.
+
+`CCU_SERIAL_CONNECT` requests and responses are always direct ConnectModbus traffic, not PCN RF packets. A `CONNECT_NODE_WRITE` can nevertheless target a point configured on a PCN Connect Module. When the log explicitly links that point through its equipment and module device to a PCN device, the decoder matches the preceding point write by thread, time, slave ID, register and float value. It then displays the transaction under that PCN as, for example, **PCN 3203 Connect Module 108 (direct write)**. The transaction remains separate from PCN RF messages and shows the direct-channel and acknowledgement caveat; the label identifies the intended target, not a confirmed PCN delivery.
+
+A matching slave ID alone is not enough to associate a direct transaction with a PCN module. If neither a complete point reference chain nor an unambiguous `CONNECTNODE` address is logged, the transaction remains under **Unclassified ConnectModbus traffic**. Conflicting identities also remain unclassified. Identity details and resolved Connect Node addresses are included in the inspector, register views and exports. PCN log packets are not auto-classified as RTU merely because their bytes happen to pass a Modbus CRC check.
 
 In **Connect Transactions**, open **Message types** to select one or multiple operation types, or choose **Changed only** to find transactions with changed values. All types are selected initially; **All message types** restores the full list. The count shows matching / total transactions and how many matching transactions changed. If the active transaction is hidden by a filter, the first matching transaction is selected so its register values are displayed. When no transactions match, the previously selected values remain visible with an explanatory notice. Filters reset when changing devices or loading new data. Unidentified/invalid responses remain available in Message Inspector, without fictitious register addresses or repeated unknown-slot rows in the mapped table.
 

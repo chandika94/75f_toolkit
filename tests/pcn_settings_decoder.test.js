@@ -15,7 +15,8 @@ function loadDecoder() {
     vm.runInContext(source.slice(match.index, end), ctx);
   }
   for (const name of ['PCN_MESSAGE_TYPES', 'CONNECT_OPERATIONS', 'MONTH_NAME_TO_IDX', 'LOG_MONTH_NAMES',
-    'PCN_VALID_BYTE0', 'REGISTER_TYPES']) {
+    'PCN_VALID_BYTE0', 'REGISTER_TYPES', 'PROFILE_MAP_2', 'RS485_BAUD', 'RS485_PARITY', 'RS485_STOP_BITS',
+    'RS485_BAUD_SHORT', 'RS485_PARITY_SHORT', 'RS485_STOP_SHORT']) {
     const match = source.match(new RegExp(`const ${name} = [\\s\\S]*?;\\r?\\n`));
     assert.ok(match, name);
     vm.runInContext(match[0], ctx);
@@ -49,7 +50,8 @@ test('device groups separate RF node addresses from direct Modbus slave IDs', ()
   const ctx = loadDecoder();
   assert.notEqual(ctx.deviceTransportGroup('3201'), ctx.deviceTransportGroup('connect:2'));
   assert.match(ctx.deviceTransportGroup('3201'), /PCN RF/);
-  assert.equal(ctx.deviceTransportGroup('connect:2'), 'Connect Modbus slaves (Connect Nodes)');
+  assert.equal(ctx.deviceTransportGroup('connect:2'), 'Unclassified ConnectModbus traffic');
+  assert.equal(ctx.deviceTransportGroup('connect:2', { kind: 'connectNode' }), 'Connect Modbus slaves (Connect Nodes)');
   assert.equal(ctx.deviceTransportGroup('_unknown'), 'Unaddressed / Raw');
 });
 
@@ -109,6 +111,243 @@ function manyTransactions(ctx, entries) {
   }
   return Array.from(ctx.extractMessagesFromInput(lines.join('\n')), p => ctx.decodeSinglePacket(p));
 }
+
+function pcnModuleEvidence(parentAddress, slaveId, offset, register = 40002) {
+  const ref = n => `@00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
+  const parent = ref(offset), module = ref(offset + 1), equip = ref(offset + 2), point = ref(offset + 3);
+  return {
+    point,
+    lines: [
+      `12-06 20:00:00.010 1546 2331 I Room_DB: HayStackEntity(Id=${parent.slice(1)}, allEntries={${parent}={id:${parent} addr:"${parentAddress}" domainName:"pcnDevice" pcn}})`,
+      `12-06 20:00:00.020 1546 2331 I Room_DB: HayStackEntity(Id=${module.slice(1)}, allEntries={${module}={id:${module} addr:"${slaveId}" deviceRef:"${parent}" connectModule domainName:"connectNodeDevice"}})`,
+      `12-06 20:00:00.030 1546 2331 I Room_DB: HayStackEntity(Id=${equip.slice(1)}, allEntries={${equip}={bacnetType:"device" id:${equip} deviceRef:"${module}" group:"${slaveId}" profile:"CONNECTNODE" connectModule}})`,
+      `12-06 20:00:00.040 1546 2331 I CCU_MESSAGING: updated {id=${point}, equipRef=${equip}, group=${slaveId}, registerNumber=${register}, connectModule=marker}`
+    ]
+  };
+}
+
+function pcnPointWrite(point, value, ms, thread = 2331) {
+  return `12-06 20:00:00.${ms} 1546 ${thread} I CCU_HS: PointWrite- ${point} : ${value}`;
+}
+
+test('a matching slave ID alone does not classify direct ConnectModbus traffic as a PCN module', async () => {
+  const ctx = loadDecoder();
+  const text = [
+    '12-06 20:00:00.050 1546 2331 I CCU_SERIAL: [71, 129, 12, 0, 0, 109, 0, 0, 0, 8, 12, 18, 0, 26, 4, 8, 100, 16, 1, 26, 4, 8, 2, 16, 1]',
+    '12-06 20:00:00.055 1546 2331 I CCU_SERIAL: [110, 129, 12, 40, 3, 2, 64, 156, 65, 156, 4, 2, 64, 156, 65, 156]',
+    '12-06 20:00:00.060 1546 2331 I CCU_SERIAL: [110, 131, 12, 40, 27, 2, 64, 156, 65, 156, 108, 2, 64, 156, 65, 156, 143, 2, 64, 156, 65, 156, 247, 2, 64, 156, 65, 156]',
+    log(request(ctx, 'READ_SEQUENCE_REG_INFO', 40000, 2, 2), 'sendRequestAndLockComm READ_SEQUENCE_REG_INFO'),
+    log(frame(ctx, [2, 3, 4, ...floats([10])]), 'handleModbusResponse :', '150'),
+    log(request(ctx, 'CONNECT_NODE_WRITE', 40002, 2, 108, floats([80.1])), 'sendRequestAndLockComm CONNECT_NODE_WRITE', '200'),
+    log(request(ctx, 'CONNECT_NODE_WRITE', 40002, 2, 143, floats([74.3])), 'sendRequestAndLockComm CONNECT_NODE_WRITE', '300'),
+    log(request(ctx, 'READ_DIAGNOSTIC_INFO', 60600, 47, 2), 'sendRequestAndLockComm READ_DIAGNOSTIC_INFO', '400'),
+    log(frame(ctx, [2, 4, 94, ...Array(94).fill(0)]), 'handleModbusResponse :', '450'),
+    '12-06 20:00:00.500 1546 1546 I ProfileTypes: Points:[{connectAddress=3202, group=2, profile=CONNECTNODE, connectModule=marker}, {deviceRef=@pcn-device, group=108, profile=CONNECTNODE, connectModule=marker}, {deviceRef=@pcn-device, group=143, profile=CONNECTNODE, connectModule=marker}]'
+  ].join('\n');
+  const paste = ctx.extractMessagesFromInput(text);
+  const decoded = Array.from(paste, p => ctx.decodeSinglePacket(p));
+  const session = ctx.buildSessionFromDecodedPackets(decoded, paste.telemetryEvents);
+  const node = session.devicesMap.get('connect:2');
+  assert.equal(node.identity.kind, 'connectNode');
+  assert.equal(node.identity.nodeAddress, 3202);
+  assert.deepEqual(Array.from(node.identity.pcnNodeAddresses), [3201]);
+  assert.equal(ctx.deviceDisplayName(node.nodeKey, node.identity), 'Connect Node 3202 (slave 2)');
+  assert.equal(ctx.deviceTransportGroup(node.nodeKey, node.identity), 'Connect Modbus slaves (Connect Nodes)');
+  const nodeRows = ctx.correlateSingleNodeState(node.nodeKey, node.snapshots[0].state);
+  assert.equal(nodeRows[0].nodeAddress, 3202);
+  assert.equal(nodeRows[0].slaveId, 2);
+  assert.match(ctx.buildCorrelatedRegisterCsv(nodeRows, true), /Connect Node address 3202, RTU slave 2/);
+  assert.match(ctx.describeDeviceIdentity(node.identity), /configuration of PCN node 3201.*not merged/);
+  assert.deepEqual(Array.from(session.devicesMap.get('3201').identity.configuredSlaveIds), [2, 3, 4, 100]);
+  assert.equal(session.devicesMap.get('3201').packets.some(p => p.connect), false);
+  ctx.session = session;
+  vm.runInContext('parsedSession = session', ctx);
+  session.activeNodeKey = 'connect:2';
+  const telemetry = ctx.buildTelemetryModel(session, paste.telemetryEvents);
+  assert.equal(telemetry.diagPoints[0].nodeAddress, 3202);
+  assert.equal(telemetry.diagPoints[0].entries[0].slaveID, 2);
+  assert.deepEqual(Array.from(session.devicesMap.get('3203').identity.configuredSlaveIds), [27, 108, 143, 247]);
+  assert.equal(session.devicesMap.get('3203').packets.some(p => p.connect), false);
+  for (const slave of [108, 143]) {
+    const direct = session.devicesMap.get(`connect:${slave}`);
+    assert.equal(direct.identity.kind, 'unclassified');
+    assert.deepEqual(Array.from(direct.identity.pcnNodeAddresses), [3203]);
+    assert.equal(direct.identity.nodeAddress, null);
+    assert.equal(ctx.deviceTransportGroup(direct.nodeKey, direct.identity), 'Unclassified ConnectModbus traffic');
+    assert.equal(ctx.deviceDisplayName(direct.nodeKey, direct.identity), `ConnectModbus slave ${slave} (Connect Node address not logged)`);
+    assert.doesNotMatch(ctx.deviceDisplayName(direct.nodeKey, direct.identity), /PCN/);
+    assert.match(ctx.describeDeviceIdentity(direct.identity), /configuration of PCN node 3203.*not merged/);
+    assert.equal(direct.packets[0].deviceIdentity, direct.identity);
+    assert.equal(direct.snapshots[0].connectComparison.status, 'initial');
+  }
+
+  const fallbackPackets = [], fallbackEvents = [], scanCtx = { seenPointNames: new Set() };
+  text.split('\n').forEach((line, i) => {
+    const event = ctx.parseLogcatTelemetryLine(line, i + 1, scanCtx);
+    if (event) fallbackEvents.push(event);
+    else {
+      const packet = ctx.parseLogcatLineFast(line, i + 1, scanCtx);
+      if (packet) fallbackPackets.push(packet);
+    }
+  });
+  assert.equal(JSON.stringify(fallbackEvents), JSON.stringify(paste.telemetryEvents));
+  assert.equal(JSON.stringify(fallbackPackets), JSON.stringify(Array.from(paste, ({ seq, ...packet }) => packet)));
+
+  const start = source.indexOf('const LOG_WORKER_SRC =');
+  vm.runInContext(source.slice(start, source.indexOf('\nasync function scanInBackground', start)), ctx);
+  for (const input of [{ text }, { file: new Blob([text]) }]) {
+    const messages = [];
+    const worker = vm.createContext({ TextDecoder, performance, self: { postMessage: msg => messages.push(msg) } });
+    vm.runInContext(vm.runInContext('LOG_WORKER_SRC', ctx), worker);
+    await worker.self.onmessage({ data: input });
+    const result = messages.find(m => m.type === 'done');
+    assert.equal(JSON.stringify(result.telemetryEvents), JSON.stringify(paste.telemetryEvents));
+    const workerSession = ctx.buildSessionFromDecodedPackets(
+      Array.from(result.packets, p => ctx.decodeSinglePacket(p)), result.telemetryEvents);
+    for (const key of session.deviceOrder) {
+      assert.equal(JSON.stringify(workerSession.devicesMap.get(key).identity), JSON.stringify(session.devicesMap.get(key).identity));
+    }
+  }
+});
+
+test('direct writes with a complete point reference chain are attributed to the intended PCN module only', async () => {
+  const ctx = loadDecoder();
+  const a = pcnModuleEvidence(3203, 108, 100);
+  const b = pcnModuleEvidence(3203, 143, 200);
+  const c = pcnModuleEvidence(3201, 2, 300);
+  const makeWrite = (slave, value) => request(ctx, 'CONNECT_NODE_WRITE', 40002, 2, slave, floats([value]));
+  const nodeWrite = makeWrite(2, 20), moduleWrite = makeWrite(2, 10), write108 = makeWrite(108, 80.1);
+  const write143 = makeWrite(143, 74.3);
+  const text = [
+    ...a.lines, ...b.lines, ...c.lines,
+    '12-06 20:00:00.050 1546 1546 I ProfileTypes: Points:[{connectAddress=3202, group=2, profile=CONNECTNODE}]',
+    log(request(ctx, 'READ_SEQUENCE_REG_INFO', 40000, 2, 2), 'sendRequestAndLockComm READ_SEQUENCE_REG_INFO', '100'),
+    log(frame(ctx, [2, 3, 4, ...floats([5])]), 'handleModbusResponse :', '150'),
+    pcnPointWrite(c.point, 10, '180'),
+    log(moduleWrite, 'sendRequestAndLockComm CONNECT_NODE_WRITE', '200'),
+    log(frame(ctx, moduleWrite.slice(0, 6)), 'handleModbusResponse :', '250'),
+    log(nodeWrite, 'sendRequestAndLockComm CONNECT_NODE_WRITE', '300'),
+    pcnPointWrite(a.point, 80.1, '350'),
+    log(write108, 'sendRequestAndLockComm CONNECT_NODE_WRITE', '400'),
+    pcnPointWrite(b.point, 74.3, '450'),
+    log(write143, 'sendRequestAndLockComm CONNECT_NODE_WRITE', '500'),
+    log(frame(ctx, write143.slice(0, 6)), 'handleModbusResponse :', '550')
+  ].join('\n');
+  const raw = ctx.extractMessagesFromInput(text);
+  const decoded = Array.from(raw, p => ctx.decodeSinglePacket(p));
+  const session = ctx.buildSessionFromDecodedPackets(decoded, raw.telemetryEvents);
+  const connectNode = session.devicesMap.get('connect:2');
+  assert.equal(connectNode.identity.kind, 'connectNode');
+  assert.equal(connectNode.identity.nodeAddress, 3202);
+  assert.equal(connectNode.packets.length, 3);
+  assert.equal(connectNode.packets.at(-1).connect.values[0].val, 20);
+  for (const [parent, slave, count] of [[3201, 2, 2], [3203, 108, 1], [3203, 143, 2]]) {
+    const key = `connect:pcn:${parent}:${slave}`;
+    const dev = session.devicesMap.get(key);
+    assert.equal(dev.identity.kind, 'pcnModuleWrite');
+    assert.equal(dev.packets.length, count);
+    assert.equal(ctx.deviceDisplayName(key, dev.identity), `PCN ${parent} Connect Module ${slave} (direct write)`);
+    assert.equal(ctx.deviceTransportGroup(key, dev.identity), ctx.deviceTransportGroup(String(parent)));
+    assert.match(ctx.describeDeviceIdentity(dev.identity), /direct ConnectModbus serial channel, not as a PCN RF packet/);
+    assert.match(ctx.describeDeviceIdentity(dev.identity), /acknowledgement is required/);
+    assert.equal(dev.packets[0].connect.intendedPcnModule.parentPcnAddress, parent);
+    assert.equal(dev.snapshots.length, 1);
+    assert.equal(dev.snapshots[0].burstPackets.length, count);
+    assert.equal(dev.snapshots[0].transaction.verified, count === 2);
+  }
+
+  const start = source.indexOf('const LOG_WORKER_SRC =');
+  vm.runInContext(source.slice(start, source.indexOf('\nasync function scanInBackground', start)), ctx);
+  for (const input of [{ text }, { file: new Blob([text]) }]) {
+    const messages = [];
+    const worker = vm.createContext({ TextDecoder, performance, self: { postMessage: msg => messages.push(msg) } });
+    vm.runInContext(vm.runInContext('LOG_WORKER_SRC', ctx), worker);
+    await worker.self.onmessage({ data: input });
+    const result = messages.find(m => m.type === 'done');
+    assert.equal(JSON.stringify(result.telemetryEvents), JSON.stringify(raw.telemetryEvents));
+    const workerSession = ctx.buildSessionFromDecodedPackets(
+      Array.from(result.packets, p => ctx.decodeSinglePacket(p)), result.telemetryEvents);
+    assert.deepEqual(Array.from(workerSession.deviceOrder), Array.from(session.deviceOrder));
+    for (const key of session.deviceOrder) {
+      assert.equal(JSON.stringify(workerSession.devicesMap.get(key).identity), JSON.stringify(session.devicesMap.get(key).identity));
+    }
+  }
+
+  const noEvidence = ctx.buildSessionFromDecodedPackets(decoded, []);
+  assert.ok(noEvidence.devicesMap.has('connect:108'));
+  assert.equal(noEvidence.devicesMap.has('connect:pcn:3203:108'), false);
+});
+
+test('PCN module write attribution requires an unambiguous chain and matching thread, time, register, value and CRC', () => {
+  const ctx = loadDecoder();
+  const evidence = pcnModuleEvidence(3203, 108, 400);
+  const req = request(ctx, 'CONNECT_NODE_WRITE', 40002, 2, 108, floats([80.1]));
+  const requestLine = log(req, 'sendRequestAndLockComm CONNECT_NODE_WRITE', '500');
+  const matchingWrite = pcnPointWrite(evidence.point, 80.1, '450');
+  const classify = lines => {
+    const raw = ctx.extractMessagesFromInput(lines.join('\n'));
+    return ctx.buildSessionFromDecodedPackets(Array.from(raw, p => ctx.decodeSinglePacket(p)), raw.telemetryEvents);
+  };
+  assert.ok(classify([...evidence.lines, matchingWrite, requestLine]).devicesMap.has('connect:pcn:3203:108'));
+  assert.ok(classify([...evidence.lines.slice(1), matchingWrite, requestLine]).devicesMap.has('connect:108'));
+  assert.ok(classify([...evidence.lines, pcnPointWrite(evidence.point, 80.1, '450', 2332), requestLine]).devicesMap.has('connect:108'));
+  assert.ok(classify([...evidence.lines, pcnPointWrite(evidence.point, 80.2, '450'), requestLine]).devicesMap.has('connect:108'));
+  const staleWrite = pcnPointWrite(evidence.point, 80.1, '450').replace('20:00:00', '19:59:58');
+  assert.ok(classify([...evidence.lines, staleWrite, requestLine]).devicesMap.has('connect:108'));
+  const wrongRegister = log(request(ctx, 'CONNECT_NODE_WRITE', 40004, 2, 108, floats([80.1])),
+    'sendRequestAndLockComm CONNECT_NODE_WRITE', '500');
+  assert.ok(classify([...evidence.lines, matchingWrite, wrongRegister]).devicesMap.has('connect:108'));
+  const corrupt = [...req]; corrupt[corrupt.length - 1] ^= 1;
+  assert.ok(classify([...evidence.lines, matchingWrite,
+    log(corrupt, 'sendRequestAndLockComm CONNECT_NODE_WRITE', '500')]).devicesMap.has('connect:108'));
+  const conflicting = evidence.lines[0].replace('addr:"3203"', 'addr:"3201"');
+  assert.ok(classify([...evidence.lines, conflicting, matchingWrite, requestLine]).devicesMap.has('connect:108'));
+});
+
+test('missing, incomplete and conflicting device identities stay unclassified without guessing addresses', () => {
+  const ctx = loadDecoder();
+  const packets = transaction(ctx, 'READ_SEQUENCE_REG_INFO', 40000, 2, floats([1]), 2);
+  const unknown = ctx.buildSessionFromDecodedPackets(packets).devicesMap.get('connect:2');
+  assert.equal(unknown.identity.kind, 'unclassified');
+  assert.equal(unknown.identity.nodeAddress, null);
+  assert.equal(ctx.deviceDisplayName(unknown.nodeKey, unknown.identity), 'ConnectModbus slave 2 (Connect Node address not logged)');
+  assert.match(ctx.describeDeviceIdentity(unknown.identity), /no CONNECTNODE connectAddress\/group record/);
+  assert.equal(ctx.parseConnectDeviceIdentityLine('{group=2, profile=CONNECTNODE, connectModule=marker}', 1), null);
+  assert.equal(ctx.parseConnectDeviceIdentityLine('{connectAddress=3202, group=3202, profile=CONNECTNODE}', 1), null);
+  assert.equal(ctx.parseConnectDeviceIdentityLine('{connectAddress=3202, group=2, profile=PCN}', 1), null);
+  const scanCtx = {};
+  const first = ctx.parseConnectDeviceIdentityLine('{"connectAddress":3202,"group":"2","profile":"CONNECTNODE"}', 1, scanCtx);
+  assert.equal(ctx.parseConnectDeviceIdentityLine('{"connectAddress":3202,"group":"2","profile":"CONNECTNODE"}', 2, scanCtx), null);
+  const second = ctx.parseConnectDeviceIdentityLine('{connectAddress=3302, group=2, profile=CONNECTNODE}', 3, scanCtx);
+  const conflict = ctx.buildSessionFromDecodedPackets(packets, [first, second]).devicesMap.get('connect:2');
+  assert.equal(conflict.identity.kind, 'unclassified');
+  assert.equal(conflict.identity.nodeAddress, null);
+  assert.match(ctx.deviceDisplayName(conflict.nodeKey, conflict.identity), /conflicting Connect Node addresses/);
+  assert.match(ctx.describeDeviceIdentity(conflict.identity), /conflicting Connect Node addresses 3202\/3302/);
+  const pcnPackets = [3201, 3203].map(address => ctx.decodeSinglePacket({
+    protocol: 'pcn', bytes: [110, address & 255, address >> 8, 40, 2, 2, 64, 156, 65, 156]
+  }));
+  const ambiguousParent = ctx.buildSessionFromDecodedPackets([...pcnPackets, ...packets]).devicesMap.get('connect:2');
+  assert.equal(ambiguousParent.identity.kind, 'unclassified');
+  assert.match(ctx.describeDeviceIdentity(ambiguousParent.identity), /configuration of PCN node 3201\/3203/);
+  const withPcn = ctx.buildSessionFromDecodedPackets([...pcnPackets, ...packets], [first]).devicesMap.get('connect:2');
+  assert.equal(withPcn.identity.kind, 'connectNode');
+  assert.equal(withPcn.identity.nodeAddress, 3202);
+});
+
+test('PCN server settings do not infer module or external-equipment type from slave IDs', () => {
+  const ctx = loadDecoder();
+  assert.equal(ctx.describePcnServer(100), 'Slave 100 (PCN native)');
+  for (const id of [2, 3, 4, 27, 108, 143, 247]) {
+    assert.equal(ctx.describePcnServer(id), `Slave ${id} (device type not specified)`);
+  }
+  const settings = ctx.decodeSinglePacket({
+    protocol: 'pcn', bytes: [71, 129, 12, 0, 0, 109, 0, 0, 0, 8, 12, 18, 0, 26, 4, 8, 4, 16, 1]
+  });
+  const field = settings.fields.find(f => f.name === 'connectConfiguration_t[0]');
+  assert.match(field.decodedVal, /Slave 4 \(device type not specified\)/);
+  assert.doesNotMatch(field.decodedVal, /Connect Module/);
+});
 
 test('HTML scripts and shared worker compile', () => {
   for (const m of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)) new vm.Script(m[1]);

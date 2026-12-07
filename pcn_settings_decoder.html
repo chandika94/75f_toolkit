@@ -1281,7 +1281,7 @@
           <span class="badge badge-purple">Protobuf + Binary</span>
           <span class="badge badge-cyan">CRC-16 Modbus</span>
         </h1>
-        <p>CCU logs &amp; payloads: PCN settings, regular updates, writes &amp; diagnostics, plus Connect Module / Connect Node Modbus RTU operations (sensor bus, UI, AO, relays, mappings, sequences &amp; reboot).</p>
+        <p>CCU logs &amp; payloads: PCN settings, regular updates, writes &amp; diagnostics for PCN-connected devices, plus Connect Node Modbus RTU operations (sensor bus, UI, AO, relays, mappings, sequences &amp; reboot).</p>
       </div>
     </div>
     <div class="header-actions collapsed" id="header-actions">
@@ -1899,7 +1899,7 @@ message PCN_ConnectDiagnosticMessage_t {      // Sub-message 118: DEVICE_TO_CM_P
 
 [116 / 0x74] CCU_TO_CM_OVER_USB_MODBUS_SERVER_WRITE_REGISTER (CCU → FW):
   [msgType=116 (1B)] [nodeAddress (2B LE)] [regWords... (2B each)] [crcLo (1B)] [crcHi (1B)]</div>
-      <h4 style="color: #60a5fa;">5. Connect Module / Connect Node Modbus RTU</h4>
+      <h4 style="color: #60a5fa;">5. Connect Node Modbus RTU</h4>
       <div class="code-block">Source: ConnectModbusInterface.kt / ConnectModbusSerialComm.kt / ConnectModbusResponseHandler.kt
 Requests: sendRequestAndLockComm OPERATION &lt;RTU hex&gt;
 Responses: handleModbusResponse : &lt;RTU hex&gt;
@@ -2404,7 +2404,7 @@ const CONNECT_OPERATIONS = {
   READ_DIAGNOSTIC_INFO: { fc: 4, start: 60600, count: 47, type: 'diagnostic' },
   READ_SEQUENCE_REG_INFO: { fc: 3, type: 'float', prefix: 'Sequence' },
   TEST_OPERATION: { fc: 4, start: 60000, count: 1, type: 'int16', prefix: 'Test' },
-  CONNECT_NODE_WRITE: { fc: 16, type: 'float', prefix: 'Sequence write' },
+  CONNECT_NODE_WRITE: { fc: 16, type: 'float', prefix: 'Requested write' },
   CONNECT_MODULE_REBOOT_WRITE: { fc: 16, start: 60000, count: 1, type: 'reboot' },
   READ_SEQUENCE_ERROR_LINE_INFO: { fc: 4, start: 60691, count: 3, type: 'int16', prefix: 'Sequence error line' }
 };
@@ -2746,8 +2746,101 @@ function parseLogcatLineFast(line, lineNumber, scanCtx = {}) {
   };
 }
 
+function parseConnectDeviceIdentityLine(line, lineNumber, scanCtx = null) {
+  if (!line || !line.includes('connectAddress') || !line.includes('CONNECTNODE')) return null;
+  const devices = [];
+  for (const match of line.matchAll(/\{([^{}]*)\}/g)) {
+    const record = match[1];
+    const property = name => record.match(new RegExp(`(?:^|,)\\s*"?${name}"?\\s*[:=]\\s*"?([^",\\s}]+)`))?.[1];
+    const slaveId = Number(property('group'));
+    if (!Number.isInteger(slaveId) || slaveId < 1 || slaveId > 247) continue;
+    const addressText = property('connectAddress');
+    const nodeAddress = Number(addressText);
+    if (property('profile') !== 'CONNECTNODE' || !addressText ||
+      !Number.isSafeInteger(nodeAddress) || nodeAddress <= 0) continue;
+    const device = { kind: 'connectNode', slaveId, nodeAddress };
+    const key = `${slaveId}:${nodeAddress}`;
+    if (scanCtx) {
+      if (!scanCtx.seenConnectIdentities) scanCtx.seenConnectIdentities = new Set();
+      if (scanCtx.seenConnectIdentities.has(key)) continue;
+      scanCtx.seenConnectIdentities.add(key);
+    }
+    devices.push(device);
+  }
+  return devices.length ? { kind: 'connectDeviceIdentity', devices, lineNumber } : null;
+}
+
+function parsePcnDeviceIdentityLine(line, lineNumber, scanCtx = null) {
+  if (!line || (!line.includes('pcnDevice') && !line.includes('connectModule'))) return null;
+  const devices = [];
+  for (const match of line.matchAll(/\{([^{}]*)\}/g)) {
+    const record = match[1];
+    const property = name => record.match(new RegExp(`(?:^|[,\\s])"?${name}"?\\s*[:=]\\s*"?([^",\\s}]+)`))?.[1];
+    const ref = name => {
+      const value = property(name);
+      return /^@?[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value || '')
+        ? '@' + value.replace(/^@/, '').toLowerCase() : null;
+    };
+    const entityId = ref('id');
+    if (!entityId) continue;
+    const domain = property('domainName');
+    const hasModuleMarker = property('connectModule') === 'marker' ||
+      /(?:^|[,\s])connectModule(?=[,\s]|$)/.test(record);
+    const group = Number(property('group'));
+    const addr = Number(property('addr'));
+    const parentRef = ref('deviceRef');
+    const equipRef = ref('equipRef');
+    let device = null;
+    if (domain === 'pcnDevice' && Number.isSafeInteger(addr) && addr > 0) {
+      device = { kind: 'pcnDevice', entityId, nodeAddress: addr };
+    } else if (domain === 'connectNodeDevice' && hasModuleMarker && parentRef &&
+      Number.isInteger(addr) && addr >= 1 && addr <= 247) {
+      device = { kind: 'pcnModuleDevice', entityId, slaveId: addr, parentRef };
+    } else if (hasModuleMarker && property('bacnetType') === 'device' && parentRef &&
+      Number.isInteger(group) && group >= 1 && group <= 247) {
+      device = { kind: 'pcnModuleEquip', entityId, slaveId: group, deviceRef: parentRef };
+    } else if (hasModuleMarker && equipRef && Number.isInteger(group) && group >= 1 && group <= 247) {
+      const registerText = property('registerNumber');
+      const register = Number(registerText);
+      if (registerText && Number.isInteger(register) && register >= 0 && register <= 65535) {
+        device = { kind: 'pcnModulePoint', entityId, slaveId: group, equipRef, register };
+      }
+    }
+    if (!device) continue;
+    const key = JSON.stringify(device);
+    if (scanCtx) {
+      if (!scanCtx.seenPcnEntities) scanCtx.seenPcnEntities = new Set();
+      if (scanCtx.seenPcnEntities.has(key)) continue;
+      scanCtx.seenPcnEntities.add(key);
+    }
+    devices.push(device);
+  }
+  return devices.length ? { kind: 'pcnDeviceIdentity', devices, lineNumber } : null;
+}
+
+function logcatThreadKey(line) {
+  const match = line?.match(/^\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}(?:\.\d+)?\s+(\d+)\s+(\d+)\s/);
+  return match ? `${match[1]}:${match[2]}` : null;
+}
+
+function parsePcnPointWriteLine(line, lineNumber) {
+  if (!line || !line.includes('PointWrite-')) return null;
+  const match = line.match(/PointWrite-\s*(@[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\s*:\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)(?:\s|$)/i);
+  const thread = logcatThreadKey(line);
+  if (!match || !thread || !Number.isFinite(Number(match[2]))) return null;
+  return { kind: 'pcnPointWrite', pointId: match[1].toLowerCase(), value: Number(match[2]),
+    thread, timestamp: extractLogcatTimestamp(line), lineNumber };
+}
+
 function parseLogcatTelemetryLine(line, lineNumber, scanCtx = null) {
   if (!line) return null;
+  const identity = parseConnectDeviceIdentityLine(line, lineNumber, scanCtx);
+  const pcnIdentity = parsePcnDeviceIdentityLine(line, lineNumber, scanCtx);
+  if (identity && pcnIdentity) identity.devices.push(...pcnIdentity.devices);
+  if (identity) return identity;
+  if (pcnIdentity) return pcnIdentity;
+  const pointWrite = parsePcnPointWriteLine(line, lineNumber);
+  if (pointWrite) return pointWrite;
 
   if (scanCtx && scanCtx.ttl > 0) {
     scanCtx.ttl--;
@@ -2954,6 +3047,10 @@ const LOG_WORKER_SRC = `
   ${inferConnectResponseOperation.toString()}
   ${applyConnectOperation.toString()}
   ${parseConnectLogLine.toString()}
+  ${parseConnectDeviceIdentityLine.toString()}
+  ${parsePcnDeviceIdentityLine.toString()}
+  ${logcatThreadKey.toString()}
+  ${parsePcnPointWriteLine.toString()}
   function extractLogcatTimestamp(line) { return extractTs(line); }
   const VALID_B0 = new Set([71, 72, 109, 110, 111, 112, 114, 115, 116, 118, 122, 123, 124, 125]);
   function toU8(n) { return ((n % 256) + 256) % 256; }
@@ -2985,6 +3082,13 @@ const LOG_WORKER_SRC = `
   }
   function scanTelLine(line, lineNumber, scanCtx) {
     if (!line) return null;
+    const identity = parseConnectDeviceIdentityLine(line, lineNumber, scanCtx);
+    const pcnIdentity = parsePcnDeviceIdentityLine(line, lineNumber, scanCtx);
+    if (identity && pcnIdentity) identity.devices.push(...pcnIdentity.devices);
+    if (identity) return identity;
+    if (pcnIdentity) return pcnIdentity;
+    const pointWrite = parsePcnPointWriteLine(line, lineNumber);
+    if (pointWrite) return pointWrite;
     if (scanCtx && scanCtx.ttl > 0) {
       scanCtx.ttl--;
       if (line.indexOf('Write historized value to local ') !== -1 && line.indexOf('for point ID ') !== -1) {
@@ -3325,6 +3429,10 @@ function parseProtoFields(bytes, startOffset, endOffset) {
   return items;
 }
 
+function describePcnServer(slaveId) {
+  return slaveId === 100 ? 'Slave 100 (PCN native)' : `Slave ${slaveId} (device type not specified)`;
+}
+
 function decodePcnSettingsProto(bytes, startOffset, endOffset, fieldsOut) {
   const summary = {
     profileMap2: null,
@@ -3473,7 +3581,7 @@ function decodePcnSettingsProto(bytes, startOffset, endOffset, fieldsOut) {
             if (sf.fieldNumber === 2) diagNeeded = Number(sf.value) !== 0;
           }
           summary.connectConfigs.push({ slaveID, diagnosticInformationNeeded: diagNeeded, isPadding: false });
-          const role = slaveID === 100 ? 'PCN Native Device' : `Connect / Modbus Server ${slaveID}`;
+          const role = describePcnServer(slaveID);
           fieldsOut.push({
             name: `connectConfiguration_t[${idx}]`,
             category: 'Config',
@@ -3482,7 +3590,7 @@ function decodePcnSettingsProto(bytes, startOffset, endOffset, fieldsOut) {
             rawBytes: rawSlice,
             decodedVal: `slaveID = ${slaveID} (${role}), diagnosticInformationNeeded = ${diagNeeded}`,
             decodedSub: `Protobuf field #3 (${pf.payloadSize} payload bytes)`,
-            desc: 'Connect / PCN Modbus server connection & RF diagnostic configuration'
+            desc: 'PCN Modbus server connection & RF diagnostic configuration; device type is not encoded'
           });
         }
       } else {
@@ -4784,7 +4892,9 @@ function correlateSingleNodeState(nodeKey, statePackets) {
       const words = [];
       for (let i = 0; i < rawBytes.length; i += 2) words.push(rawBytes[i] * 256 + rawBytes[i + 1]);
       return {
-        nodeAddress: '--', role: p.connect.fc === 16 ? 'WRITE' : 'READ', slaveId: p.connect.slaveId,
+        nodeAddress: statePackets.deviceIdentity?.kind === 'connectNode' ? statePackets.deviceIdentity.nodeAddress : '--',
+        deviceIdentity: statePackets.deviceIdentity || null,
+        role: p.connect.fc === 16 ? 'WRITE' : 'READ', slaveId: p.connect.slaveId,
         roleLabel: p.connect.fc === 16
           ? (p.connect.operation.includes('MAPPING_CONFIG') ? 'CONFIG WRITE (FC16)' : 'REQUESTED WRITE (FC16)')
           : `READ (FC${String(p.connect.fc).padStart(2, '0')})`,
@@ -5037,10 +5147,149 @@ function getDefaultSnapshotIndex(dev) {
   return dev.snapshots.findLast(s => s.hasSettingsChange)?.index ?? dev.snapshots.length - 1;
 }
 
+function resolvePcnPointTargets(telemetryEvents) {
+  const maps = new Map(['pcnDevice', 'pcnModuleDevice', 'pcnModuleEquip', 'pcnModulePoint']
+    .map(kind => [kind, new Map()]));
+  for (const event of telemetryEvents) {
+    if (event.kind !== 'pcnDeviceIdentity' && event.kind !== 'connectDeviceIdentity') continue;
+    for (const device of event.devices) {
+      const map = maps.get(device.kind);
+      if (!map) continue;
+      if (!map.has(device.entityId)) map.set(device.entityId, new Set());
+      map.get(device.entityId).add(JSON.stringify(device));
+    }
+  }
+  const unique = (kind, id) => {
+    const records = maps.get(kind).get(id);
+    return records?.size === 1 ? JSON.parse(records.values().next().value) : null;
+  };
+  const targets = new Map();
+  for (const pointId of maps.get('pcnModulePoint').keys()) {
+    const point = unique('pcnModulePoint', pointId);
+    const equip = point && unique('pcnModuleEquip', point.equipRef);
+    const module = equip && unique('pcnModuleDevice', equip.deviceRef);
+    const parent = module && unique('pcnDevice', module.parentRef);
+    if (!parent || point.slaveId !== equip.slaveId || point.slaveId !== module.slaveId) continue;
+    targets.set(pointId, { parentPcnAddress: parent.nodeAddress, slaveId: point.slaveId, register: point.register });
+  }
+  return targets;
+}
+
+function attributePcnModuleWrites(packets, telemetryEvents) {
+  for (const packet of packets) {
+    if (!packet.connect?.intendedPcnModule) continue;
+    packet.deviceKey = `connect:${packet.connect.slaveId}`;
+    delete packet.connect.intendedPcnModule;
+  }
+  const targets = resolvePcnPointTargets(telemetryEvents);
+  const identities = new Map();
+  const byRequestLine = new Map();
+  const writes = telemetryEvents.filter(e => e.kind === 'pcnPointWrite' && targets.has(e.pointId))
+    .sort((a, b) => a.lineNumber - b.lineNumber);
+  const requests = packets.filter(p => p.connect?.direction === 'request' &&
+    p.connect.operation === 'CONNECT_NODE_WRITE' && p.connect.valid && Number.isInteger(p.lineNumber))
+    .sort((a, b) => a.lineNumber - b.lineNumber);
+  const recentByThread = new Map();
+  let writeIndex = 0;
+  for (const request of requests) {
+    while (writeIndex < writes.length && writes[writeIndex].lineNumber < request.lineNumber) {
+      const write = writes[writeIndex++];
+      if (!recentByThread.has(write.thread)) recentByThread.set(write.thread, []);
+      recentByThread.get(write.thread).push(write);
+    }
+    const thread = logcatThreadKey(request.rawLine);
+    const time = parseTimestampMs(request.timestamp);
+    if (!thread || time === null || request.connect.count !== 2 ||
+      request.connect.values.length !== 1 || request.connect.values[0].type !== 'float32') continue;
+    const recent = (recentByThread.get(thread) || []).filter(write => {
+      const writeTime = parseTimestampMs(write.timestamp);
+      return writeTime !== null && time >= writeTime && time - writeTime <= 1000;
+    });
+    recentByThread.set(thread, recent);
+    const matches = recent.filter(write => {
+      const target = targets.get(write.pointId);
+      return target.slaveId === request.connect.slaveId && target.register === request.connect.start &&
+        Math.fround(write.value) === request.connect.values[0].val;
+    });
+    const owners = new Set(matches.map(write => {
+      const target = targets.get(write.pointId);
+      return `${target.parentPcnAddress}:${target.slaveId}`;
+    }));
+    if (owners.size !== 1) continue;
+    const target = targets.get(matches[0].pointId);
+    const key = `connect:pcn:${target.parentPcnAddress}:${target.slaveId}`;
+    request.deviceKey = key;
+    request.connect.intendedPcnModule = { ...target, pointId: matches.length === 1 ? matches[0].pointId : null };
+    identities.set(key, { kind: 'pcnModuleWrite', slaveId: target.slaveId,
+      parentPcnAddress: target.parentPcnAddress, nodeAddress: null,
+      source: 'Logged point write and PCN device reference chain' });
+    byRequestLine.set(request.lineNumber, { key, target: request.connect.intendedPcnModule });
+    recentByThread.set(thread, recent.filter(write => !matches.includes(write)));
+  }
+  for (const packet of packets) {
+    const owner = packet.connect?.direction === 'response' && packet.connect.matched
+      ? byRequestLine.get(packet.connect.requestLine) : null;
+    if (!owner) continue;
+    packet.deviceKey = owner.key;
+    packet.connect.intendedPcnModule = owner.target;
+  }
+  return identities;
+}
+
+function resolveDeviceIdentities(packets, telemetryEvents, moduleWriteIdentities = new Map()) {
+  const directNodes = new Map();
+  for (const event of telemetryEvents) {
+    if (event.kind !== 'connectDeviceIdentity') continue;
+    for (const device of event.devices) {
+      if (device.kind !== 'connectNode') continue;
+      if (!directNodes.has(device.slaveId)) directNodes.set(device.slaveId, new Set());
+      directNodes.get(device.slaveId).add(device.nodeAddress);
+    }
+  }
+  // A matching slave ID alone never attributes a direct serial transaction to a PCN.
+  const pcnSlaves = new Map();
+  const identities = new Map();
+  for (const packet of packets) {
+    if (packet.connect || packet.nodeAddress === null) continue;
+    const address = packet.nodeAddress;
+    const key = String(address);
+    if (!identities.has(key)) identities.set(key, { kind: 'pcn', nodeAddress: address, configuredSlaveIds: [] });
+    const ids = new Set(identities.get(key).configuredSlaveIds);
+    const configs = (packet.protoSummary?.connectConfigs || []).filter(c => !c.isPadding && c.slaveID > 0);
+    for (const slaveId of [...configs.map(c => c.slaveID), ...(packet.slaveConfigs || []).map(c => c.slaveId)]) {
+      if (!pcnSlaves.has(slaveId)) pcnSlaves.set(slaveId, new Set());
+      pcnSlaves.get(slaveId).add(address);
+      ids.add(slaveId);
+    }
+    identities.get(key).configuredSlaveIds = [...ids].sort((a, b) => a - b);
+  }
+  for (const packet of packets) {
+    if (!packet.connect || identities.has(packet.deviceKey)) continue;
+    if (moduleWriteIdentities.has(packet.deviceKey)) {
+      identities.set(packet.deviceKey, moduleWriteIdentities.get(packet.deviceKey));
+      continue;
+    }
+    const slaveId = packet.connect.slaveId;
+    const nodeAddresses = [...(directNodes.get(slaveId) || [])].sort((a, b) => a - b);
+    const pcnNodeAddresses = [...(pcnSlaves.get(slaveId) || [])].sort((a, b) => a - b);
+    const kind = nodeAddresses.length === 1 ? 'connectNode' : 'unclassified';
+    identities.set(packet.deviceKey, {
+      kind, slaveId, nodeAddress: kind === 'connectNode' ? nodeAddresses[0] : null,
+      nodeAddresses, pcnNodeAddresses,
+      source: nodeAddresses.length ? 'Logged CONNECTNODE connectAddress/group association'
+        : 'No Connect Node address association in the log'
+    });
+  }
+  return identities;
+}
+
 function buildSessionFromDecodedPackets(decodedPackets, telemetryEvents = []) {
+  const moduleWriteIdentities = attributePcnModuleWrites(decodedPackets, telemetryEvents);
+  const identities = resolveDeviceIdentities(decodedPackets, telemetryEvents, moduleWriteIdentities);
   const byNode = new Map();
   for (const p of decodedPackets) {
     const key = p.deviceKey || (p.nodeAddress !== null ? String(p.nodeAddress) : '_unknown');
+    p.deviceIdentity = identities.get(key) || null;
     if (!byNode.has(key)) byNode.set(key, []);
     byNode.get(key).push(p);
   }
@@ -5059,6 +5308,8 @@ function buildSessionFromDecodedPackets(decodedPackets, telemetryEvents = []) {
   for (const nodeKey of deviceOrder) {
     const nodePkts = byNode.get(nodeKey);
     const dev = buildDeviceSnapshots(nodeKey, nodePkts);
+    dev.identity = identities.get(nodeKey) || null;
+    for (const snapshot of dev.snapshots) snapshot.state.deviceIdentity = dev.identity;
     // Pre-verify CRCs across every snapshot so all timeline cards get accurate CRC pills
     dev.snapshots.forEach(s => correlateSingleNodeState(nodeKey, s.state));
     // Group rawRegs if any
@@ -5151,15 +5402,40 @@ function getActiveDevice() {
   return parsedSession.devicesMap.get(parsedSession.activeNodeKey) || null;
 }
 
-function deviceDisplayName(nodeKey) {
+function deviceDisplayName(nodeKey, identity = parsedSession?.devicesMap?.get(nodeKey)?.identity) {
   if (!nodeKey || nodeKey === '_unknown') return 'Unaddressed / Raw';
-  return nodeKey.startsWith('connect:') ? `Connect slave ${nodeKey.slice(8)}` : `Node ${nodeKey}`;
+  if (!nodeKey.startsWith('connect:')) return `Node ${nodeKey}`;
+  if (identity?.kind === 'pcnModuleWrite') {
+    return `PCN ${identity.parentPcnAddress} Connect Module ${identity.slaveId} (direct write)`;
+  }
+  const slaveId = nodeKey.slice(8);
+  if (identity?.kind === 'connectNode') return `Connect Node ${identity.nodeAddress} (slave ${slaveId})`;
+  if (identity?.nodeAddresses?.length > 1) return `ConnectModbus slave ${slaveId} (conflicting Connect Node addresses)`;
+  return `ConnectModbus slave ${slaveId} (Connect Node address not logged)`;
 }
 
-function deviceTransportGroup(nodeKey) {
+function deviceTransportGroup(nodeKey, identity = parsedSession?.devicesMap?.get(nodeKey)?.identity) {
   if (!nodeKey || nodeKey === '_unknown') return 'Unaddressed / Raw';
-  return nodeKey.startsWith('connect:') ? 'Connect Modbus slaves (Connect Nodes)'
-    : 'PCN RF devices / Connect Modules';
+  if (!nodeKey.startsWith('connect:') || identity?.kind === 'pcnModuleWrite') {
+    return 'PCN RF devices / connected Modbus slaves';
+  }
+  return identity?.kind === 'connectNode' ? 'Connect Modbus slaves (Connect Nodes)' : 'Unclassified ConnectModbus traffic';
+}
+
+function describeDeviceIdentity(identity) {
+  if (!identity) return 'No Connect Node address association in the log; the RTU slave ID alone does not identify the Connect Node.';
+  if (identity.kind === 'pcnModuleWrite') {
+    return `The logged point write targets PCN ${identity.parentPcnAddress} Connect Module ${identity.slaveId}. ` +
+      'This request was sent on the direct ConnectModbus serial channel, not as a PCN RF packet; an acknowledgement is required to confirm the direct write.';
+  }
+  const separate = identity.pcnNodeAddresses?.length
+    ? ` Slave ID ${identity.slaveId} also appears in the server or register configuration of PCN node ${identity.pcnNodeAddresses.join('/')}; this separate PCN listing does not identify the Connect Node and is not merged with its traffic.` : '';
+  if (identity.kind === 'connectNode') {
+    return `Connect Node address ${identity.nodeAddress}, RTU slave ${identity.slaveId}, from a logged CONNECTNODE connectAddress/group association.${separate}`;
+  }
+  return (identity.nodeAddresses?.length > 1
+    ? `ConnectModbus slave ${identity.slaveId}: conflicting Connect Node addresses ${identity.nodeAddresses.join('/')} logged; address is unclassified.`
+    : `ConnectModbus slave ${identity.slaveId}: no CONNECTNODE connectAddress/group record in the log, so the Connect Node address is unknown.`) + separate;
 }
 
 function filterConnectTransactions(snapshots, selectedTypes, changesOnly = false) {
@@ -5840,7 +6116,11 @@ function buildTelemetryModel(session, telemetryEvents) {
     const lqi = p.protoSummary?.lqi ?? p.cmLqi ?? null;
     const rssi = p.protoSummary?.rssi ?? p.cmRssi ?? null;
     const entries = (p.protoSummary?.entries || []).filter(e => e.slaveID > 0);
-    diagPoints.push({ ts: p.timestamp || `#${p.seq}`, tsMs, seq: p.seq, nodeAddress: p.nodeAddress, lqi, rssi, entries });
+    diagPoints.push({
+      ts: p.timestamp || `#${p.seq}`, tsMs, seq: p.seq,
+      nodeAddress: p.deviceIdentity?.kind === 'connectNode' ? p.deviceIdentity.nodeAddress : p.nodeAddress,
+      lqi, rssi, entries
+    });
 
   }
 
@@ -6387,7 +6667,7 @@ function renderTelemetryDashboard() {
       rowsHtml.push(`
         <tr>
           <td><span class="badge badge-purple">${dev?.nodeKey.startsWith('connect:') ? 'Connect diagnostics' : 'Diag [72→118]'}</span></td>
-          <td class="col-name">${st.slaveID === 100 ? 'Slave 100 (PCN)' : 'Slave ' + st.slaveID}</td>
+          <td class="col-name">${st.slaveID === 100 && !dev?.nodeKey.startsWith('connect:') ? 'Slave 100 (PCN)' : 'Slave ' + st.slaveID}</td>
           <td class="col-offset">Connected: ${pct}% (${st.connectedCount}/${st.frames})</td>
           <td>${st.frames}</td>
           <td>${st.minLastRun === Infinity ? '--' : st.minLastRun + 'ms'}</td>
@@ -6696,6 +6976,9 @@ function renderDevicesCard() {
       nodeKey.startsWith('connect:') ? `${dev.snapshots.length} transactions`
         : `${dev.changeCount} change${dev.changeCount === 1 ? '' : 's'}`
     ];
+    if (dev.identity?.kind === 'pcn' && dev.identity.configuredSlaveIds.length) {
+      subParts.push(`Logged PCN slaves: ${dev.identity.configuredSlaveIds.join(', ')}`);
+    }
     if (p110) subParts.push(`R:${totalRegCount(p110)}`);
     if (p114) subParts.push(`W:${totalRegCount(p114)}`);
     if (rs) subParts.push(RS485_BAUD_SHORT[rs.baudRate] || '');
@@ -6849,7 +7132,7 @@ function renderPcnSettingsCard() {
 
   const activeServers = ps.connectConfigs.filter(c => !c.isPadding);
   const serverStr = activeServers.length > 0
-    ? activeServers.map(c => `Slave ${c.slaveID}${c.slaveID === 100 ? ' (PCN)' : ''} [Diag: ${c.diagnosticInformationNeeded ? 'ON' : 'OFF'}]`).join(', ')
+    ? activeServers.map(c => `${describePcnServer(c.slaveID)} [Diag: ${c.diagnosticInformationNeeded ? 'ON' : 'OFF'}]`).join(', ')
     : 'None';
 
   pcnSettingsGrid.innerHTML = `
@@ -6980,7 +7263,7 @@ function renderTimeline() {
       </div>
       <div class="packet-title">[${p.connect ? 'RTU FC ' + p.connect.fc : (p.subMsgTypeId !== null ? `${p.msgTypeId}→${p.subMsgTypeId}` : p.msgTypeId)}] ${escapeHtml(shortType)}</div>
       <div class="packet-meta">
-        <span>${p.connect ? 'Connect slave' : 'Node'}: <strong>${p.connect ? p.connect.slaveId : (p.nodeAddress !== null ? p.nodeAddress : '--')}</strong></span>
+        <span><strong>${escapeHtml(deviceDisplayName(p.deviceKey || (p.nodeAddress !== null ? String(p.nodeAddress) : '_unknown'), p.deviceIdentity))}</strong></span>
         <span>•</span>
         <span>${escapeHtml(summaryPill)}</span>
         ${crcBadgeHtml}
@@ -7026,7 +7309,8 @@ function renderCorrelatedTable() {
     const response = snap.burstPackets.find(p => p.connect.direction === 'response');
     const filterNotice = filterConnectTransactions(dev.snapshots, connectTransactionTypes, connectChangesOnly).length
       ? '' : 'No transactions match the current filters; values shown are from the previously selected transaction. ';
-    notice.textContent = filterNotice + `${snap.transaction.detail} Request: ${request?.timestamp || 'not captured'}; response: ${response?.timestamp || 'not captured'}. ` +
+    notice.textContent = filterNotice + describeDeviceIdentity(dev.identity) + ' ' +
+      `${snap.transaction.detail} Request: ${request?.timestamp || 'not captured'}; response: ${response?.timestamp || 'not captured'}. ` +
       `${formatConnectComparison(snap.connectComparison)} Highlighted rows show changed values. ` +
       'Input and Holding registers are separate address spaces. Connect types and big-endian order are fixed by the operation. ' +
       'Invalid/unmapped data is available in Message Inspector, not in this mapped table. Logged response CRCs are regenerated by the CCU, not proof of the incoming serial CRC.';
@@ -7109,8 +7393,9 @@ function renderActivePacket() {
   document.getElementById('kpi-msg-sub').textContent = `${pkt.direction} • ${pkt.bytes.length} bytes • ${pkt.connect ? 'RTU FC' : 'Msg ID'} ${pkt.msgTypeId}${pkt.subMsgTypeId !== null ? ' → ' + pkt.subMsgTypeId : ''}`;
 
   // KPI 2: Node Address
-  document.getElementById('kpi-node-addr').textContent = pkt.nodeAddress !== null ? String(pkt.nodeAddress) : '--';
-  document.getElementById('kpi-node-sub').textContent = pkt.connect ? `Connect slave ${pkt.connect.slaveId}; RF node address is not in RTU frames` : pkt.nodeAddress !== null
+  document.getElementById('kpi-node-addr').textContent = pkt.deviceIdentity?.kind === 'connectNode'
+    ? String(pkt.deviceIdentity.nodeAddress) : pkt.nodeAddress !== null ? String(pkt.nodeAddress) : '--';
+  document.getElementById('kpi-node-sub').textContent = pkt.connect ? describeDeviceIdentity(pkt.deviceIdentity) : pkt.nodeAddress !== null
     ? `Hex: 0x${(pkt.nodeAddress >>> 0).toString(16).padStart(4, '0').toUpperCase()}${pkt.timestamp ? ' • ' + pkt.timestamp : ''}`
     : (pkt.timestamp || 'Not present in raw protobuf');
 
@@ -7908,6 +8193,7 @@ function buildActiveExportObj() {
       subMsgTypeId: pkt.subMsgTypeId,
       direction: pkt.direction,
       nodeAddress: pkt.nodeAddress,
+      deviceIdentity: pkt.deviceIdentity || null,
       totalBytes: pkt.bytes.length,
       crcVerification: pkt.crcVerification
     },
@@ -7958,11 +8244,11 @@ document.getElementById('btn-copy-csv').addEventListener('click', () => {
 });
 
 function buildCorrelatedRegisterCsv(rows, includeConnectChanges) {
-  let csv = `NodeAddress,Role,SlaveID,SlotIndex,RegisterNum,RegisterType,WordHex,WordValue,Pair32BitHint,CRCStatus${includeConnectChanges ? ',ChangeFromPrevious' : ''}\n`;
+  let csv = `NodeAddress,Role,SlaveID,SlotIndex,RegisterNum,RegisterType,WordHex,WordValue,Pair32BitHint,CRCStatus${includeConnectChanges ? ',DeviceIdentity,ChangeFromPrevious' : ''}\n`;
   const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
   rows.forEach(r => {
     csv += `${q(r.nodeAddress)},${q(r.roleLabel || r.role)},${q(r.slaveId)},${r.slotIndex},${q(r.registerNum)},${q(r.regType)},${q(r.wordHex)},${q(r.wordVal)},${q(r.pairHint)},${q(r.crcText)}` +
-      (includeConnectChanges ? `,${q(r.change ? formatConnectChangeDetails(r.change) : '')}` : '') + '\n';
+      (includeConnectChanges ? `,${q(describeDeviceIdentity(r.deviceIdentity))},${q(r.change ? formatConnectChangeDetails(r.change) : '')}` : '') + '\n';
   });
   return csv;
 }
@@ -8006,6 +8292,7 @@ document.getElementById('btn-export-all-json').addEventListener('click', () => {
   if (parsedSession.devicesMap) {
     for (const [nodeKey, dev] of parsedSession.devicesMap.entries()) {
       devicesSummary[nodeKey] = {
+        identity: dev.identity || null,
         messageCount: dev.packets.length,
         changeCount: dev.changeCount,
         snapshots: dev.snapshots.map(s => ({
@@ -8035,6 +8322,7 @@ document.getElementById('btn-export-all-json').addEventListener('click', () => {
       typeName: p.typeName,
       direction: p.direction,
       nodeAddress: p.nodeAddress,
+      deviceIdentity: p.deviceIdentity || null,
       connect: p.connect || null,
       crcVerification: p.crcVerification,
       bytesHex: formatHexList(p.bytes),
@@ -8070,7 +8358,8 @@ document.getElementById('btn-export-all-excel').addEventListener('click', () => 
           rs ? formatRs485Summary(rs) : '--',
           s.state.p110 ? totalRegCount(s.state.p110) : 0,
           s.state.p114 ? totalRegCount(s.state.p114) : 0,
-          s.changes.map(c => c.text).join('; ')
+          s.changes.map(c => c.text).join('; '),
+          deviceDisplayName(nodeKey, dev.identity)
         ]);
       });
     }
@@ -8078,24 +8367,25 @@ document.getElementById('btn-export-all-excel').addEventListener('click', () => 
   if (changeRows.length > 0) {
     sheets.push({
       name: 'Settings Changes',
-      headers: ['Node Addr', 'Timestamp', 'Status', 'RS485 Config', 'Read Regs', 'Write Regs', 'Change Details'],
+      headers: ['Device Key', 'Timestamp', 'Status', 'RS485 Config', 'Read Regs', 'Write Regs', 'Change Details', 'Device Identity'],
       rows: changeRows
     });
   }
 
   sheets.push({
     name: 'Messages Summary',
-    headers: ['Seq', 'Timestamp', 'Msg ID', 'Type Name', 'Direction', 'Node Addr', 'Size (B)', 'CRC Status', 'Raw Hex'],
+    headers: ['Seq', 'Timestamp', 'Msg ID', 'Type Name', 'Direction', 'Node Addr', 'Size (B)', 'CRC Status', 'Raw Hex', 'Device Identity'],
     rows: parsedSession.packets.map(p => [
       p.seq,
       p.timestamp || '',
       p.subMsgTypeId !== null ? `${p.msgTypeId}->${p.subMsgTypeId}` : p.msgTypeId,
       p.typeName,
       p.direction,
-      p.nodeAddress ?? '',
+      p.deviceIdentity?.kind === 'connectNode' ? p.deviceIdentity.nodeAddress : p.nodeAddress ?? '',
       p.bytes.length,
       p.crcVerification?.label || (p.computedCrc !== null ? formatCrcHex(p.computedCrc) : ''),
-      formatHexList(p.bytes)
+      formatHexList(p.bytes),
+      p.connect ? describeDeviceIdentity(p.deviceIdentity) : deviceDisplayName(p.nodeAddress !== null ? String(p.nodeAddress) : '_unknown')
     ])
   });
 
@@ -8104,10 +8394,10 @@ document.getElementById('btn-export-all-excel').addEventListener('click', () => 
     sheets.push({
       name: 'Correlated Registers',
       headers: ['Node Addr', 'Role', 'Slave ID', 'Slot', 'Register #', 'Register Type', 'Word Hex', 'Word Value', 'Pair 32-bit Hint', 'CRC Check',
-        ...(includeConnectChanges ? ['Change from Previous'] : [])],
+        ...(includeConnectChanges ? ['Device Identity', 'Change from Previous'] : [])],
       rows: parsedSession.correlatedRows.map(r => [
         r.nodeAddress, r.roleLabel || r.role, r.slaveId, r.slotIndex, r.registerNum, r.regType, r.wordHex, r.wordVal, r.pairHint, r.crcText,
-        ...(includeConnectChanges ? [r.change ? formatConnectChangeDetails(r.change) : ''] : [])
+        ...(includeConnectChanges ? [describeDeviceIdentity(r.deviceIdentity), r.change ? formatConnectChangeDetails(r.change) : ''] : [])
       ])
     });
   }
