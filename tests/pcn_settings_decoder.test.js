@@ -5,12 +5,22 @@ const vm = require('node:vm');
 const { test } = require('node:test');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'pcn_settings_decoder.html'), 'utf8');
-const source = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)]
-  .map(m => m[1]).find(s => s.includes('function decodeSinglePacket'));
+const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)];
+const source = scripts.map(m => m[2]).find(s => s.includes('function decodeSinglePacket'));
+const runtimeSource = scripts.find(m => /\bid="sevenzip-wasm-runtime"/.test(m[1]))?.[2];
+const embeddedWasm = scripts.find(m => /\bid="sevenzip-wasm-base64"/.test(m[1]))?.[2];
+assert.ok(runtimeSource, 'embedded 7z runtime');
+assert.ok(embeddedWasm, 'embedded 7z binary');
+const runtimeModule = { exports: {} };
+new Function('module', 'exports', 'require', '__filename', '__dirname', runtimeSource)(
+  runtimeModule, runtimeModule.exports, require, __filename, __dirname);
+const sevenZipWasmFactory = runtimeModule.exports;
+const sevenZipWasmBinary = Buffer.from(embeddedWasm.replace(/\s/g, ''), 'base64');
 
 function loadDecoder() {
-  const ctx = vm.createContext({ TextDecoder, TextEncoder, console, performance, setTimeout });
-  for (const match of source.matchAll(/^function (\w+)\(/gm)) {
+  const ctx = vm.createContext({ TextDecoder, TextEncoder, Blob, DecompressionStream, console, performance, setTimeout,
+    SevenZipWasm: sevenZipWasmFactory });
+  for (const match of source.matchAll(/^(?:async )?function\*? (\w+)\(/gm)) {
     const end = source.indexOf('\n}', match.index) + 2;
     vm.runInContext(source.slice(match.index, end), ctx);
   }
@@ -34,7 +44,7 @@ function lifecycleLine(tag, body, time = '20:00:00.100', thread = 2331) {
 test('lifecycle parser supports every requested tag and preserves exact OTA failures', () => {
   const ctx = loadDecoder();
   const lines = [
-    lifecycleLine('appalive', 'App has been running for 123 minutes'),
+    lifecycleLine('CCU_JOB', 'AppAliveMinutes: 123'),
     lifecycleLine('otaCache', '3201100 New request saved'),
     lifecycleLine('seqCache', '3201100 has been removed from request map'),
     lifecycleLine('OTA_PROCESS', '[UPDATE] [FAILED] [Node Address:3201] Skipping sequence update due to RF Signal Dead'),
@@ -54,7 +64,7 @@ test('lifecycle parser supports every requested tag and preserves exact OTA fail
   assert.equal(limit.targets[0].label, 'CCU / unassociated device');
   assert.equal(model.events.find(event => event.tag === 'otaCache').nodeAddress, null);
   assert.equal(model.events.find(event => event.tag === 'seqCache').status, 'queue-removed');
-  assert.equal(model.events.find(event => event.tag === 'appalive').metadata.uptimeMinutes, 123);
+  assert.equal(model.events.find(event => event.tag === 'CCU_JOB').metadata.uptimeMinutes, 123);
   assert.equal(model.events.find(event => event.tag === 'CCU_DOWNLOAD').category, 'download');
   assert.notEqual(model.events.find(event => event.tag === 'CCU_PCN').status, 'completed');
   assert.match(ctx.buildLifecycleCsv(model.errors), /50 register limit reached/);
@@ -206,9 +216,9 @@ test('nested sequence apply tracks explicit added/removed IDs and links shared s
 
 test('uptime and lifecycle events are chronological and duplicate overlap does not create false resets', () => {
   const ctx = loadDecoder();
-  const first = lifecycleLine('appalive', 'Running for 100 minutes', '20:00:00.000');
-  const second = lifecycleLine('appalive', 'Running for 110 minutes', '20:10:00.000');
-  const reset = lifecycleLine('appalive', 'Running for 2 minutes', '20:20:00.000');
+  const first = lifecycleLine('CCU_JOB', 'AppAliveMinutes: 100', '20:00:00.000');
+  const second = lifecycleLine('CCU_JOB', 'AppAliveMinutes: 110', '20:10:00.000');
+  const reset = lifecycleLine('CCU_JOB', 'AppAliveMinutes: 2', '20:20:00.000');
   const raw = ctx.extractMessagesFromInput([first, second, first, reset].join('\n'));
   const model = ctx.buildSessionFromDecodedPackets([], raw.telemetryEvents).lifecycle;
   assert.equal(model.duplicateCount, 1);
@@ -563,10 +573,10 @@ test('Connect transaction operation filters support all, one, multiple and no ty
   assert.equal(snapshots.length, 3);
 });
 
-test('worker and fallback progress report separate PCN and Connect counts for files and pasted logs', async () => {
+test('worker and fallback progress resolve late PCN identities for files and pasted logs', async () => {
   const ctx = loadDecoder();
   const pcn = '12-06 20:00:00.010 1546 2331 I CCU_SERIAL: [110, 129, 12, 40, 2, 2, 64, 156, 65, 156]';
-  const text = [pcn, 'x'.repeat(4 * 1024 * 1024),
+  const text = [pcn, 'x'.repeat(4 * 1024 * 1024), pcnModuleEvidence(3201, 2, 900).lines[0],
     log(request(ctx, 'READ_SEQUENCE_REG_INFO', 40000, 2, 2), 'sendRequestAndLockComm READ_SEQUENCE_REG_INFO'),
     log(frame(ctx, [2, 3, 4, ...floats([10])]), 'handleModbusResponse :', '150')].join('\n');
   const start = source.indexOf('const LOG_WORKER_SRC =');
@@ -577,11 +587,11 @@ test('worker and fallback progress report separate PCN and Connect counts for fi
     vm.runInContext(vm.runInContext('LOG_WORKER_SRC', ctx), worker);
     await worker.self.onmessage({ data: input });
     const progress = messages.filter(message => message.type === 'progress');
-    assert.deepEqual(JSON.parse(JSON.stringify(progress[0].counts)), { pcn: 1, connect: 0 });
-    assert.deepEqual(JSON.parse(JSON.stringify(progress.at(-1).counts)), { pcn: 1, connect: 2 });
+    assert.deepEqual(JSON.parse(JSON.stringify(progress[0].counts)), { pcn: 0, connect: 0, mss: 0, unclassified: 1 });
+    assert.deepEqual(JSON.parse(JSON.stringify(progress.at(-1).counts)), { pcn: 1, connect: 2, mss: 0, unclassified: 0 });
     assert.equal(progress.at(-1).found, 3);
     assert.equal(progress.at(-1).pct, 100);
-    assert.deepEqual(JSON.parse(JSON.stringify(messages.find(message => message.type === 'done').counts)), { pcn: 1, connect: 2 });
+    assert.deepEqual(JSON.parse(JSON.stringify(messages.find(message => message.type === 'done').counts)), { pcn: 1, connect: 2, mss: 0, unclassified: 0 });
   }
   const scanStart = source.indexOf('async function scanInBackground');
   vm.runInContext(source.slice(scanStart, source.indexOf('\n// --- Protobuf Low-Level', scanStart)), ctx);
@@ -591,12 +601,12 @@ test('worker and fallback progress report separate PCN and Connect counts for fi
   for (const input of [{ text }, { file: new Blob([text]) }]) {
     const updates = [];
     const result = await ctx.scanInBackground(input, (pct, lines, found, counts) => updates.push({ pct, lines, found, counts }));
-    assert.deepEqual(JSON.parse(JSON.stringify(result.counts)), { pcn: 1, connect: 2 });
+    assert.deepEqual(JSON.parse(JSON.stringify(result.counts)), { pcn: 1, connect: 2, mss: 0, unclassified: 0 });
     assert.equal(updates.at(-1).pct, 100);
     assert.equal(updates.at(-1).found, result.packets.length);
-    assert.deepEqual(JSON.parse(JSON.stringify(updates.at(-1).counts)), { pcn: 1, connect: 2 });
+    assert.deepEqual(JSON.parse(JSON.stringify(updates.at(-1).counts)), { pcn: 1, connect: 2, mss: 0, unclassified: 0 });
   }
-  assert.equal(ctx.formatScanMessageCounts({ pcn: 1, connect: 2 }), '1 PCN msgs • 2 Connect Modbus msgs');
+  assert.equal(ctx.formatScanMessageCounts({ pcn: 1, connect: 2, mss: 3 }), '1 PCN msgs • 2 CN msgs • 3 MSS msgs');
 });
 
 test('replacement file uploads clear stale state, reveal progress and ignore superseded scans', async () => {
@@ -616,6 +626,7 @@ test('replacement file uploads clear stale state, reveal progress and ignore sup
     'scanProgressPct', 'scanProgressFill', 'headerSummaryPill', 'fileBannerName', 'fileBannerStats']) {
     ctx[name] = { textContent: '', style: {} };
   }
+  ctx.headerFileName = { textContent: '', title: '', classList: classList() };
   Object.assign(ctx, { modeSelect: { value: 'auto' }, hexInput: { value: 'old text' }, activeScanId: 0,
     loadedFileMeta: { name: 'old.log' }, currentTelemetryEvents: [{ kind: 'old' }], activeTelemetryModel: { old: true },
     showToast() {} });
@@ -629,9 +640,11 @@ test('replacement file uploads clear stale state, reveal progress and ignore sup
   };
   const start = source.indexOf('async function handleLogFile');
   vm.runInContext(source.slice(start, source.indexOf('\n}', start) + 2), ctx);
-  const result = { packets: [{ connect: {} }], counts: { pcn: 0, connect: 1 },
+  const result = { packets: [{ connect: {} }], counts: { pcn: 0, connect: 1, mss: 0, unclassified: 0 },
     telemetryEvents: [], lines: 10, elapsedMs: 5 };
   const first = ctx.handleLogFile({ name: 'first.log', size: 10 });
+  assert.equal(ctx.headerFileName.textContent, 'File: first.log');
+  assert.equal(ctx.headerFileName.classList.contains('collapsed'), false);
   assert.equal(ctx.loadedFileMeta, null);
   assert.equal(ctx.activeTelemetryModel, null);
   assert.equal(ctx.currentTelemetryEvents.length, 0);
@@ -640,14 +653,16 @@ test('replacement file uploads clear stale state, reveal progress and ignore sup
   scans[0].resolve(result);
   await first;
   assert.equal(ctx.inputCardBody.classList.contains('collapsed'), true);
+  assert.equal(ctx.headerFileName.textContent, 'File: first.log', 'the filename stays visible above the collapsed input');
   const second = ctx.handleLogFile({ name: 'second.log', size: 20 });
   assert.equal(ctx.inputCardBody.classList.contains('collapsed'), false);
   assert.equal(ctx.loadedFileMeta, null);
   assert.equal(vm.runInContext('parsedSession', ctx), null);
-  scans[1].progress(50, 5, 1, { pcn: 0, connect: 1 });
-  assert.match(ctx.scanProgressPct.textContent, /0 PCN msgs.*1 Connect Modbus msgs/);
+  scans[1].progress(50, 5, 1, { pcn: 0, connect: 1, mss: 0, unclassified: 0 });
+  assert.match(ctx.scanProgressPct.textContent, /0 PCN msgs.*1 CN msgs.*0 MSS msgs/);
   const third = ctx.handleLogFile({ name: 'third.log', size: 30 });
-  scans[1].progress(99, 9, 1, { pcn: 0, connect: 1 });
+  assert.equal(ctx.headerFileName.textContent, 'File: third.log');
+  scans[1].progress(99, 9, 1, { pcn: 0, connect: 1, mss: 0, unclassified: 0 });
   assert.match(ctx.scanProgressLabel.textContent, /third.log/);
   scans[1].resolve(result);
   await second;
@@ -656,7 +671,10 @@ test('replacement file uploads clear stale state, reveal progress and ignore sup
   await third;
   assert.equal(ctx.completedFile, 'third.log');
   assert.equal(ctx.loadedFileMeta.name, 'third.log');
-  assert.match(ctx.fileBannerStats.textContent, /0 PCN msgs.*1 Connect Modbus msgs/);
+  assert.match(ctx.fileBannerStats.textContent, /0 PCN msgs.*1 CN msgs.*0 MSS msgs/);
+  ctx.clearAllInputAndFile();
+  assert.equal(ctx.headerFileName.textContent, '');
+  assert.equal(ctx.headerFileName.classList.contains('collapsed'), true);
 });
 
 function floats(values) {
@@ -718,9 +736,528 @@ function pcnPointWrite(point, value, ms, thread = 2331) {
   return `12-06 20:00:00.${ms} 1546 ${thread} I CCU_HS: PointWrite- ${point} : ${value}`;
 }
 
+function logZip(ctx, entries, comment = '') {
+  const { deflateRawSync } = require('node:zlib');
+  const parts = [], directory = [];
+  let offset = 0;
+  for (const entry of entries) {
+    const name = Buffer.from(entry.name), data = Buffer.from(entry.text || '');
+    const method = entry.method ?? 8, flags = entry.flags ?? 0x800;
+    const compressed = method === 8 ? deflateRawSync(data) : data;
+    const crc = entry.crc ?? ((ctx.updateLogZipCrc(0xffffffff, data) ^ 0xffffffff) >>> 0);
+    const size = entry.size ?? data.length;
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(flags, 6);
+    local.writeUInt16LE(method, 8);
+    if (!(flags & 8)) {
+      local.writeUInt32LE(crc, 14);
+      local.writeUInt32LE(compressed.length, 18);
+      local.writeUInt32LE(size, 22);
+    }
+    local.writeUInt16LE(name.length, 26);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(flags, 8);
+    central.writeUInt16LE(method, 10);
+    central.writeUInt32LE(crc, 16);
+    central.writeUInt32LE(compressed.length, 20);
+    central.writeUInt32LE(size, 24);
+    central.writeUInt16LE(name.length, 28);
+    central.writeUInt32LE(offset, 42);
+    parts.push(local, name, compressed);
+    offset += local.length + name.length + compressed.length;
+    if (flags & 8) {
+      const descriptor = Buffer.alloc(16);
+      descriptor.writeUInt32LE(0x08074b50);
+      descriptor.writeUInt32LE(crc, 4);
+      descriptor.writeUInt32LE(compressed.length, 8);
+      descriptor.writeUInt32LE(size, 12);
+      parts.push(descriptor);
+      offset += descriptor.length;
+    }
+    directory.push(central, name);
+  }
+  const central = Buffer.concat(directory), tail = Buffer.alloc(22), note = Buffer.from(comment);
+  tail.writeUInt32LE(0x06054b50);
+  tail.writeUInt16LE(entries.length, 8);
+  tail.writeUInt16LE(entries.length, 10);
+  tail.writeUInt32LE(central.length, 12);
+  tail.writeUInt32LE(offset, 16);
+  tail.writeUInt16LE(note.length, 20);
+  const file = new Blob([...parts, central, tail, note]);
+  Object.defineProperty(file, 'name', { value: 'android-logs.zip' });
+  return file;
+}
+
+async function scanLogFixture(ctx, file, useWorker) {
+  const start = source.indexOf('const LOG_WORKER_SRC =');
+  vm.runInContext(source.slice(start, source.indexOf('\nasync function scanInBackground', start)), ctx);
+  const progress = [];
+  if (useWorker) {
+    const messages = [];
+    const worker = vm.createContext({ TextDecoder, DecompressionStream, performance, console, URL, WorkerGlobalScope: {},
+      FileReaderSync: class { readAsArrayBuffer(blob) {
+        return blob.bytes.buffer.slice(blob.bytes.byteOffset, blob.bytes.byteOffset + blob.bytes.byteLength);
+      } },
+      self: { location: { href: 'file:///decoder-worker.js' }, postMessage: message => messages.push(message) } });
+    const workerSource = vm.runInContext('LOG_WORKER_SRC', ctx).replace(
+      'const SevenZipWasmFactory = null;', `const SevenZipWasmFactory = ${sevenZipWasmFactory.toString()};`);
+    vm.runInContext(workerSource, worker);
+    const binary = Uint8Array.from(sevenZipWasmBinary).buffer;
+    const workerFile = file.name?.toLowerCase().endsWith('.7z') ? await makeSevenZipWorkerFile(file) : file;
+    const input = typeof file === 'string' ? { text: file } : { file: workerFile };
+    await worker.self.onmessage({ data: { ...input, wasmBinary: binary } });
+    const error = messages.find(message => message.type === 'error');
+    if (error) throw new Error(error.message);
+    return { result: messages.find(message => message.type === 'done'),
+      progress: messages.filter(message => message.type === 'progress') };
+  }
+  if (file.name?.toLowerCase().endsWith('.7z')) throw new Error('7z archives require the background scanner.');
+  ctx.URL = { createObjectURL: () => 'blob:test', revokeObjectURL() {} };
+  ctx.Worker = function() { throw new Error('Worker unavailable in this test'); };
+  const input = typeof file === 'string' ? { text: file } : { file };
+  const result = await ctx.scanInBackground(input, (pct, lines, found, counts) => progress.push({ pct, lines, found, counts }));
+  return { result, progress };
+}
+
+async function makeSevenZipWorkerFile(file) {
+  const bytes = Buffer.from(await file.arrayBuffer());
+  return {
+    name: file.name,
+    size: bytes.length,
+    slice(start, end) {
+      const slice = bytes.subarray(start, end);
+      return {
+        size: slice.length,
+        bytes: slice,
+        arrayBuffer: async () => slice.buffer.slice(slice.byteOffset, slice.byteOffset + slice.byteLength)
+      };
+    }
+  };
+}
+
+async function createSevenZipFixture(entries) {
+  const tool = await sevenZipWasmFactory({
+    wasmBinary: Uint8Array.from(sevenZipWasmBinary).buffer,
+    noInitialRun: true,
+    noExitRuntime: true,
+    print() {},
+    printErr() {}
+  });
+  tool.FS.mkdir('/fixture');
+  const paths = [];
+  for (const entry of entries) {
+    const pathName = `/fixture/${entry.name}`;
+    const parts = pathName.split('/');
+    let parent = '';
+    for (const part of parts.slice(0, -1)) {
+      parent += `/${part}`;
+      if (parent !== '/fixture' && !tool.FS.analyzePath(parent).exists) tool.FS.mkdir(parent);
+    }
+    tool.FS.writeFile(pathName, new Uint8Array(Buffer.from(entry.text || '')));
+    paths.push(entry.name.replace(/\\/g, '/'));
+  }
+  tool.FS.chdir('/fixture');
+  const archivePath = '/fixture/archive.7z';
+  const status = tool.callMain(['a', '-t7z', '-m0=lzma2', '-ms=on', 'archive.7z', ...paths]);
+  assert.equal(status, 0, 'test archive should be created successfully');
+  const file = new Blob([tool.FS.readFile(archivePath)]);
+  Object.defineProperty(file, 'name', { value: 'android-logs.7z' });
+  return file;
+}
+
+function myStatLogFixture() {
+  return [
+    lifecycleLine('Room_DB', 'HayStackEntity(allEntries={id:@00000000-0000-0000-0000-000000000001 addr:"4100" domainName:"mystatSplitDevice" mystatsplit})'),
+    lifecycleLine('CCU_SERIAL', '[110, 4, 16, 40, 1, 16, 0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 9, 0, 10, 0, 11, 0, 12, 0, 13, 0, 14, 0]'),
+    lifecycleLine('CCU_SERIAL', '[122, 4, 16, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 19, -16]'),
+    lifecycleLine('CCU_SERIAL', '[114, 4, 16, 1, 6, 0, 0, 3, 0, 4, 0, 5, 0, 9, 0, 10, 0]'),
+    lifecycleLine('CCU_SERIAL', '[123, 4, 16, 1, 1, 1, 1, 1, 1, 86, -109]'),
+    lifecycleLine('CCU_SERIAL', '[116, 4, 16, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 86, -109]'),
+    lifecycleLine('OTA_PROCESS', '[UPDATE] [FAILED] [Node Address:4100] RF Signal Dead'),
+    lifecycleLine('CCU_LOW_CODE', 'Is Alive? true For device id: @00000000-0000-0000-0000-000000000001')
+  ].join('\r\n');
+}
+
+test('MyStat Split uses the logged identity and shared PCN structures without inferring an interval or Modbus address', () => {
+  const ctx = loadDecoder(), raw = ctx.extractMessagesFromInput(myStatLogFixture());
+  const session = ctx.buildSessionFromDecodedPackets(Array.from(raw, packet => ctx.decodeSinglePacket(packet)), raw.telemetryEvents);
+  const device = session.devicesMap.get('4100');
+  assert.equal(device.identity.kind, 'mystatSplit');
+  assert.equal(ctx.deviceDisplayName('4100', device.identity), 'MyStat Split 4100');
+  assert.equal(ctx.deviceTransportGroup('4100', device.identity), 'MyStat Split External Modbus Equip');
+  assert.match(ctx.describeDeviceIdentity(device.identity), /logged mystatSplitDevice.*not a Connect Modbus slave/);
+  assert.equal(device.snapshots[0].state.p110.intervalInSecs, 40, 'the actual logged interval wins over the soft-integration example');
+  assert.equal(device.snapshots[0].state.p110.slaveConfigs[0].registers.length, 16);
+  assert.equal(device.snapshots[0].state.p114.slaveConfigs[0].registers.length, 6);
+  assert.equal(device.snapshots[0].state.p116.wordValues.length, 6);
+  assert.ok(device.packets.every(packet => !packet.connect));
+  assert.ok(session.lifecycle.events.every(event => event.targets[0].label.includes('MyStat Split 4100')));
+  const noIdentity = ctx.extractMessagesFromInput(myStatLogFixture().split('\r\n').slice(1).join('\n'));
+  const unknown = ctx.buildSessionFromDecodedPackets(Array.from(noIdentity, packet => ctx.decodeSinglePacket(packet)), noIdentity.telemetryEvents);
+  assert.notEqual(unknown.devicesMap.get('4100').identity.kind, 'mystatSplit', 'addresses and shared byte layouts do not establish device type');
+  const identities = ctx.resolveDeviceIdentities([...session.packets,
+    ...transaction(ctx, 'READ_SEQUENCE_REG_INFO', 40000, 2, floats([1]), 1)], raw.telemetryEvents);
+  assert.equal(identities.get('connect:1').kind, 'unclassified');
+  assert.equal(identities.get('connect:1').pcnNodeAddresses.length, 0, 'a MyStat shared register configuration is not PCN ownership evidence');
+});
+
+test('explicit MyStat Split settings and CPU profile addresses classify shared packets across scanners', async () => {
+  const cpuId = '@00000000-0000-0000-0000-000000000101';
+  const settings = lifecycleLine('CCU_SERIAL',
+    '=================NOW SENDING MyStat Split soft point settings===================== 4100');
+  const cpu = lifecycleLine('CCU_MSSPLIT_CPUECON',
+    `MS Split CPU/Econ Profile for equipRef: ${cpuId}  nodeAddress: 4101`);
+  const text = [
+    lifecycleLine('CCU_SERIAL', '[110, 4, 16, 40, 1, 1, 0, 0]'),
+    lifecycleLine('CCU_SERIAL', '[110, 5, 16, 40, 2, 1, 0, 0]'),
+    settings, cpu, settings, cpu
+  ].join('\n');
+  for (const useWorker of [true, false]) {
+    for (const asFile of [true, false]) {
+      const ctx = loadDecoder();
+      const { result } = await scanLogFixture(ctx, asFile ? new Blob([text]) : text, useWorker);
+      assert.deepEqual(JSON.parse(JSON.stringify(result.counts)), { pcn: 0, connect: 0, mss: 2, unclassified: 0 });
+      assert.equal(result.telemetryEvents.filter(event => event.kind === 'pcnDeviceIdentity').length, 2);
+      const session = ctx.buildSessionFromDecodedPackets(
+        Array.from(result.packets, packet => ctx.decodeSinglePacket(packet)), result.telemetryEvents);
+      for (const address of [4100, 4101]) {
+        const identity = session.devicesMap.get(String(address)).identity;
+        assert.equal(identity.kind, 'mystatSplit');
+        assert.equal(ctx.deviceTransportGroup(String(address), identity), 'MyStat Split External Modbus Equip');
+        assert.match(ctx.describeDeviceIdentity(identity), /logged MyStat Split/);
+      }
+    }
+  }
+  const ctx = loadDecoder();
+  for (const line of [
+    lifecycleLine('CCU_SERIAL', '=================NOW SENDING HyperSplit Settings ===================== 4100'),
+    lifecycleLine('CCU_SERIAL', '=================NOW SENDING MyStat Split soft point settings===================== 0'),
+    lifecycleLine('OTHER', '=================NOW SENDING MyStat Split soft point settings===================== 4100'),
+    lifecycleLine('CCU_MSSPLIT_CPUECON', 'MS Split CPU/Econ Profile for equipRef: invalid nodeAddress: 4101')
+  ]) assert.equal(ctx.parsePcnDeviceIdentityLine(line, 1, {}), null);
+});
+
+test('conflicting or absent shared-device identities do not appear in the PCN group', () => {
+  const ctx = loadDecoder();
+  const packet = ctx.decodeSinglePacket({ protocol: 'pcn', bytes: [110, 4, 16, 40, 1, 1, 0, 0] });
+  const unknown = ctx.buildSessionFromDecodedPackets([packet]).devicesMap.get('4100');
+  assert.equal(unknown.identity.kind, 'unclassifiedShared');
+  assert.equal(ctx.deviceTransportGroup('4100', unknown.identity), 'Unidentified PCN / MSS Devices');
+  assert.match(ctx.deviceDisplayName('4100', unknown.identity), /unidentified PCN\/MSS/);
+  assert.equal(ctx.deviceTransportGroup('3201', { kind: 'pcn' }), 'PCN RF + CN Modbus Slaves');
+  const identity = ctx.extractMessagesFromInput([
+    pcnModuleEvidence(4100, 1, 900).lines[0],
+    lifecycleLine('CCU_SERIAL', '=================NOW SENDING MyStat Split soft point settings===================== 4100')
+  ].join('\n')).telemetryEvents;
+  assert.equal(ctx.countDecodedMessages([packet], identity).unclassified, 1);
+  assert.equal(ctx.buildSessionFromDecodedPackets([packet], identity).devicesMap.get('4100').identity.kind, 'unclassifiedShared');
+});
+
+test('message counts separate paired PCN, CN and MSS across worker, fallback, files and pasted logs', async () => {
+  for (const useWorker of [true, false]) {
+    for (const asFile of [true, false]) {
+      const ctx = loadDecoder();
+      const myStat = myStatLogFixture().split('\r\n');
+      const text = [
+        lifecycleLine('CCU_SERIAL', '[110, 129, 12, 80, 1, 2, 64, 156, 65, 156]'),
+        ...myStat.slice(1),
+        lifecycleLine('CCU_SERIAL', '[110, 5, 16, 40, 1, 2, 64, 156, 65, 156]'),
+        log(request(ctx, 'READ_SEQUENCE_REG_INFO', 40000, 2, 1), 'sendRequestAndLockComm READ_SEQUENCE_REG_INFO'),
+        log(frame(ctx, [1, 3, 4, ...floats([10])]), 'handleModbusResponse :', '150'),
+        myStat[0],
+        pcnModuleEvidence(3201, 1, 900).lines[0]
+      ].join('\n');
+      const { result, progress } = await scanLogFixture(ctx, asFile ? new Blob([text]) : text, useWorker);
+      const expected = { pcn: 1, connect: 2, mss: 5, unclassified: 1 };
+      assert.deepEqual(JSON.parse(JSON.stringify(result.counts)), expected);
+      assert.deepEqual(JSON.parse(JSON.stringify(progress.at(-1).counts)), expected);
+      assert.equal(Object.values(result.counts).reduce((sum, count) => sum + count, 0), result.packets.length);
+      const decoded = Array.from(result.packets, packet => ctx.decodeSinglePacket(packet));
+      assert.deepEqual(JSON.parse(JSON.stringify(ctx.countDecodedMessages(decoded, result.telemetryEvents))), expected);
+      assert.match(ctx.formatScanMessageCounts(result.counts), /1 PCN msgs.*2 CN msgs.*5 MSS msgs.*1 unidentified PCN\/MSS msgs/);
+    }
+  }
+});
+
+test('shared-format counters reclassify earlier packets but do not guess missing or conflicting identities', () => {
+  const ctx = loadDecoder();
+  for (const type of [71, 72]) {
+    assert.equal(ctx.getSharedMessageAddress({ bytes: [type, 4, 16, 0, 0] }), 4100);
+  }
+  for (const type of [110, 111, 112, 114, 115, 116, 122, 123, 124, 125]) {
+    assert.equal(ctx.getSharedMessageAddress({ bytes: [type, 4, 16] }), 4100);
+  }
+  for (const type of [109, 118]) assert.equal(ctx.getSharedMessageAddress({ bytes: [type, 4, 16] }), null);
+  const counter = ctx.createMessageCounter();
+  const packet = { bytes: [110, 4, 16, 40] };
+  ctx.updateMessageCounter(counter, packet);
+  assert.equal(counter.counts.unclassified, 1);
+  ctx.updateMessageCounter(counter, { devices: [{ kind: 'mystatSplit', nodeAddress: 4100 }] });
+  assert.equal(counter.counts.unclassified, 0);
+  assert.equal(counter.counts.mss, 1);
+  ctx.updateMessageCounter(counter, { devices: [{ kind: 'mystatSplit', nodeAddress: 4100 }] });
+  assert.equal(counter.counts.mss, 1, 'repeated pairing evidence does not double-count packets');
+  ctx.updateMessageCounter(counter, { devices: [{ kind: 'pcnDevice', nodeAddress: 4100 }] });
+  ctx.updateMessageCounter(counter, packet);
+  ctx.updateMessageCounter(counter, { bytes: [109, 4, 16] });
+  assert.deepEqual(JSON.parse(JSON.stringify(counter.counts)), { pcn: 0, connect: 0, mss: 0, unclassified: 3 });
+});
+
+test('archive member message identities stay isolated even when PCN and MSS share the same node address', async () => {
+  const myStat = myStatLogFixture().split('\r\n');
+  const entries = [
+    { name: 'one.log', text: [myStat[1], myStat[0]].join('\n') },
+    { name: 'two.log', text: [pcnModuleEvidence(4100, 1, 900).lines[0], myStat[1]].join('\n') },
+    { name: 'three.log', text: myStat[1] }
+  ];
+  for (const mode of ['worker-zip', 'fallback-zip', 'worker-7z']) {
+    const ctx = loadDecoder();
+    const file = mode === 'worker-7z' ? await createSevenZipFixture(entries) : logZip(ctx, entries);
+    const { result } = await scanLogFixture(ctx, file, mode !== 'fallback-zip');
+    const expected = { pcn: 1, connect: 0, mss: 1, unclassified: 1 };
+    assert.deepEqual(JSON.parse(JSON.stringify(result.counts)), expected);
+    const decoded = Array.from(result.packets, packet => ctx.decodeSinglePacket(packet));
+    assert.deepEqual(JSON.parse(JSON.stringify(ctx.countDecodedMessages(decoded, result.telemetryEvents))), expected);
+    const identity = ctx.buildSessionFromDecodedPackets(decoded, result.telemetryEvents).devicesMap.get('4100').identity;
+    assert.equal(identity.kind, 'unclassifiedShared', 'one archive member cannot label another member with the same address');
+    assert.equal(ctx.deviceTransportGroup('4100', identity), 'Unidentified PCN / MSS Devices');
+  }
+});
+
+test('ZIP stored/deflated nested and rotated logs have worker/fallback parity, provenance and separate protocol counts', async () => {
+  for (const useWorker of [true, false]) {
+    const ctx = loadDecoder();
+    const connect = [
+      log(request(ctx, 'READ_SEQUENCE_REG_INFO', 40000, 2), 'sendRequestAndLockComm READ_SEQUENCE_REG_INFO'),
+      log(frame(ctx, [98, 3, 4, ...floats([10])]), 'handleModbusResponse :', '150')
+    ].join('\n');
+    const file = logZip(ctx, [
+      { name: 'nested/myStat.txt', text: myStatLogFixture(), flags: 0x808 },
+      { name: 'nested/connect.log.1', text: connect, method: 0 },
+      { name: '__MACOSX/._hidden.txt', text: myStatLogFixture() },
+      { name: 'image.png', text: 'not a log', method: 12 }
+    ], 'Archive comment');
+    const { result, progress } = await scanLogFixture(ctx, file, useWorker);
+    assert.deepEqual(Array.from(result.sourceFiles), ['nested/myStat.txt', 'nested/connect.log.1']);
+    assert.equal(result.packets.length, 7);
+    assert.equal(result.counts.pcn, 0);
+    assert.equal(result.counts.mss, 5);
+    assert.equal(result.counts.connect, 2);
+    assert.equal(result.packets[0].sourceLineNumber, 2);
+    assert.equal(result.packets[5].sourceFile, 'nested/connect.log.1');
+    assert.equal(result.packets[5].sourceLineNumber, 1);
+    assert.equal(result.packets[5].lineNumber, 9);
+    assert.equal(result.packets[6].connect.matched, true);
+    assert.equal(result.telemetryEvents[0].sourceFile, 'nested/myStat.txt');
+    assert.equal(progress.at(-1).pct, 100);
+    assert.equal(progress.at(-1).counts.pcn, 0);
+    assert.equal(progress.at(-1).counts.mss, 5);
+    assert.equal(progress.at(-1).counts.connect, 2);
+    const session = ctx.buildSessionFromDecodedPackets(Array.from(result.packets, packet => ctx.decodeSinglePacket(packet)), result.telemetryEvents);
+    assert.equal(session.devicesMap.get('4100').identity.kind, 'mystatSplit');
+    assert.ok(session.lifecycle.errors.some(event => event.sourceFile === 'nested/myStat.txt' && event.sourceLineNumber === 7));
+    assert.match(ctx.buildLifecycleCsv(session.lifecycle.events), /SourceFile.*SourceFileLine/);
+    assert.match(ctx.buildLifecycleCsv(session.lifecycle.events), /nested\/myStat.txt/);
+    assert.equal(ctx.formatLogSourceLocation(result.packets[5]), 'nested/connect.log.1:1');
+    assert.equal(ctx.formatLogSourceLocation({ lineNumber: 5 }), 'Line 5');
+  }
+});
+
+test('ZIP members never share request, sequence metadata, heartbeat or register snapshot context', async () => {
+  for (const useWorker of [true, false]) {
+    const ctx = loadDecoder();
+    const file = logZip(ctx, [
+      { name: 'one.txt', text: [
+        log(request(ctx, 'READ_SEQUENCE_REG_INFO', 40000, 2), 'sendRequestAndLockComm READ_SEQUENCE_REG_INFO'),
+        lifecycleLine('CCU_SERIAL', '"lwMeshAddress" : 4100,'),
+        lifecycleLine('CCU_SERIAL', '"messageType" : "CCU_TO_CM_OVER_USB_SEQUENCE_METADATA",'),
+        lifecycleLine('CCU_SERIAL', '[110, 4, 16, 40, 1, 1, 0, 0]'),
+        lifecycleLine('CCU_SERIAL', 'PCN RegularUpdate: nodeAddress 4100')
+      ].join('\n') },
+      { name: 'two.log', text: [
+        log(frame(ctx, [98, 3, 4, ...floats([10])]), 'handleModbusResponse :', '150'),
+        lifecycleLine('CCU_SERIAL', '"name" : [69, 78, 86, 0],'),
+        lifecycleLine('CCU_HS', 'Write historized value to local for point ID @missing;'),
+        lifecycleLine('CCU_SERIAL', '[116, 4, 16, 0, 0, 0, 0]')
+      ].join('\n') }
+    ]);
+    const { result } = await scanLogFixture(ctx, file, useWorker);
+    const response = result.packets.find(packet => packet.connect?.direction === 'response');
+    assert.equal(response.connect.matched, false);
+    assert.equal(response.connect.requestLine, undefined);
+    assert.equal(result.telemetryEvents.some(event => event.kind === 'hbNodeMap'), false);
+    const metadata = result.telemetryEvents.find(event => event.metadata?.incomplete);
+    assert.ok(metadata);
+    assert.equal(metadata.metadata.name, undefined);
+    const session = ctx.buildSessionFromDecodedPackets(Array.from(result.packets, packet => ctx.decodeSinglePacket(packet)), result.telemetryEvents);
+    const snapshots = session.devicesMap.get('4100').snapshots;
+    assert.equal(snapshots.length, 2);
+    assert.equal(snapshots[1].isInitial, true);
+    assert.equal(snapshots[1].state.p110, null, 'a raw value in another log must not borrow a register map');
+  }
+});
+
+test('ZIP streaming handles UTF-8, split CRLF, multiple chunks and a final line without a newline', async () => {
+  const text = 'x'.repeat(4 * 1024 * 1024 - 1) + '\r\n' + myStatLogFixture() + '\r\n' +
+    lifecycleLine('CCU_DOWNLOAD', 'Download completed for ID: 24; café');
+  const results = [];
+  for (const useWorker of [true, false]) {
+    const ctx = loadDecoder();
+    const { result } = await scanLogFixture(ctx, logZip(ctx, [{ name: 'nested/logcat', text }]), useWorker);
+    assert.equal(result.packets.length, 5);
+    assert.equal(result.lines, 10);
+    assert.equal(result.telemetryEvents.at(-1).message, 'Download completed for ID: 24; café');
+    assert.equal(result.telemetryEvents.at(-1).sourceLineNumber, 10);
+    results.push(JSON.stringify(result.telemetryEvents));
+  }
+  assert.equal(results[0], results[1]);
+});
+
+test('ZIP members establish independent Connect value and CCU uptime baselines', async () => {
+  const ctx = loadDecoder();
+  const entries = [100, 10].map((value, index) => ({
+    name: `capture${index}.log`,
+    text: [
+      log(request(ctx, 'READ_SEQUENCE_REG_INFO', 40000, 2), 'sendRequestAndLockComm READ_SEQUENCE_REG_INFO', `${100 + index * 200}`),
+      log(frame(ctx, [98, 3, 4, ...floats([value])]), 'handleModbusResponse :', `${150 + index * 200}`),
+      lifecycleLine('CCU_JOB', `AppAliveMinutes: ${value}`, `20:00:0${index}.500`)
+    ].join('\n')
+  }));
+  const { result } = await scanLogFixture(ctx, logZip(ctx, entries), true);
+  const session = ctx.buildSessionFromDecodedPackets(Array.from(result.packets, packet => ctx.decodeSinglePacket(packet)), result.telemetryEvents);
+  const snapshots = session.devicesMap.get('connect:98').snapshots;
+  assert.equal(snapshots.length, 2);
+  assert.ok(snapshots.every(snapshot => snapshot.connectComparison.status === 'initial'));
+  assert.equal(session.lifecycle.events.filter(event => event.category === 'uptime').length, 2);
+  assert.equal(session.lifecycle.events.some(event => event.message.includes('uptime reset')), false);
+  assert.equal(session.lifecycle.coverage[0].matchedResponseCount, 2);
+});
+
+test('solid 7z archives stream nested Android logs in archive order with source provenance', async () => {
+  const file = await createSevenZipFixture([
+    { name: 'nested/myStat.txt', text: myStatLogFixture() },
+    { name: 'nested/notes.csv', text: 'not a log' },
+    { name: 'connect.log.1', text: lifecycleLine('CCU_DOWNLOAD', 'Downloaded file; café') }
+  ]);
+  const ctx = loadDecoder();
+  const { result, progress } = await scanLogFixture(ctx, file, true);
+  assert.deepEqual(Array.from(result.sourceFiles), ['connect.log.1', 'nested/myStat.txt']);
+  assert.equal(result.packets.length, 5);
+  assert.equal(result.counts.pcn, 0);
+  assert.equal(result.counts.mss, 5);
+  assert.equal(result.counts.connect, 0);
+  assert.equal(result.packets[0].sourceFile, 'nested/myStat.txt');
+  assert.equal(result.packets[0].sourceLineNumber, 2);
+  assert.equal(result.packets[4].sourceLineNumber, 6);
+  const finalEvent = result.telemetryEvents.find(event => event.message.includes('Downloaded file'));
+  assert.equal(finalEvent.sourceFile, 'connect.log.1');
+  assert.equal(finalEvent.message, 'Downloaded file; café');
+  assert.equal(progress.at(-1).pct, 100);
+  assert.ok(progress.some(message => message.phase === 'Extraction complete'));
+  const session = ctx.buildSessionFromDecodedPackets(
+    Array.from(result.packets, packet => ctx.decodeSinglePacket(packet)), result.telemetryEvents);
+  assert.equal(session.devicesMap.get('4100').identity.kind, 'mystatSplit');
+  assert.ok(session.devicesMap.get('4100').snapshots.length > 0);
+});
+
+test('bad, encrypted, unsupported, corrupt and log-free archives fail explicitly in worker and fallback', async () => {
+  const cases = [
+    [ctx => logZip(ctx, [{ name: 'image.png', text: 'data' }]), /no .*files to scan/],
+    [ctx => logZip(ctx, []), /no .*files to scan/],
+    [ctx => logZip(ctx, [{ name: 'secure.txt', flags: 1 }]), /Encrypted ZIP/],
+    [ctx => logZip(ctx, [{ name: 'odd.txt', method: 12 }]), /Unsupported ZIP compression method 12/],
+    [ctx => logZip(ctx, [{ name: 'corrupt.log', text: myStatLogFixture(), crc: 123 }]), /CRC integrity check/],
+    [ctx => logZip(ctx, [{ name: 'oversize.log', text: myStatLogFixture(), size: 1 }]), /exceeds its declared size/],
+    [ctx => logZip(ctx, [{ name: 'same.txt' }, { name: 'same.txt' }]), /duplicate log names/],
+    [() => new Blob([Uint8Array.of(0x50, 0x4b, 3, 4, 0)]), /Invalid or truncated ZIP/],
+    [() => {
+      const file = new Blob([Uint8Array.of(0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c)]);
+      Object.defineProperty(file, 'name', { value: 'bad.7z' });
+      return file;
+    }, /Cannot list 7z archive/],
+    [() => new Blob([Uint8Array.of(0x1f, 0x8b)]), /Unsupported archive format/]
+  ];
+  for (const useWorker of [true, false]) {
+    for (const [makeFile, expected] of cases) {
+      const ctx = loadDecoder();
+      const file = makeFile(ctx);
+      if (!useWorker && file.name?.toLowerCase().endsWith('.7z')) continue;
+      await assert.rejects(() => scanLogFixture(ctx, file, useWorker), expected);
+    }
+  }
+  const ctx = loadDecoder();
+  const named = new Blob(['not a zip']);
+  Object.defineProperty(named, 'name', { value: 'bad.zip' });
+  await assert.rejects(() => ctx.getLogFileSources(named), /ZIP header not found/);
+  const badDirectory = Buffer.from(await logZip(ctx, [{ name: 'log.txt' }]).arrayBuffer());
+  badDirectory.writeUInt32LE(0xffffffff, badDirectory.length - 6);
+  await assert.rejects(() => ctx.getLogFileSources(new Blob([badDirectory])), /ZIP64/);
+});
+
+test('worker archive errors reach the UI without retrying the archive as plain text', async () => {
+  const ctx = loadDecoder();
+  let terminated = false, revoked = false;
+  ctx.URL = { createObjectURL: () => 'blob:test', revokeObjectURL() { revoked = true; } };
+  ctx.Worker = function() {
+    return { postMessage() { this.onmessage({ data: { type: 'error', message: 'Encrypted ZIP log cannot be read' } }); },
+      terminate() { terminated = true; } };
+  };
+  const start = source.indexOf('const LOG_WORKER_SRC =');
+  vm.runInContext(source.slice(start, source.indexOf('\n// --- Protobuf', start)), ctx);
+  await assert.rejects(() => ctx.scanInBackground({ file: { slice() { assert.fail('invalid archive must not be rescanned'); } } }, () => {}),
+    /Encrypted ZIP log cannot be read/);
+  assert.equal(terminated, true);
+  assert.equal(revoked, true);
+  assert.match(html, /accept="[^"]*\.zip[^"]*\.7z/);
+});
+
+test('embedded 7z runtime loads without external files and returns independent transferable binaries', async () => {
+  const ctx = loadDecoder();
+  ctx.atob = atob;
+  ctx.document = { getElementById: id => id === 'sevenzip-wasm-base64' ? { textContent: embeddedWasm } : null };
+  assert.equal(await ctx.loadSevenZipWasmFactory(), sevenZipWasmFactory);
+  const first = ctx.loadSevenZipWasmBinary();
+  const second = ctx.loadSevenZipWasmBinary();
+  assert.notEqual(first, second);
+  assert.deepEqual(Buffer.from(first), sevenZipWasmBinary);
+  assert.deepEqual(Buffer.from(second), sevenZipWasmBinary);
+  assert.deepEqual([...new Uint8Array(first, 0, 4)], [0, 97, 115, 109]);
+
+  const missing = loadDecoder();
+  missing.document = { getElementById: () => null };
+  assert.throws(() => missing.loadSevenZipWasmBinary(), /embedded 7z decoder binary is missing/);
+  const invalid = loadDecoder();
+  invalid.atob = atob;
+  invalid.document = { getElementById: () => ({ textContent: 'not base64!' }) };
+  assert.throws(() => invalid.loadSevenZipWasmBinary(), /embedded 7z decoder binary is invalid/);
+});
+
+test('7z upload reports unavailable Web Workers without falling back to main-thread extraction', async () => {
+  const ctx = loadDecoder();
+  ctx.URL = { createObjectURL: () => 'blob:test', revokeObjectURL() {} };
+  ctx.atob = atob;
+  ctx.document = { getElementById: id => id === 'sevenzip-wasm-base64' ? { textContent: embeddedWasm } : null };
+  ctx.Worker = function() { throw new Error('worker blocked'); };
+  const start = source.indexOf('const LOG_WORKER_SRC =');
+  vm.runInContext(source.slice(start, source.indexOf('\n// --- Protobuf', start)), ctx);
+  const file = {
+    name: 'android-logs.7z',
+    size: 10,
+    slice() { assert.fail('7z must not be decompressed on the main thread'); }
+  };
+  await assert.rejects(() => ctx.scanInBackground({ file }, () => {}), /requires Web Workers: worker blocked/);
+});
+
 test('a matching slave ID alone does not classify direct ConnectModbus traffic as a PCN module', async () => {
   const ctx = loadDecoder();
   const text = [
+    pcnModuleEvidence(3201, 2, 900).lines[0],
+    pcnModuleEvidence(3203, 108, 910).lines[0],
     '12-06 20:00:00.050 1546 2331 I CCU_SERIAL: [71, 129, 12, 0, 0, 109, 0, 0, 0, 8, 12, 18, 0, 26, 4, 8, 100, 16, 1, 26, 4, 8, 2, 16, 1]',
     '12-06 20:00:00.055 1546 2331 I CCU_SERIAL: [110, 129, 12, 40, 3, 2, 64, 156, 65, 156, 4, 2, 64, 156, 65, 156]',
     '12-06 20:00:00.060 1546 2331 I CCU_SERIAL: [110, 131, 12, 40, 27, 2, 64, 156, 65, 156, 108, 2, 64, 156, 65, 156, 143, 2, 64, 156, 65, 156, 247, 2, 64, 156, 65, 156]',
@@ -915,10 +1452,12 @@ test('missing, incomplete and conflicting device identities stay unclassified wi
   const pcnPackets = [3201, 3203].map(address => ctx.decodeSinglePacket({
     protocol: 'pcn', bytes: [110, address & 255, address >> 8, 40, 2, 2, 64, 156, 65, 156]
   }));
-  const ambiguousParent = ctx.buildSessionFromDecodedPackets([...pcnPackets, ...packets]).devicesMap.get('connect:2');
+  const pcnIdentities = [3201, 3203].map((address, i) =>
+    ctx.parsePcnDeviceIdentityLine(pcnModuleEvidence(address, 2, 900 + i * 10).lines[0], i + 1));
+  const ambiguousParent = ctx.buildSessionFromDecodedPackets([...pcnPackets, ...packets], pcnIdentities).devicesMap.get('connect:2');
   assert.equal(ambiguousParent.identity.kind, 'unclassified');
   assert.match(ctx.describeDeviceIdentity(ambiguousParent.identity), /configuration of PCN node 3201\/3203/);
-  const withPcn = ctx.buildSessionFromDecodedPackets([...pcnPackets, ...packets], [first]).devicesMap.get('connect:2');
+  const withPcn = ctx.buildSessionFromDecodedPackets([...pcnPackets, ...packets], [first, ...pcnIdentities]).devicesMap.get('connect:2');
   assert.equal(withPcn.identity.kind, 'connectNode');
   assert.equal(withPcn.identity.nodeAddress, 3202);
 });
@@ -937,8 +1476,21 @@ test('PCN server settings do not infer module or external-equipment type from sl
   assert.doesNotMatch(field.decodedVal, /Connect Module/);
 });
 
+test('decoder titles and all toolkit navigation links include PCN, CN and MSS', () => {
+  assert.match(html, /<title>75F Toolkit - PCN, CN &amp; MSS Decoder<\/title>/);
+  assert.match(html, /PCN - Protocol Converter Node; CN - Connect Node; MSS - MyStat Split/);
+  for (const file of fs.readdirSync(path.join(__dirname, '..')).filter(name => name.endsWith('.html'))) {
+    const content = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+    const link = content.match(/<a\b[^>]*href="\.\/pcn_settings_decoder\.html"[^>]*>[\s\S]*?<\/a>/)?.[0];
+    if (link) assert.match(link, /PCN, CN &amp; MSS Decoder/, file);
+    assert.doesNotMatch(content, /PCN &amp; Connect Modbus Decoder/, file);
+  }
+});
+
 test('HTML scripts and shared worker compile', () => {
-  for (const m of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)) new vm.Script(m[1]);
+  for (const m of scripts) {
+    if (!/\btype=/.test(m[1])) new vm.Script(m[2]);
+  }
   const ctx = loadDecoder();
   const start = source.indexOf('const LOG_WORKER_SRC =');
   const end = source.indexOf('\nasync function scanInBackground', start);
@@ -1342,6 +1894,485 @@ test('unaddressed PCN telemetry remains accessible alongside Connect-only packet
   assert.equal(ctx.buildTelemetryModel(session, events).regSeries.length, 8);
 });
 
+test('regular update series prefer the logged point shortDis over generic register dis names', async () => {
+  const ctx = loadDecoder();
+  const id = 'b087f64d-cb30-4375-a778-b00e4f1a238b';
+  const entity = lifecycleLine('Room_DB', ` DbUtil:Insert entitytable :-->HayStackEntity(Id=${id}, allEntries={${id}={registerType:"holdingRegister" point dis:"register0-bits-0-15" writable id:@${id} registerNumber:"40001" shortDis:"Unit Command" modbus cmd register}}).`);
+  const lines = [
+    entity,
+    lifecycleLine('CCU_HS', `Write historized value to local Cache for point ID @${id}; description register0-bits-0-15; value 0.0;`, '20:00:00.200'),
+    entity
+  ];
+  const mainCtx = { type: null, nodeAddress: null, ttl: 0, seenPointNames: new Set() };
+  const parsed = lines.map((line, i) => ctx.parseLogcatTelemetryLine(line, i + 1, mainCtx));
+  assert.deepEqual(JSON.parse(JSON.stringify(parsed[0].pointNames || parsed[0].names)),
+    [{ pointId: `@${id}`, dis: 'register0-bits-0-15', shortDis: 'Unit Command',
+      register: { address: 0, number: '40001', registerType: 'holdingRegister', startBit: 0, endBit: 15,
+        dataType: null, wordOrder: null, multiplier: null, deviceRef: null } }]);
+  assert.equal(parsed[1].kind, 'pointName');
+  assert.equal(parsed[2], null, 'repeated entity names are deduplicated per scan');
+  const start = source.indexOf('const LOG_WORKER_SRC =');
+  vm.runInContext(source.slice(start, source.indexOf('\nasync function scanInBackground', start)), ctx);
+  const messages = [];
+  const worker = vm.createContext({ TextDecoder, performance, self: { postMessage: message => messages.push(message) } });
+  vm.runInContext(vm.runInContext('LOG_WORKER_SRC', ctx), worker);
+  await worker.self.onmessage({ data: { text: lines.join('\n') } });
+  assert.equal(JSON.stringify(messages.find(m => m.type === 'done').telemetryEvents),
+    JSON.stringify(parsed.filter(Boolean)));
+
+  const events = [...parsed.filter(Boolean),
+    { kind: 'regValue', pointId: `@${id}`, reg: 0, val: 1, rawVal: 1, deviceType: 'PCN_EXTERNAL_EQUIP', lineNumber: 10 }];
+  const session = ctx.buildSessionFromDecodedPackets([], events);
+  ctx.session = session;
+  vm.runInContext("parsedSession = session; parsedSession.activeNodeKey = '_unknown'", ctx);
+  const series = ctx.buildTelemetryModel(session, events).regSeries[0];
+  assert.equal(series.shortDis, 'Unit Command');
+  assert.equal(series.fullDis, 'register0-bits-0-15');
+  assert.match(series.label, /R0 • Unit Command$/);
+});
+
+test('equipment model and source version follow native, module, external and direct Connect references', () => {
+  const ctx = loadDecoder();
+  const uuid = n => `@00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
+  const entity = body => lifecycleLine('Room_DB', `HayStackEntity(allEntries={${body}})`);
+  const root = uuid(1), module = uuid(2), native = uuid(3), moduleEquip = uuid(4),
+    external = uuid(5), connectRoot = uuid(6), connectEquip = uuid(7), unlinked = uuid(8);
+  const lines = [
+    entity(`id:${root} addr:"3201" domainName:"pcnDevice" pcn`),
+    entity(`id:${module} addr:"2" deviceRef:"${root}" connectModule domainName:"connectNodeDevice" sourceModelVersion:"device-version"`),
+    entity(`id:${native} equip pcn group:"100" profile:"PCN" deviceRef:"${root}" model:"Native<&>" sourceModelVersion:"1.2.3"`),
+    entity(`id:${moduleEquip} equip connectModule group:"2" profile:"CONNECTNODE" deviceRef:"${module}" model:"ModuleModel" sourceModelVersion:"2.0.0"`),
+    entity(`id:${external} equip modbus group:"4" profile:"MODBUS_EMR" deviceRef:"${root}" model:"ExternalModel" sourceModelVersion:"3.0.0"`),
+    entity(`id:${connectRoot} addr:"3202" domainName:"connectNodeDevice"`),
+    entity(`id:${connectEquip} equip connectModule group:"2" profile:"CONNECTNODE" deviceRef:"${connectRoot}" model:"DirectModel" sourceModelVersion:"4.0.0"`),
+    entity(`id:${unlinked} equip modbus group:"2" profile:"MODBUS_EMR" deviceRef:"${uuid(999)}" model:"UnlinkedModel" sourceModelVersion:"9.0.0"`),
+    lifecycleLine('ProfileTypes', 'Points:[{connectAddress=3202, group=2, profile=CONNECTNODE}]'),
+    lifecycleLine('CCU_SERIAL', '[110, 129, 12, 40, 100, 1, 1, 0, 2, 1, 2, 0, 4, 1, 3, 0]'),
+    lifecycleLine('CCU_SERIAL', `Register 1: 1 and value: 1.0 for PointId ${uuid(101)} and deviceType PCN_NATIVE_DEVICE`),
+    lifecycleLine('CCU_SERIAL', `Register 2: 2 and value: 2.0 for PointId ${uuid(102)} and deviceType PCN_CONNECT_EQUIP`),
+    lifecycleLine('CCU_SERIAL', `Register 3: 3 and value: 3.0 for PointId ${uuid(103)} and deviceType PCN_EXTERNAL_EQUIP`),
+    log(request(ctx, 'READ_SEQUENCE_REG_INFO', 40000, 2, 2), 'sendRequestAndLockComm READ_SEQUENCE_REG_INFO'),
+    log(frame(ctx, [2, 3, 4, ...floats([10])]), 'handleModbusResponse :', '150')
+  ];
+  const raw = ctx.extractMessagesFromInput(lines.join('\n'));
+  const session = ctx.buildSessionFromDecodedPackets(
+    Array.from(raw, packet => ctx.decodeSinglePacket(packet)), raw.telemetryEvents);
+  const byId = id => session.equipmentModels.find(item => item.entityId === id);
+  assert.deepEqual([byId(native).ownerKind, byId(native).nodeAddress, byId(native).slaveId,
+    byId(native).model, byId(native).sourceModelVersion], ['pcn', 3201, 100, 'Native<&>', '1.2.3']);
+  assert.deepEqual([byId(moduleEquip).ownerKind, byId(moduleEquip).nodeAddress, byId(moduleEquip).slaveId],
+    ['pcn', 3201, 2]);
+  assert.equal(byId(module), undefined, 'a module device version is not its equipment model version');
+  assert.deepEqual([byId(external).ownerKind, byId(external).nodeAddress, byId(external).slaveId],
+    ['pcn', 3201, 4]);
+  assert.deepEqual([byId(connectEquip).ownerKind, byId(connectEquip).nodeAddress, byId(connectEquip).slaveId],
+    ['connectNode', 3202, 2]);
+  assert.equal(byId(unlinked).nodeAddress, null);
+  assert.match(byId(unlinked).association, /not resolved/);
+  const pcn = session.devicesMap.get('3201'), direct = session.devicesMap.get('connect:2');
+  assert.equal(ctx.findEquipmentModel(session, pcn, { lineNumber: 20 }, 2, 'PCN_CONNECT_EQUIP').model, 'ModuleModel');
+  assert.equal(ctx.findEquipmentModel(session, direct, { lineNumber: 20 }, 2, 'CONNECT Read').model, 'DirectModel');
+  assert.equal(ctx.findEquipmentModel(session, pcn, { sourceFile: 'another.log', lineNumber: 20 }, 2, 'PCN_CONNECT_EQUIP'), null);
+  ctx.session = session;
+  vm.runInContext('parsedSession = session', ctx);
+  session.activeNodeKey = '3201';
+  const pcnSeries = ctx.buildTelemetryModel(session, raw.telemetryEvents).regSeries;
+  assert.deepEqual(Array.from(pcnSeries, series => series.equipmentModels[0]?.model),
+    ['Native<&>', 'ModuleModel', 'ExternalModel']);
+  session.activeNodeKey = 'connect:2';
+  assert.ok(ctx.buildTelemetryModel(session, raw.telemetryEvents).regSeries
+    .some(series => series.equipmentModels[0]?.model === 'DirectModel'));
+
+  ctx.loadedFileMeta = null;
+  ctx.currentTelemetryEvents = raw.telemetryEvents;
+  ctx.equipmentModelsCard = { classList: { toggle() {} } };
+  ctx.equipmentModelsCount = {};
+  ctx.equipmentModelsBody = {};
+  ctx.renderEquipmentModels();
+  assert.match(ctx.equipmentModelsBody.innerHTML, /Native&lt;&amp;&gt;/);
+  assert.match(ctx.equipmentModelsBody.innerHTML, /ExternalModel/);
+  assert.match(ctx.equipmentModelsBody.innerHTML, /Unlinked equipment/);
+});
+
+test('equipment model history is source-scoped and ambiguous pairings are not guessed', () => {
+  const ctx = loadDecoder();
+  const uuid = n => `@00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
+  const entity = body => lifecycleLine('Room_DB', `HayStackEntity(allEntries={${body}})`);
+  const root = uuid(1), equip = uuid(2), other = uuid(3);
+  const modelLine = (id, model, version) =>
+    entity(`id:${id} equip modbus group:"1" profile:"MODBUS_EMR" deviceRef:"${root}" model:"${model}" sourceModelVersion:"${version}"`);
+  const raw = ctx.extractMessagesFromInput([
+    entity(`id:${root} addr:"4100" domainName:"mystatSplitDevice"`),
+    modelLine(equip, 'Old', '1'), modelLine(equip, 'New', '2'), modelLine(equip, 'Old', '1'),
+    modelLine(other, 'Other', '3'),
+    lifecycleLine('CCU_SERIAL', '[110, 4, 16, 40, 1, 1, 0, 0]')
+  ].join('\n'));
+  const session = ctx.buildSessionFromDecodedPackets(
+    Array.from(raw, packet => ctx.decodeSinglePacket(packet)), raw.telemetryEvents);
+  const dev = session.devicesMap.get('4100');
+  const versions = session.equipmentModels.filter(item => item.entityId === equip);
+  assert.deepEqual(Array.from(versions, item => item.model), ['Old', 'New', 'Old']);
+  assert.equal(ctx.findEquipmentModel(session, dev, { lineNumber: 3 }, 1, 'MSS_EXTERNAL_EQUIP'), null);
+  assert.equal(ctx.findEquipmentModel(session, dev, { lineNumber: 1 }, 1, 'MSS_EXTERNAL_EQUIP', { equipRef: equip }), null,
+    'conflicting future model versions cannot be applied to an earlier sample');
+  for (const [lineNumber, name] of [[2, 'Old'], [3, 'New'], [4, 'Old']]) {
+    assert.equal(ctx.findEquipmentModel(session, dev, { lineNumber }, 1, 'MSS_EXTERNAL_EQUIP', { equipRef: equip }).model, name);
+  }
+  assert.equal(ctx.findEquipmentModel(session, dev, { sourceFile: 'another.log', lineNumber: 4 },
+    1, 'MSS_EXTERNAL_EQUIP', { equipRef: equip }), null);
+  const model = telemetryFixture();
+  model.regSeries[0].points = [
+    { tsMs: 1, ts: 'old', val: 1, equipmentModel: versions[0] },
+    { tsMs: 2, ts: 'new', val: 2, equipmentModel: versions[1] }
+  ];
+  assert.deepEqual(Array.from(ctx.filterTelemetryTimeRange(model, { start: 2, end: 2 }).regSeries[0].equipmentModels,
+    item => item.model), ['New']);
+  const futureDefinitions = [
+    { pointId: uuid(20), lineNumber: 2, register: { address: 0 }, nodeAddress: 4100, slaveId: 1 },
+    { pointId: uuid(20), lineNumber: 3, register: { address: 0 }, nodeAddress: 4101, slaveId: 1 }
+  ];
+  assert.equal(ctx.getPacketRegisterDefinitions({ lineNumber: 1, registerDefinitions: futureDefinitions }).length, 0,
+    'future point layouts with different owners cannot be backfilled');
+});
+
+test('model labels follow point equipment-reference changes without backfilling conflicting future owners', () => {
+  const ctx = loadDecoder();
+  const uuid = n => `@00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
+  const entity = body => lifecycleLine('Room_DB', `HayStackEntity(allEntries={${body}})`);
+  const root = uuid(1), oldEquip = uuid(2), newEquip = uuid(3), point = uuid(4);
+  const equip = (id, model) => entity(`id:${id} equip modbus profile:"MODBUS_EMR" group:"1" deviceRef:"${root}" model:"${model}" sourceModelVersion:"1.0"`);
+  const pointLine = id => entity(`id:${point} point shortDis:"Power" dis:"Power" equipRef:"${id}"`);
+  const sample = value => lifecycleLine('CCU_SERIAL',
+    `Register 0: ${value} and value: ${value}.0 for PointId ${point} and deviceType PCN_EXTERNAL_EQUIP`);
+  const raw = ctx.extractMessagesFromInput([
+    entity(`id:${root} addr:"3201" domainName:"pcnDevice"`),
+    equip(oldEquip, 'Old'), equip(newEquip, 'New'),
+    lifecycleLine('CCU_SERIAL', '[110, 129, 12, 40, 1, 1, 0, 0]'),
+    sample(0), pointLine(oldEquip), sample(1), pointLine(newEquip), sample(2)
+  ].join('\n'));
+  const session = ctx.buildSessionFromDecodedPackets(
+    Array.from(raw, packet => ctx.decodeSinglePacket(packet)), raw.telemetryEvents);
+  ctx.session = session;
+  vm.runInContext('parsedSession = session', ctx);
+  const samples = ctx.buildTelemetryModel(session, raw.telemetryEvents).regSeries
+    .flatMap(series => series.points).sort((a, b) => a.val - b.val);
+  assert.deepEqual(Array.from(samples, sample => sample.equipmentModel?.model || null), [null, 'Old', 'New']);
+});
+
+test('equipment models do not borrow regular-update slave mappings from another archive member', () => {
+  const ctx = loadDecoder();
+  const uuid = n => `@00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
+  const entity = body => lifecycleLine('Room_DB', `HayStackEntity(allEntries={${body}})`);
+  const root = uuid(1), equip = uuid(2), point = uuid(3);
+  const first = ctx.extractMessagesFromInput([
+    entity(`id:${root} addr:"3201" domainName:"pcnDevice"`),
+    entity(`id:${equip} equip modbus profile:"MODBUS_EMR" group:"1" deviceRef:"${root}" model:"External" sourceModelVersion:"1.0"`),
+    lifecycleLine('CCU_SERIAL', `Register 0: 1 and value: 1.0 for PointId ${point} and deviceType PCN_EXTERNAL_EQUIP`)
+  ].join('\n'));
+  for (const event of first.telemetryEvents) event.sourceFile = 'equipment-a.log';
+  const marker = first.telemetryEvents.find(event => event.devices?.some(device => device.entityId === root));
+  first.telemetryEvents.push({ ...marker, sourceFile: 'config-b.log' });
+  const second = ctx.extractMessagesFromInput(lifecycleLine('CCU_SERIAL', '[110, 129, 12, 40, 1, 1, 0, 0]'));
+  const packetB = ctx.decodeSinglePacket(second[0]);
+  packetB.sourceFile = 'config-b.log';
+  const packetA = { ...packetB, sourceFile: 'equipment-a.log', slaveConfigs: [] };
+  const session = ctx.buildSessionFromDecodedPackets([packetA, packetB], first.telemetryEvents);
+  ctx.session = session;
+  vm.runInContext('parsedSession = session', ctx);
+  const series = ctx.buildTelemetryModel(session, first.telemetryEvents).regSeries[0];
+  assert.equal(series.slaveId, null);
+  assert.equal(series.equipmentModels.length, 0);
+});
+
+test('MyStat zone fallback requires a unique logged CPU and configured external slave', () => {
+  const ctx = loadDecoder();
+  const uuid = n => `@00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
+  const room = uuid(1), cpu1 = uuid(2), cpu2 = uuid(3), equip = uuid(4);
+  const entity = body => lifecycleLine('Room_DB', `HayStackEntity(allEntries={${body}})`);
+  const cpu = (id, address, slave = 1) => [
+    lifecycleLine('CCU_MSSPLIT_CPUECON', `MS Split CPU/Econ Profile for equipRef: ${id} nodeAddress: ${address}`),
+    entity(`id:${id} equip domainName:"mystatSplitCPU" roomRef:"${room}" group:"${address}"`),
+    lifecycleLine('CCU_SERIAL', `[110, ${address & 255}, ${address >> 8}, 40, ${slave}, 1, 0, 0]`)
+  ];
+  const equipLine = entity(`id:${equip} equip modbus profile:"MODBUS_EMR" roomRef:"${room}" group:"1" deviceRef:"${uuid(99)}" model:"MssModel" sourceModelVersion:"0.0.4"`);
+  const physical = uuid(5), point = uuid(6);
+  const pointLines = [
+    entity(`id:${physical} device modbus addr:"1" equipRef:"${equip}"`),
+    entity(`id:${point} point register shortDis:"Power" dis:"register0-bits-0-15" registerAddress:"0" registerType:"holdingRegister" startBit:"0" endBit:"15" parameterDefinitionType:"uint16" deviceRef:"${physical}"`),
+    lifecycleLine('CCU_SERIAL', `Register 0: 1 and value: 1.0 for PointId ${point} and deviceType PCN_EXTERNAL_EQUIP`)
+  ];
+  const build = lines => {
+    const raw = ctx.extractMessagesFromInput(lines.join('\n'));
+    return { session: ctx.buildSessionFromDecodedPackets(
+      Array.from(raw, packet => ctx.decodeSinglePacket(packet)), raw.telemetryEvents), events: raw.telemetryEvents };
+  };
+  const one = build([...cpu(cpu1, 4100), equipLine, ...pointLines]);
+  const unique = one.session.equipmentModels.find(item => item.entityId === equip);
+  assert.equal(unique.nodeAddress, 4100);
+  assert.match(unique.association, /same zone and configured slave/);
+  const definition = ctx.collectRegisterPointDefinitions(one.events, one.session.equipmentModels).find(item => item.pointId === point);
+  assert.deepEqual([definition.nodeAddress, definition.slaveId], [4100, 1]);
+  ctx.session = one.session;
+  vm.runInContext('parsedSession = session', ctx);
+  assert.equal(ctx.buildTelemetryModel(one.session, one.events).regSeries[0].equipmentModels[0].model, 'MssModel');
+  const both = build([...cpu(cpu1, 4100), ...cpu(cpu2, 4101), equipLine, ...pointLines]);
+  const ambiguous = both.session.equipmentModels.find(item => item.entityId === equip);
+  assert.equal(ambiguous.nodeAddress, null);
+  assert.match(ambiguous.association, /not resolved/);
+  const unmatched = ctx.collectRegisterPointDefinitions(both.events, both.session.equipmentModels).find(item => item.pointId === point);
+  assert.equal(unmatched.nodeAddress, null);
+  const differentSlaves = build([...cpu(cpu1, 4100), ...cpu(cpu2, 4101, 2), equipLine, ...pointLines]);
+  assert.equal(differentSlaves.session.equipmentModels.find(item => item.entityId === equip).nodeAddress, null,
+    'a configured slave does not make one of several CPUs in the same zone unique');
+
+  const crossRaw = ctx.extractMessagesFromInput([...cpu(cpu1, 4100), equipLine, ...pointLines].join('\n'));
+  for (const event of crossRaw.telemetryEvents) event.sourceFile = 'equipment-a.log';
+  const marker = crossRaw.telemetryEvents.find(event => event.devices?.some(device => device.entityId === cpu1));
+  crossRaw.telemetryEvents.push({ ...marker, sourceFile: 'config-b.log' });
+  const fromOtherSource = ctx.decodeSinglePacket(crossRaw[0]);
+  fromOtherSource.sourceFile = 'config-b.log';
+  const fromEquipSource = { ...fromOtherSource, sourceFile: 'equipment-a.log',
+    slaveConfigs: [{ slaveId: 2, registers: [0] }] };
+  const crossSession = ctx.buildSessionFromDecodedPackets([fromEquipSource, fromOtherSource], crossRaw.telemetryEvents);
+  assert.equal(crossSession.devicesMap.get('4100').identity.kind, 'mystatSplit');
+  assert.equal(crossSession.equipmentModels.find(item => item.entityId === equip).nodeAddress, null,
+    'configuration from another archive member cannot establish the equipment owner');
+});
+
+test('model evidence preserves register ownership when a point directly references its equipment', () => {
+  const ctx = loadDecoder();
+  const uuid = n => `@00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
+  const entity = body => lifecycleLine('Room_DB', `HayStackEntity(allEntries={${body}})`);
+  const root = uuid(1), equip = uuid(2), point = uuid(3);
+  const settings = [114, 129, 12, 1, 1, 0, 0];
+  const crcValue = ctx.calculateModbusCrc(settings, 3, settings.length);
+  const crc = [crcValue & 255, crcValue >> 8];
+  const raw = ctx.extractMessagesFromInput([
+    entity(`id:${root} addr:"3201" domainName:"pcnDevice"`),
+    entity(`id:${equip} equip modbus profile:"MODBUS_EMR" group:"1" deviceRef:"${root}" model:"External" sourceModelVersion:"1.0"`),
+    entity(`id:${point} point register shortDis:"Power" dis:"register0-bits-0-15" registerAddress:"0" registerType:"holdingRegister" startBit:"0" endBit:"15" parameterDefinitionType:"uint16" deviceRef:"${equip}"`),
+    ...[settings, [123, 129, 12, 1, ...crc], [116, 129, 12, 42, 0, ...crc]]
+      .map(bytes => lifecycleLine('CCU_SERIAL', JSON.stringify(bytes)))
+  ].join('\n'));
+  const session = ctx.buildSessionFromDecodedPackets(
+    Array.from(raw, packet => ctx.decodeSinglePacket(packet)), raw.telemetryEvents);
+  const definition = ctx.collectRegisterPointDefinitions(raw.telemetryEvents, session.equipmentModels)
+    .find(item => item.pointId === point);
+  assert.deepEqual([definition.nodeAddress, definition.slaveId], [3201, 1]);
+  const value = session.devicesMap.get('3201').snapshots[0].state.p116.fields
+    .find(field => field.category === 'Register Values');
+  assert.equal(value.decodedVal, '42');
+});
+
+function externalRegisterFixture(ctx, specs, registers, values, options = {}) {
+  const uuid = n => `@00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
+  const entity = body => lifecycleLine('Room_DB', `HayStackEntity(allEntries={${body}})`);
+  const root = uuid(1), equip = uuid(2), indoor = uuid(3);
+  const lines = [
+    entity(`id:${root} addr:"4100" domainName:"${options.pcn ? 'pcnDevice' : 'mystatSplitDevice'}"`),
+    entity(`id:${equip} equip modbus group:"1" deviceRef:"${root}"`),
+    entity(`id:${indoor} device modbus addr:"1" equipRef:"${equip}"`),
+    ...specs.map((spec, i) => entity(`id:${uuid(i + 100)} point register shortDis:"${spec.name || 'Point ' + i}" ` +
+      `dis:"register${spec.address}-bits-${spec.startBit || 0}-${spec.endBit ?? 15}" ` +
+      `registerAddress:"${spec.address}" registerNumber:"${40001 + spec.address}" ` +
+      `startBit:"${spec.startBit || 0}" endBit:"${spec.endBit ?? 15}" ` +
+      `registerType:"${spec.registerType || 'holdingRegister'}" parameterDefinitionType:"${spec.type || 'integer'}" ` +
+      `wordOrder:"${spec.order || 'bigEndian'}" deviceRef:"${indoor}" ` +
+      (spec.multiplier === undefined ? '' : `multiplier:"${spec.multiplier}"`)))
+  ];
+  const word = value => [value & 255, (value >>> 8) & 255];
+  const settings = [114, 4, 16, 1, registers.length, ...registers.flatMap(word)];
+  const crc = word(ctx.calculateModbusCrc(settings, 3, settings.length));
+  const types = [123, 4, 16, ...(options.types || registers.map(() => 1)), ...crc];
+  const data = [116, 4, 16, ...values.flatMap(word), ...crc];
+  lines.push(...[settings, types, data].map(bytes => lifecycleLine('CCU_SERIAL', JSON.stringify(bytes))));
+  const raw = ctx.extractMessagesFromInput(lines.join('\n'));
+  if (options.sourceFile) {
+    for (const record of [...raw, ...raw.telemetryEvents]) record.sourceFile = options.sourceFile;
+  }
+  const packets = Array.from(raw, packet => ctx.decodeSinglePacket(packet));
+  return { packets, events: raw.telemetryEvents, raw, settings, types, data, uuid };
+}
+
+test('MSS write slots use 114/123 and point metadata for single words, bitfields and little-endian floats', () => {
+  const ctx = loadDecoder();
+  const fixture = externalRegisterFixture(ctx, [
+    { address: 0, name: 'Unit Command', type: 'binary' },
+    { address: 3, name: 'Operation Mode Control', type: 'digital', endBit: 5 },
+    { address: 4, name: 'Operation Mode Status', type: 'decimal' },
+    { address: 5, name: 'Fan Speed Control', type: 'decimal' },
+    { address: 9, name: 'Set Temp Control', type: 'float', endBit: 31, order: 'littleEndian' }
+  ], [0, 3, 4, 5, 9, 10], [1, 0xffc5, 2, 1, 0, 0x41b4]);
+  const session = ctx.buildSessionFromDecodedPackets(fixture.packets, fixture.events);
+  const state = session.devicesMap.get('4100').snapshots[0].state;
+  const rows = ctx.correlateSingleNodeState('4100', state);
+  assert.deepEqual(Array.from(rows, row => row.registerNum), ['0', '3', '4', '5', '9–10']);
+  assert.deepEqual(Array.from(state.p116.fields.filter(field => field.category === 'Register Values'),
+    field => [field.size, field.decodedVal]), [[2, '1'], [2, '5'], [2, '2'], [2, '1'], [4, '22.5']]);
+  assert.match(rows[4].pairHint, /Set Temp Control.*register9-bits-0-31.*22\.5/);
+  assert.match(rows[4].regType, /Holding Register \/ float/);
+  assert.ok(rows.every(row => !row.canPairNext && !row.pairInfo));
+  assert.ok(session.devicesMap.get('4100').snapshots[0].changes.some(change => /9.*22\.5/.test(change.text)));
+
+  const events = [...fixture.events, { kind: 'regValue', pointId: fixture.uuid(100), reg: 0, val: 1, rawVal: 1,
+    deviceType: 'PCN_EXTERNAL_EQUIP', lineNumber: 20 }];
+  ctx.session = session;
+  vm.runInContext('parsedSession = session', ctx);
+  const series = ctx.buildTelemetryModel(session, events).regSeries[0];
+  assert.equal(series.deviceType, 'MSS_EXTERNAL_EQUIP');
+  assert.equal(series.loggedDeviceType, 'PCN_EXTERNAL_EQUIP');
+  assert.equal(series.shortDis, 'Unit Command');
+  assert.equal(series.fullDis, 'register0-bits-0-15', 'entity dis is retained without a separate description log');
+  assert.equal(series.label, 'S1 R0 • Unit Command');
+});
+
+test('external point widths preserve exact int64 values, sign, word order and scaling without scaling CCU telemetry twice', () => {
+  const ctx = loadDecoder();
+  const fixture = externalRegisterFixture(ctx, [
+    { address: 0, type: 'integer', multiplier: 0.1 },
+    { address: 1, type: 'int64', endBit: 63, order: 'littleEndian' },
+    { address: 5, type: 'float', endBit: 31, multiplier: 0.1 }
+  ], [0, 1, 2, 3, 4, 5, 6], [0xfff6, 0xffff, 0xffff, 0xffff, 0x7fff, 0x41c8, 0], { pcn: true });
+  const session = ctx.buildSessionFromDecodedPackets(fixture.packets, fixture.events);
+  const state = session.devicesMap.get('4100').snapshots[0].state;
+  ctx.correlateSingleNodeState('4100', state);
+  const fields = state.p116.fields.filter(field => field.category === 'Register Values');
+  assert.deepEqual(Array.from(fields, field => [field.size, field.decodedVal]),
+    [[2, '-1'], [8, '9223372036854775807'], [4, '2.5']]);
+  assert.match(fields[1].decodedSub, /R1–4/);
+  const events = [...fixture.events, { kind: 'regValue', pointId: fixture.uuid(102), reg: 5, val: 2.5, rawVal: 25,
+    deviceType: 'PCN_EXTERNAL_EQUIP', lineNumber: 30 }];
+  ctx.session = session;
+  vm.runInContext('parsedSession = session', ctx);
+  const series = ctx.buildTelemetryModel(session, events).regSeries[0];
+  assert.equal(series.deviceType, 'PCN_EXTERNAL_EQUIP');
+  assert.equal(series.regLabel, 'R5–6');
+  assert.equal(series.latest, 2.5);
+  const groups = ctx.groupConfiguredRegisterSlots(state.p116, state.p114, state.p123);
+  assert.equal(groups[1].mappedValue.numeric, null, 'unsafe 64-bit values are not rounded for charts');
+});
+
+test('missing, ambiguous, incomplete, cross-space and CRC-mismatched external layouts stay raw with explicit reasons', () => {
+  const ctx = loadDecoder();
+  const cases = [
+    { specs: [], regs: [9, 10], words: [0, 0x41b4], warning: /No matching point/ },
+    { specs: [{ address: 9, type: 'float', endBit: 31 }], regs: [9, 10], words: [0, 0x41b4],
+      change: state => { state.p123 = null; }, warning: /No register-type/ },
+    { specs: [{ address: 9, type: 'float', endBit: 31 }], regs: [9, 11], words: [0, 0x41b4], warning: /non-contiguous/ },
+    { specs: [{ address: 9, type: 'float', endBit: 31 }], regs: [9, 10], words: [0], warning: /Incomplete/ },
+    { specs: [{ address: 9 }, { address: 9 }], regs: [9], words: [1], warning: /Ambiguous/ },
+    { specs: [{ address: 9, type: 'float', endBit: 31 }], regs: [9, 10], words: [0, 0x41b4],
+      options: { types: [1, 0] }, warning: /non-contiguous/ },
+    { specs: [{ address: 9, type: 'float', endBit: 31 }], regs: [9, 10], words: [0, 0x41b4],
+      change: state => { state.p114.slaveConfigs = [{ slaveId: 1, registers: [9] }, { slaveId: 2, registers: [10] }]; },
+      warning: /non-contiguous/ },
+    { specs: [{ address: 9, type: 'int64', endBit: 0 }], regs: [9], words: [1], warning: /bit width disagree/ },
+    { specs: [{ address: 9, type: 'float', endBit: 31, order: 'unknown' }], regs: [9, 10],
+      words: [0, 0x41b4], warning: /word order/ },
+    { specs: [{ address: 9, type: 'float', endBit: 31 }, { address: 10 }], regs: [9, 10],
+      words: [0, 0x41b4], warning: /Overlapping/ },
+    { specs: [{ address: 9 }], regs: [9], words: [1],
+      change: state => { state.p123.payloadCrc ^= 1; }, warning: /CRC mismatch/ },
+    { specs: [{ address: 9, type: 'float', endBit: 31 }], regs: [9, 10], words: [0, 0x41b4],
+      change: state => { state.p116.payloadCrc ^= 1; }, warning: /CRC mismatch/ }
+  ];
+  for (const item of cases) {
+    const fixture = externalRegisterFixture(ctx, item.specs, item.regs, item.words, item.options);
+    const session = ctx.buildSessionFromDecodedPackets(fixture.packets, fixture.events);
+    const state = session.devicesMap.get('4100').snapshots[0].state;
+    item.change?.(state);
+    const groups = ctx.groupConfiguredRegisterSlots(state.p116, state.p114, state.p123);
+    assert.ok(groups.every(group => group.words.length === 1));
+    assert.match(groups[0].mapping.warning, item.warning);
+    assert.equal(groups[0].mappedValue.type, 'raw uint16');
+  }
+});
+
+test('register metadata stays isolated by archive member, root node and slave', () => {
+  const ctx = loadDecoder();
+  const first = externalRegisterFixture(ctx, [{ address: 9, name: 'First', type: 'float', endBit: 31 }],
+    [9, 10], [0x41b4, 0], { sourceFile: 'first.log' });
+  const second = externalRegisterFixture(ctx, [{ address: 9, name: 'Second' }],
+    [9, 10], [1, 2], { sourceFile: 'second.log' });
+  const session = ctx.buildSessionFromDecodedPackets([...first.packets, ...second.packets], [...first.events, ...second.events]);
+  const device = session.devicesMap.get('4100');
+  const groups = device.packets.filter(packet => packet.msgTypeId === 116).map(packet =>
+    ctx.groupConfiguredRegisterSlots(packet, packet.registerSettingsPacket, packet.registerTypesPacket));
+  assert.equal(groups[0].length, 1);
+  assert.equal(groups[0][0].mapping.definition.shortDis, 'First');
+  assert.equal(groups[1].length, 2);
+  assert.equal(groups[1][0].mapping.definition.shortDis, 'Second');
+  const packet = device.packets.find(packet => packet.msgTypeId === 116);
+  const definition = packet.registerDefinitions[0];
+  packet.registerDefinitions = [{ ...definition, slaveId: 2 }];
+  assert.match(ctx.groupConfiguredRegisterSlots(packet, packet.registerSettingsPacket, packet.registerTypesPacket)[0].mapping.warning,
+    /No matching point/);
+  packet.registerDefinitions = [definition];
+  const otherNode = first.events.map(event => ({ ...event, devices: event.devices?.map(device =>
+    device.kind === 'mystatSplit' ? { ...device, nodeAddress: 4101 } : device) }));
+  const isolated = ctx.buildSessionFromDecodedPackets(first.packets, otherNode);
+  assert.equal(isolated.packets.find(packet => packet.msgTypeId === 116).registerDefinitions.length, 0);
+});
+
+test('same-count settings changes invalidate stale layouts and point metadata retains A to B to A changes', () => {
+  const ctx = loadDecoder();
+  const fixture = externalRegisterFixture(ctx, [{ address: 0 }], [0, 1], [1, 2]);
+  const modified = [...fixture.settings];
+  modified[5] = 4;
+  const replacement = ctx.decodeSinglePacket(ctx.extractMessagesFromInput(lifecycleLine('CCU_SERIAL', JSON.stringify(modified), '20:01:00.000'))[0]);
+  const session = ctx.buildSessionFromDecodedPackets([...fixture.packets, replacement], fixture.events);
+  const last = session.devicesMap.get('4100').snapshots.at(-1).state;
+  assert.equal(last.p123, null);
+  assert.equal(last.p116, null);
+  const pointLine = address => lifecycleLine('Room_DB', `HayStackEntity(allEntries={id:${fixture.uuid(100)} point ` +
+    `shortDis:"Point" dis:"register${address}-bits-0-15" registerAddress:"${address}"})`);
+  const scanCtx = {};
+  const changes = [0, 1, 0].map((address, i) => ctx.parseLogcatTelemetryLine(pointLine(address), i + 1, scanCtx));
+  assert.ok(changes.every(Boolean));
+  const definitions = changes.flatMap(event => event.pointNames || event.names);
+  const packet = { lineNumber: 1, registerDefinitions: definitions.map((point, i) => ({ ...point, lineNumber: i + 2 })) };
+  assert.equal(ctx.getPacketRegisterDefinitions(packet).length, 0, 'conflicting future layouts cannot backfill earlier packets');
+});
+
+test('external value comparisons preserve register spaces and repeated slot occurrences', () => {
+  const ctx = loadDecoder();
+  for (const types of [[1, 0], [1, 1]]) {
+    const specs = types[1] === 0 ? [{ address: 0 }, { address: 0, registerType: 'inputRegister' }] : [{ address: 0 }];
+    const first = externalRegisterFixture(ctx, specs, [0, 0], [10, 2], { types });
+    const second = externalRegisterFixture(ctx, specs, [0, 0], [10, 3], { types });
+    const session = ctx.buildSessionFromDecodedPackets([...first.packets, ...second.packets], first.events);
+    const snapshots = session.devicesMap.get('4100').snapshots;
+    const before = snapshots[0].state, after = snapshots[1].state;
+    assert.equal(ctx.buildRegWordLookup(before.p114, before.p116).byKey.size, 2);
+    const diffs = ctx.buildDataValueDiffs(before.p114, before.p116, after.p114, after.p116, 'Write [116]');
+    assert.equal(diffs.length, 1);
+    assert.match(diffs[0], /2 → 3$/);
+  }
+});
+
+test('raw regular updates use their current settings and retain dynamic point names and widths', () => {
+  const ctx = loadDecoder();
+  const fixture = externalRegisterFixture(ctx, [
+    { address: 0, name: 'Command' }, { address: 9, name: 'Temperature', type: 'float', endBit: 31 }
+  ], [0, 9, 10], [1, 0x41b4, 0]);
+  const settings = [110, 4, 16, 40, ...fixture.settings.slice(3)];
+  const checksum = ctx.calculateModbusCrc(settings, 3, settings.length);
+  const crc = [checksum & 255, checksum >>> 8];
+  const types = [122, 4, 16, 1, 1, 1, ...crc];
+  const data = [112, 4, 16, ...fixture.data.slice(3, -2), ...crc, 100, 200];
+  const raw = ctx.extractMessagesFromInput([settings, types, data].map(bytes =>
+    lifecycleLine('CCU_SERIAL', JSON.stringify(bytes))).join('\n'));
+  const session = ctx.buildSessionFromDecodedPackets(Array.from(raw, packet => ctx.decodeSinglePacket(packet)), fixture.events);
+  ctx.session = session;
+  vm.runInContext('parsedSession = session', ctx);
+  const series = ctx.buildTelemetryModel(session, fixture.events).regSeries;
+  assert.equal(series.length, 2);
+  assert.deepEqual(Array.from(series, value => [value.shortDis, value.regLabel, value.latest]),
+    [['Command', 'R0', 1], ['Temperature', 'R9–10', 22.5]]);
+  assert.ok(series.every(value => value.deviceType === 'MSS_EXTERNAL_EQUIP'));
+  assert.equal(series[1].fullDis, 'register9-bits-0-31');
+});
+
 function telemetryFixture() {
   const entry = (n) => ({
     slaveID: 100, isConnected: n !== 1, seqLastRunTime: n, seqMaxRunTime: n * 2,
@@ -1576,19 +2607,25 @@ test('all six dashboard graphs share the selected window, including sparse serie
   const element = id => {
     if (!elements.has(id)) elements.set(id, {
       value: '', style: {}, innerHTML: '', textContent: '', listeners: {},
+      parentElement: { getBoundingClientRect: () => ({ width: 640, height: 54 }) },
+      getContext: () => null,
       addEventListener(event, fn) { this.listeners[event] = fn; },
       checkValidity() { return true; }, appendChild() {}
     });
     return elements.get(id);
   };
-  ctx.document = { getElementById: element, createElement: () => element(Symbol()) };
+  ctx.document = { getElementById: element, querySelectorAll: () => [], createElement: () => element(Symbol()) };
   ctx.model = telemetryFixture();
   ctx.model.regSeries[0].shortDis = 'Room <Temperature>';
   ctx.model.regSeries[0].fullDis = 'Zone Room Temperature';
+  ctx.model.regSeries[0].points[1].equipmentModel = {
+    entityId: 'equip', model: 'mYK_difDatatypes_difEndian_hold_bitParam',
+    sourceModelVersion: '0.0.4', association: 'Logged equipment reference'
+  };
   ctx.configs = [];
-  vm.runInContext(`let activeTelemetryModel = model;
-    let chartTimeSelection = { mode: 'duration', duration: 300000 };
-    let activeDiagSlaveFilter = 'all'; let currentRegChartMode = 'all';
+  vm.runInContext(`let isDark = false; let activeTelemetryModel = model;
+    let chartTimeSelection = { mode: 'duration', duration: 900000 };
+    let activeDiagSlaveFilter = 'all'; let currentRegChartMode = 'all'; let currentRegLegendSearch = '';
     const diagSlaveFiltersEl = document.getElementById('diag-slave-filters');
     const chartsSpanBadge = document.getElementById('charts-span-badge');
     const telemetryKpiGrid = document.getElementById('telemetry-kpi-grid');
@@ -1599,27 +2636,29 @@ test('all six dashboard graphs share the selected window, including sparse serie
   ctx.renderTelemetryDashboard();
   assert.equal(ctx.configs.length, 6);
   for (const { config } of ctx.configs) {
-    assert.equal(config.timeRange.start, 900000);
+    assert.equal(config.timeRange.start, 300000);
     assert.equal(config.timeRange.end, 1200000);
     for (const s of config.series) {
-      assert.ok(s.points.every(p => p.tsMs >= 900000 && p.tsMs <= 1200000));
+      assert.ok(s.points.every(p => p.tsMs >= 300000 && p.tsMs <= 1200000));
     }
   }
-  assert.match(element('telemetry-kpi-grid').innerHTML, /1 Diag/);
-  assert.match(html, /#telemetry-summary-table\s+\.col-name\s*\{\s*font-weight:\s*normal;\s*\}/);
+  assert.match(element('telemetry-kpi-grid').innerHTML, /2 Diag/);
+  assert.match(html, /#telemetry-summary-table\s+\.col-name\s*\{[^}]*font-weight:\s*normal;/);
   const summaryHtml = element('telemetry-summary-body').innerHTML;
   assert.match(summaryHtml, /Room &lt;Temperature&gt;/);
   assert.match(summaryHtml, /Zone Room Temperature/);
+  assert.match(summaryHtml, /<div>Model: mYK_difDatatypes_difEndian_hold_bitParam<\/div><div>Version: 0\.0\.4<\/div>/);
   assert.doesNotMatch(summaryHtml, /<strong>/);
   assert.match(summaryHtml, /Slave 100 \(PCN\)/);
-  assert.equal(element('chart-time-duration').value, '300000');
-  const start = source.indexOf("document.getElementById('chart-time-duration').addEventListener");
+  const start = source.indexOf("document.getElementById('chart-preset-pills').addEventListener");
   const end = source.indexOf("document.getElementById('btn-export-telemetry-csv').addEventListener", start);
   vm.runInContext(source.slice(start, end), ctx);
   const notices = [];
   ctx.showToast = msg => notices.push(msg);
-  element('chart-time-start').value = ctx.formatChartTimeInput(0);
-  element('chart-time-end').value = ctx.formatChartTimeInput(600000);
+  element('chart-start-day').value = '0';
+  element('chart-start-hms').value = '00:00:00';
+  element('chart-end-day').value = '0';
+  element('chart-end-hms').value = '00:10:00';
   element('btn-chart-time-apply').listeners.click();
   assert.equal(vm.runInContext('chartTimeSelection.end', ctx), 600000);
   assert.equal(ctx.configs.at(-1).config.series[0].points.length, 2);
@@ -1628,12 +2667,14 @@ test('all six dashboard graphs share the selected window, including sparse serie
   assert.equal(vm.runInContext('chartTimeSelection.end', ctx), 1200000);
   element('btn-chart-time-prev').listeners.click();
   assert.equal(vm.runInContext('chartTimeSelection.start', ctx), 0);
-  element('chart-time-end').value = element('chart-time-start').value;
+  element('chart-end-hms').value = element('chart-start-hms').value;
   element('btn-chart-time-apply').listeners.click();
   assert.equal(notices.length, 1);
   assert.equal(vm.runInContext('chartTimeSelection.end', ctx), 600000);
-  element('chart-time-duration').listeners.change({ target: { value: '300000' } });
-  assert.equal(ctx.configs.at(-1).config.series[0].points.length, 1);
+  element('chart-preset-pills').listeners.click({
+    target: { closest: () => ({ dataset: { dur: '900000' } }) }
+  });
+  assert.equal(ctx.configs.at(-1).config.series[0].points.length, 2);
   element('btn-chart-time-reset').listeners.click();
   assert.equal(ctx.configs.at(-1).config.series[0].points.length, 3);
   assert.equal(element('btn-chart-time-prev').disabled, true);
