@@ -15,6 +15,46 @@ Each tool has a README in [info/](info/) that lists its supported features.
 7. **[Recommended Versions & Artifact Explorer](recommended_versions.html)** - Decode bearer JWT claims and live expiry countdowns in local timezone, query `GET /artifact` (all 37 OpenAPI targets) and `GET /bundle` (CCU bundles with hydrated `ccuArtifact`, `cmArtifact`, `bacArtifact`, `homeArtifact`, and `remoteArtifact`) across **75F Prod**, **Carrier**, and **Airoverse**, compare `RECOMMENDED` / `AVAILABLE` / `LATEST_BETA` versions side-by-side, inspect sanitized release notes, export CSV/Excel/JSON reports, and optionally auto-extract portal `bearer_token` values via [token_bridge_extension/](token_bridge_extension/README.md) (download: [token_bridge_extension.zip](token_bridge_extension.zip)). ([details](info/recommended_versions.md))
 8. **[PI Loop Simulator](pi_loop_simulator.html)** - Interactive simulator and cross-repository parity analyzer for 75F PI control loops across **CCU** (`GenericPIController`, `ControlLoop`, `SystemPILoopController`), **CM4** (`picontrol_loop.c`), and **SmartNode / Commonv1** (`sn_profile_generic_pi.c`, `sn_profile_vav.c`, `sn_profile_dynamic_airflow_balancing.c`, `sn_profile_lighting_control.c`), featuring closed-loop plant simulation, open-loop waveforms, interactive stepping, CCU/node log replay, relay hysteresis, and side-by-side comparison. ([details](info/pi_loop_simulator.md))
 
+## Shared Release Notifications
+
+Every tool has a **What's New** button in its navigation bar. The window shows
+release timestamps, affected tool titles and change details, newest first,
+with a tool filter and a **Mark all as seen** action. Hover over a tool title
+for its HTML filename. Timestamps are displayed in the browser's local timezone;
+hover over a timestamp for its original ISO value and offset.
+
+The history is maintained in [toolkit_updates.json](toolkit_updates.json), not
+inferred from file modification times or automatically recorded file edits.
+Historical entries use their Git commit timestamps, and every commit that changes
+a root HTML file must have a matching entry (its short hash as `id`) listing only
+the pages whose content changed. Shared navigation-link updates are not tracked;
+the regression tests enforce both rules. For each new release,
+add an entry with a unique, stable `id`, an ISO `timestamp` including its timezone
+(for example `2026-12-08T21:04:33+05:30`), a `title`, affected root HTML filenames
+in `files`, and a nonempty `changes` list. Keep existing IDs stable so previously
+seen updates do not reappear as new.
+
+After editing release notes, an HTML page's title, or
+[the shared window](scripts/toolkit_updates.js), regenerate the embedded copies
+and include the updated HTML files:
+
+```powershell
+node scripts\build_toolkit_updates.js
+node scripts\build_toolkit_updates.js --check
+```
+
+The generator validates entries and embeds the same window and history directly
+in all root toolkit HTML pages. Do not edit the generated blocks manually.
+Each HTML file still works on its own from disk, with no companion files,
+server or release-note network requests. A previously shared copy contains
+only the history bundled in that copy; distribute the regenerated HTML to
+deliver newer notes.
+
+Seen status is stored only in browser local storage. Hosted pages on the same
+origin share it, including across open tabs. Browsers may isolate storage
+between `file://` pages or block it; the window reports storage failures and
+still displays the release history.
+
 ## Tests
 
 Regression tests are in [tests/](tests/). Run them all from the repository root:
