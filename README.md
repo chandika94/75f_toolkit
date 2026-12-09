@@ -17,7 +17,7 @@ Each tool has a README in [info/](info/) that lists its supported features.
 
 ## Shared Release Notifications
 
-Every tool has a **What's New** button in its navigation bar. The window shows
+Every tool has a **Release Notes** button in its navigation bar. The window shows
 release timestamps, affected tool titles and change details, newest first,
 with a tool filter and a **Mark all as seen** action. Hover over a tool title
 for its HTML filename. Timestamps are displayed in the browser's local timezone;

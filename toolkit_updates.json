@@ -1,8 +1,8 @@
 [
   {
-    "id": "toolkit-tool-titles-20261208",
-    "timestamp": "2026-12-08T22:29:41+05:30",
-    "title": "Show tool titles in What's New",
+    "id": "a406811",
+    "timestamp": "2026-12-08T22:44:44+05:30",
+    "title": "Release Notes across toolkit tools",
     "files": [
       "haystack_domain_points_decoder.html",
       "haystack_domain_models_comparison.html",
@@ -14,26 +14,8 @@
       "pi_loop_simulator.html"
     ],
     "changes": [
-      "Show each HTML page's title in the tool filter and affected-tool links instead of its filename.",
-      "Keep original filenames as link targets and tooltips."
-    ]
-  },
-  {
-    "id": "toolkit-updates-20261208",
-    "timestamp": "2026-12-08T21:04:33+05:30",
-    "title": "Shared toolkit change notifications",
-    "files": [
-      "haystack_domain_points_decoder.html",
-      "haystack_domain_models_comparison.html",
-      "remote_ccu_logs_analyzer.html",
-      "smartnode_regular_update_decoder.html",
-      "pcn_settings_decoder.html",
-      "timezone_comparison.html",
-      "recommended_versions.html",
-      "pi_loop_simulator.html"
-    ],
-    "changes": [
-      "Add a What's New window to every toolkit page with timestamped release notes and affected HTML filenames.",
+      "Add an offline Release Notes window to every toolkit page with timestamps and simplified Git history, excluding navigation-only changes.",
+      "Show each HTML page's title in the tool filter and affected-tool links, keeping original filenames as link targets and tooltips.",
       "Filter history by tool and mark updates as seen. Embed the history and window in each HTML file so standalone copies work offline."
     ]
   },

@@ -134,7 +134,7 @@ test('release history covers every non-navigation HTML change in Git history', t
       assert.equal(entry, undefined, `${commit.id} only changed navigation links`);
       continue;
     }
-    assert.ok(entry, `Missing What's New entry for commit ${commit.id}`);
+    assert.ok(entry, `Missing Release Notes entry for commit ${commit.id}`);
     assert.equal(Date.parse(entry.timestamp), Date.parse(commit.timestamp), commit.id);
     assert.deepEqual([...entry.files].sort(), changed.sort(), `${commit.id}: affected files`);
   }

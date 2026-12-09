@@ -15046,7 +15046,7 @@ function initializeToolkitUpdates(history, toolTitles) {
     }
   `;
   document.head.appendChild(style);
-  const trigger = create('button', "What's New");
+  const trigger = create('button', 'Release Notes');
   trigger.id = 'toolkit-updates-trigger';
   trigger.type = 'button';
   trigger.setAttribute('aria-haspopup', 'dialog');
@@ -15061,7 +15061,7 @@ function initializeToolkitUpdates(history, toolTitles) {
   dialog.setAttribute('aria-labelledby', 'toolkit-updates-title');
   dialog.setAttribute('aria-describedby', 'toolkit-updates-description');
   const header = create('div', undefined, 'tku-header');
-  const heading = create('h2', "What's New in 75F Toolkit");
+  const heading = create('h2', '75F Toolkit Release Notes');
   heading.id = 'toolkit-updates-title';
   const close = create('button', 'Close');
   close.id = 'toolkit-updates-close';
@@ -15126,7 +15126,7 @@ function initializeToolkitUpdates(history, toolTitles) {
     const unread = history.filter(entry => !seen.has(entry.id)).length;
     badge.textContent = `${unread} new`;
     badge.hidden = unread === 0;
-    trigger.setAttribute('aria-label', `What's New, ${unread} unseen update${unread === 1 ? '' : 's'}`);
+    trigger.setAttribute('aria-label', `Release Notes, ${unread} unseen update${unread === 1 ? '' : 's'}`);
     markSeen.disabled = unread === 0;
     warning.textContent = storageWarning;
     warning.hidden = !storageWarning;
@@ -15195,9 +15195,9 @@ function initializeToolkitUpdates(history, toolTitles) {
 }
 initializeToolkitUpdates([
   {
-    "id": "toolkit-tool-titles-20261208",
-    "timestamp": "2026-12-08T22:29:41+05:30",
-    "title": "Show tool titles in What's New",
+    "id": "a406811",
+    "timestamp": "2026-12-08T22:44:44+05:30",
+    "title": "Release Notes across toolkit tools",
     "files": [
       "haystack_domain_points_decoder.html",
       "haystack_domain_models_comparison.html",
@@ -15209,26 +15209,8 @@ initializeToolkitUpdates([
       "pi_loop_simulator.html"
     ],
     "changes": [
-      "Show each HTML page's title in the tool filter and affected-tool links instead of its filename.",
-      "Keep original filenames as link targets and tooltips."
-    ]
-  },
-  {
-    "id": "toolkit-updates-20261208",
-    "timestamp": "2026-12-08T21:04:33+05:30",
-    "title": "Shared toolkit change notifications",
-    "files": [
-      "haystack_domain_points_decoder.html",
-      "haystack_domain_models_comparison.html",
-      "remote_ccu_logs_analyzer.html",
-      "smartnode_regular_update_decoder.html",
-      "pcn_settings_decoder.html",
-      "timezone_comparison.html",
-      "recommended_versions.html",
-      "pi_loop_simulator.html"
-    ],
-    "changes": [
-      "Add a What's New window to every toolkit page with timestamped release notes and affected HTML filenames.",
+      "Add an offline Release Notes window to every toolkit page with timestamps and simplified Git history, excluding navigation-only changes.",
+      "Show each HTML page's title in the tool filter and affected-tool links, keeping original filenames as link targets and tooltips.",
       "Filter history by tool and mark updates as seen. Embed the history and window in each HTML file so standalone copies work offline."
     ]
   },

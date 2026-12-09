@@ -73,7 +73,7 @@ function initializeToolkitUpdates(history, toolTitles) {
     }
   `;
   document.head.appendChild(style);
-  const trigger = create('button', "What's New");
+  const trigger = create('button', 'Release Notes');
   trigger.id = 'toolkit-updates-trigger';
   trigger.type = 'button';
   trigger.setAttribute('aria-haspopup', 'dialog');
@@ -88,7 +88,7 @@ function initializeToolkitUpdates(history, toolTitles) {
   dialog.setAttribute('aria-labelledby', 'toolkit-updates-title');
   dialog.setAttribute('aria-describedby', 'toolkit-updates-description');
   const header = create('div', undefined, 'tku-header');
-  const heading = create('h2', "What's New in 75F Toolkit");
+  const heading = create('h2', '75F Toolkit Release Notes');
   heading.id = 'toolkit-updates-title';
   const close = create('button', 'Close');
   close.id = 'toolkit-updates-close';
@@ -153,7 +153,7 @@ function initializeToolkitUpdates(history, toolTitles) {
     const unread = history.filter(entry => !seen.has(entry.id)).length;
     badge.textContent = `${unread} new`;
     badge.hidden = unread === 0;
-    trigger.setAttribute('aria-label', `What's New, ${unread} unseen update${unread === 1 ? '' : 's'}`);
+    trigger.setAttribute('aria-label', `Release Notes, ${unread} unseen update${unread === 1 ? '' : 's'}`);
     markSeen.disabled = unread === 0;
     warning.textContent = storageWarning;
     warning.hidden = !storageWarning;
