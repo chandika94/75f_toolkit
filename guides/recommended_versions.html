@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>User Guide - Recommended Versions &amp; Artifact Explorer | 75F Toolkit</title>
+  <meta name="description" content="Step-by-step guide for the 75F Toolkit Recommended Versions &amp; Artifact Explorer: tokens, fetching, comparing environments, release notes and exports.">
+  <link rel="stylesheet" href="./guide.css">
+  <script src="./guide.js"></script>
+  <link rel="stylesheet" href="../scripts/toolkit_navigation.css">
+  <script src="./toolkit_updates.js" defer></script>
+</head>
+<body>
+  <nav class="suite-nav-bar" aria-label="75F Toolkit user guides" data-toolkit-base="../">
+    <span class="suite-nav-label">75F Guides</span>
+    <div class="suite-nav-screens">
+      <a href="./haystack_domain_points_decoder.html" class="suite-nav-link"><span aria-hidden="true">📍</span> Points Decoder</a>
+      <a href="./haystack_domain_models_comparison.html" class="suite-nav-link"><span aria-hidden="true">📊</span> Models Comparison</a>
+      <a href="./pcn_settings_decoder.html" class="suite-nav-link"><span aria-hidden="true">🔌</span> PCN, CN &amp; MSS Decoder</a>
+      <a href="./recommended_versions.html" class="suite-nav-link active" aria-current="page"><span aria-hidden="true">🚀</span> Recommended Versions</a>
+      <details class="suite-nav-more">
+        <summary aria-label="More guides" aria-expanded="false" title="More guides">•••</summary>
+        <div class="suite-nav-menu">
+          <a href="./remote_ccu_logs_analyzer.html" class="suite-nav-link"><span aria-hidden="true">🧠</span> Remote CCU Logs Analyzer</a>
+          <a href="./smartnode_regular_update_decoder.html" class="suite-nav-link"><span aria-hidden="true">🔄</span> SmartNode Decoder</a>
+          <a href="./timezone_comparison.html" class="suite-nav-link"><span aria-hidden="true">🌐</span> TZ Comparison</a>
+          <a href="./pi_loop_simulator.html" class="suite-nav-link"><span aria-hidden="true">🎛️</span> PI Loop Simulator</a>
+        </div>
+      </details>
+    </div>
+    <div class="suite-nav-actions">
+      <a href="../recommended_versions.html" class="suite-guide-link" target="_blank" rel="noopener">75F Tools ↗</a>
+      <button type="button" class="suite-theme-btn" id="guide-theme" title="Toggle Light/Dark Theme">Theme</button>
+    </div>
+  </nav>
+  <header class="guide-header">
+    <div class="guide-title-row">
+      <span class="guide-brand" aria-hidden="true">75F</span>
+      <div>
+        <p class="guide-kicker">75F Toolkit · User Guide</p>
+        <h1>Recommended Versions &amp; Artifact Explorer</h1>
+        <p class="guide-summary">See which app, firmware and CCU bundle versions are marked <strong>RECOMMENDED</strong> in 75F Prod, Carrier and Airoverse, side by side. Built for engineers, support and release staff who need to check or report what is live.</p>
+      </div>
+    </div>
+    <div class="guide-actions">
+      <a class="guide-btn primary" href="../recommended_versions.html" target="_blank" rel="noopener">Open Recommended Versions ↗</a>
+    </div>
+  </header>
+
+  <div class="guide-layout">
+    <nav class="guide-toc" aria-label="On this page">
+      <h2>On this page</h2>
+      <ol>
+        <li><a href="#overview">Overview</a></li>
+        <li><a href="#before-you-start">Before you start</a></li>
+        <li><a href="#quick-start">Quick start</a></li>
+        <li><a href="#tokens">Getting a bearer token</a></li>
+        <li><a href="#token-bridge">Token Bridge extension (optional)</a></li>
+        <li><a href="#jwt-status">Token status &amp; JWT details</a></li>
+        <li><a href="#fetching">Fetching data</a></li>
+        <li><a href="#matrix">Recommended Matrix</a></li>
+        <li><a href="#release-notes">Release notes &amp; details</a></li>
+        <li><a href="#bundles">CCU Bundles</a></li>
+        <li><a href="#all-artifacts">All Artifacts</a></li>
+        <li><a href="#coverage">Target Coverage &amp; Diagnostics</a></li>
+        <li><a href="#raw-json">Raw JSON</a></li>
+        <li><a href="#exports">Exporting results</a></li>
+        <li><a href="#tips">Tips &amp; troubleshooting</a></li>
+      </ol>
+    </nav>
+
+    <main>
+      <section id="overview" aria-labelledby="overview-title">
+        <h2 id="overview-title">Overview</h2>
+        <p>The tool reads the 75F version-management API in up to three environments at once: <strong>75F Prod</strong>, <strong>Carrier</strong> and <strong>Airoverse</strong>. It lists every artifact (Android apps and firmware) for every target and CCU bundle, then shows where the recommended versions match and where they differ.</p>
+        <ul class="guide-features">
+          <li><strong>Cross-environment matrix</strong><br>One row per target, one column per environment. Mismatches are flagged.</li>
+          <li><strong>CCU bundle comparison</strong><br>The recommended CCU bundle in each environment, broken down by component.</li>
+          <li><strong>Release notes</strong><br>Open any version to read its notes, file details and raw JSON.</li>
+          <li><strong>Live token check</strong><br>Your JWT is decoded in the browser so you can see who it belongs to and when it expires.</li>
+          <li><strong>Diagnostics</strong><br>See the HTTP result of every target call to find missing data or failing endpoints.</li>
+          <li><strong>Exports</strong><br>CSV, Excel, JSON and a Markdown summary you can paste into a ticket or release note.</li>
+        </ul>
+      </section>
+
+      <section id="before-you-start" aria-labelledby="before-title">
+        <h2 id="before-title">Before you start</h2>
+        <ul>
+          <li>A 75F portal login for each environment you want to query. The tool needs a <strong>bearer token</strong> (JWT) for each one. See <a href="#tokens">Getting a bearer token</a>.</li>
+          <li>Chrome or Edge. The optional <a href="#token-bridge">Token Bridge extension</a> works only in these browsers.</li>
+          <li>Network access to the version-management API endpoints. The tool calls the live APIs directly from your browser.</li>
+          <li>The tool only reads data (GET requests). It does not change any versions.</li>
+        </ul>
+        <div class="guide-warning">
+          <p><strong>Security:</strong> A bearer token works like a password. Do not paste it into tickets, chats, email or screenshots. Tokens stay in your browser and are sent only to the API endpoints shown in the tool. Tokens are masked by default. Leave <strong>Remember in browser</strong> unchecked on shared computers, and click <strong>Clear</strong> when you are done.</p>
+        </div>
+      </section>
+
+      <section id="quick-start" aria-labelledby="quick-start-title">
+        <h2 id="quick-start-title">Quick start</h2>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Open the tool</h3>
+            <p>Open <a href="../recommended_versions.html" target="_blank" rel="noopener">Recommended Versions</a>. The token card is at the top, the environment controls are in the middle and the result tabs are at the bottom. The export buttons in the header stay disabled until data is loaded.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/recommended_versions/01-start.webp" data-light-src="./images/recommended_versions/01-start-light.webp" data-dark-width="1440" data-dark-height="900" data-light-width="1440" data-light-height="900" src="./images/recommended_versions/01-start.webp" width="1440" height="900" loading="lazy"
+                  alt="Recommended Versions tool on first load: empty token fields, Portal Token Bridge showing Not installed, disabled export buttons in the header">
+              </button>
+              <figcaption>The tool before any token is entered.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Add a token</h3>
+            <p>Paste a bearer token into <strong>75F Prod Token</strong> (and <strong>Carrier Token</strong> / <strong>Airoverse Token</strong> if you need them). Wait for the green <strong>JWT Valid</strong> badge. If one token works for every environment, click <strong>Copy to All</strong>.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Fetch</h3>
+            <p>Make sure the environments you want are ticked. Then click <strong>🚀 Fetch All Targets &amp; Bundles</strong>.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Read the matrix</h3>
+            <p>Open the <strong>🎯 Recommended Matrix</strong> tab. Any row marked <strong>⚠ Differs</strong> has a different recommended version in at least one environment. Click <strong>Mismatches Only</strong> to show just those rows.</p>
+          </li>
+        </ol>
+        <div class="guide-tip"><p><strong>Tip:</strong> To check CCU bundles only, click <strong>📦 Fetch CCU Bundles Only</strong>. It is quicker and opens the <strong>📦 CCU Bundles</strong> tab for you.</p></div>
+      </section>
+
+      <section id="tokens" aria-labelledby="tokens-title">
+        <h2 id="tokens-title">Getting a bearer token</h2>
+        <p>Each environment has its own token field: <strong>75F Prod Token</strong>, <strong>Carrier Token</strong> and <strong>Airoverse Token</strong>. The portals keep your token in the browser's <code>localStorage</code> under the key <code>bearer_token</code>. A local HTML page cannot read another site's storage, so you copy it across once per session.</p>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Sign in to the portal</h3>
+            <p>Click <strong>Portal ↗</strong> next to the token field. Sign in to the portal in the new tab.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Copy the token from the portal tab</h3>
+            <p>In the tool, click <strong>📋 Copy <code>bearer_token</code> Snippet</strong>. In the portal tab, press <kbd>F12</kbd>, open the <strong>Console</strong>, paste the snippet and press <kbd>Enter</kbd>. The token is copied to your clipboard and the console prints <code>Copied bearer_token (… chars) to clipboard</code>.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Paste it into the tool</h3>
+            <p>Back in the tool, click <strong>📋 Paste</strong> on that environment, or paste into the field with <kbd>Ctrl</kbd>+<kbd>V</kbd>. The field accepts a raw JWT, a value starting with <code>Bearer </code>, or JSON containing <code>bearer_token</code>, <code>token</code>, <code>access_token</code> or <code>jwt</code>.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Repeat or share across environments</h3>
+            <p>Repeat for Carrier and Airoverse. If one token is accepted by all three, click <strong>Copy to All</strong> on the field that has it. This copies it to the other two fields.</p>
+          </li>
+        </ol>
+        <h3>Other token controls</h3>
+        <ul>
+          <li><strong>👁️ Show Tokens</strong> / <strong>🙈 Hide Tokens</strong>: shows or masks the token text. Tokens are masked by default.</li>
+          <li><strong>Clear</strong>: empties one environment's token.</li>
+          <li><strong>Remember in browser</strong>: saves the tokens in this browser's <code>localStorage</code> so they are still there after a reload. Untick it to delete the saved tokens.</li>
+          <li><strong>Collapse</strong> / <strong>Expand</strong>: hides or shows the token card to save space.</li>
+        </ul>
+        <div class="guide-note"><p><strong>Note:</strong> Older versions of the tool had one shared token field. It has been replaced by the per-environment fields. Use <strong>Copy to All</strong> to get the same result.</p></div>
+      </section>
+
+      <section id="token-bridge" aria-labelledby="token-bridge-title">
+        <h2 id="token-bridge-title">Token Bridge extension (optional)</h2>
+        <p>The <strong>Portal Token Bridge</strong> is a small Chrome/Edge extension. It reads <code>bearer_token</code> from portal tabs you already have open and signed in, then fills the token fields for you. You no longer need the console snippet. The strip at the top of the token card shows its status: <strong>Checking…</strong>, <strong>Not installed</strong> or <strong>Connected</strong>.</p>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Open the setup guide</h3>
+            <p>Click <strong>Setup Guide ▾</strong> in the Portal Token Bridge strip. Then click <strong>⬇ Download token_bridge_extension.zip</strong>, or download it here: <a href="../token_bridge_extension.zip">token_bridge_extension.zip</a>.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/recommended_versions/02-token-bridge-setup.webp" data-light-src="./images/recommended_versions/02-token-bridge-setup-light.webp" data-dark-width="1416" data-dark-height="739" data-light-width="1416" data-light-height="739" src="./images/recommended_versions/02-token-bridge-setup.webp" width="1416" height="739" loading="lazy"
+                  alt="Token card with the Portal Token Bridge setup drawer open, showing the Extension Package download card and five installation steps">
+              </button>
+              <figcaption>The setup drawer: download card and the five install steps.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Install the extension</h3>
+            <p>Extract the zip and keep the <code>token_bridge_extension</code> folder. Open <code>chrome://extensions</code> or <code>edge://extensions</code>, turn on <strong>Developer mode</strong>, click <strong>Load unpacked</strong> and select the folder that contains <code>manifest.json</code>.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Allow file URLs (local copy only)</h3>
+            <p>If you open the tool as a <code>file:///</code> page, open the extension's <strong>Details</strong> and turn on <strong>Allow access to file URLs</strong>. Reload the extension and the tool tab.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Keep the portals signed in</h3>
+            <p>Keep <code>altius.75f.io</code>, <code>supportui.carrierclimavision.com</code> or <code>portal.airoverse.com</code> open and signed in. When the badge shows <strong>Connected</strong>, the tool pulls tokens automatically. To pull them now, click <strong>⚡ Auto-Pull from Portals</strong>. A message reports how many tokens were filled, or which portal had no token.</p>
+          </li>
+        </ol>
+        <div class="guide-tip"><p><strong>Tip:</strong> Edge may put portal tabs to sleep, so their tokens can't be read. Click the portal tab once, or add the portal sites to <strong>Never put these sites to sleep</strong> in Edge settings. Full details are in the <a href="../token_bridge_extension/README.md">extension README</a>.</p></div>
+      </section>
+
+      <section id="jwt-status" aria-labelledby="jwt-status-title">
+        <h2 id="jwt-status-title">Token status &amp; JWT details</h2>
+        <p>Each token is decoded in your browser as soon as you enter it. Nothing is sent anywhere to decode it. The badge next to each field shows its state, and the time left counts down every second.</p>
+        <figure>
+          <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/recommended_versions/03-token-decoded.webp" data-light-src="./images/recommended_versions/03-token-decoded-light.webp" data-dark-width="1416" data-dark-height="496" data-light-width="1416" data-light-height="496" src="./images/recommended_versions/03-token-decoded.webp" width="1416" height="496" loading="lazy"
+              alt="Masked tokens for three environments with JWT Valid and EXPIRING SOON badges, and the Decoded JWT Info panel for 75F Prod showing user, role, issue and expiry times, and permissions">
+              </button>
+          <figcaption>Masked tokens with status badges (left) and the Decoded JWT Info panel (right). Demo data only.</figcaption>
+        </figure>
+        <div class="guide-table-wrap">
+          <table>
+            <thead><tr><th scope="col">Badge</th><th scope="col">Meaning</th><th scope="col">What to do</th></tr></thead>
+            <tbody>
+              <tr><td><strong>No Token</strong></td><td>The field is empty.</td><td>Add a token, or untick that environment.</td></tr>
+              <tr><td><strong>JWT Valid</strong> • time left</td><td>The token is well formed and not expired.</td><td>Ready to fetch.</td></tr>
+              <tr><td><strong>EXPIRING SOON</strong></td><td>Less than one hour left.</td><td>Fetch now, or get a fresh token first.</td></tr>
+              <tr><td><strong>EXPIRED</strong></td><td>The expiry time has passed. The API will reject it.</td><td>Sign in to the portal again and copy a new token.</td></tr>
+              <tr><td><strong>NOT YET VALID</strong></td><td>The token's start time (<code>nbf</code>) is in the future.</td><td>Check your computer clock, or wait.</td></tr>
+              <tr><td><strong>NO EXPIRY CLAIM</strong></td><td>The token has no <code>exp</code> claim.</td><td>It may still work. Check that it is the right token.</td></tr>
+              <tr><td><strong>Invalid JWT</strong></td><td>The text could not be decoded as a JWT.</td><td>Copy the token again. Make sure you copied all of it.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>The <strong>Decoded JWT Info</strong> panel shows one environment at a time. Pick it with the environment pills. It shows:</p>
+        <ul>
+          <li>A banner with the status, a countdown, your local time zone, the signing algorithm (<code>alg</code>), the issuer (<code>iss</code>) and a lifetime progress bar.</li>
+          <li><strong>User</strong> (name and email), <strong>Role &amp; Cert Level</strong>, <strong>Issued At</strong> and <strong>Expires At</strong> in your local time, and <strong>User ID</strong>.</li>
+          <li><strong>75F User Permissions</strong>: which permission flags are enabled in the token.</li>
+          <li><strong>Raw Claims</strong> shows the full decoded header and payload. <strong>Copy Payload JSON</strong> copies the payload.</li>
+        </ul>
+        <div class="guide-note"><p><strong>Note:</strong> Decoding only reads the token. It does not prove the server will accept it. If a fetch fails with HTTP 401 or 403, get a new token or check your role in that environment.</p></div>
+      </section>
+
+      <section id="fetching" aria-labelledby="fetching-title">
+        <h2 id="fetching-title">Fetching data</h2>
+        <p>The <strong>🌐 Production Environments &amp; Target Query Controls</strong> card controls what is fetched. It has one card per environment.</p>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Choose environments</h3>
+            <p>Tick or untick the checkbox on each environment card. Only ticked environments are fetched, and each one needs a token. To refresh one environment only, click the <strong>Fetch</strong> button on its card.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Check the options (usually not needed)</h3>
+            <p>Below the fetch buttons, <strong>Include CCU Bundles (GET /bundle)</strong> also loads bundles. <strong>Sync target list from /v3/api-docs first</strong> refreshes the list of targets from the API before fetching. Click <strong>⚙️ Headers &amp; Endpoints</strong> for advanced settings:</p>
+            <ul>
+              <li><strong>75F-Application Header</strong>: INTERNAL (default), CCU or FACILISIGHT.</li>
+              <li><strong>Optional regionId</strong>: query parameter for Android targets.</li>
+              <li><strong>Parallel Requests Per Env</strong>: 4, 6 (recommended) or 10.</li>
+              <li><strong>Specific Target Override</strong>: fetch only one target.</li>
+              <li>Base URL for each environment, and <strong>Reset Default Endpoints</strong> to undo changes.</li>
+            </ul>
+          </li>
+          <li class="guide-step">
+            <h3>Start the fetch</h3>
+            <p>Click <strong>🚀 Fetch All Targets &amp; Bundles</strong>. Each environment card shows a progress bar and a status such as <strong>Fetching x/y</strong>. Click <strong>⏹ Cancel Fetch</strong> to stop. When it finishes, each card shows a summary (recommended, artifact and bundle counts, plus the time taken). If an environment fails, its first error appears in red.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/recommended_versions/04-fetch-results.webp" data-light-src="./images/recommended_versions/04-fetch-results-light.webp" data-dark-width="1416" data-dark-height="582" data-light-width="1416" data-light-height="582" src="./images/recommended_versions/04-fetch-results.webp" width="1416" height="582" loading="lazy"
+                  alt="Environment controls after a fetch: Headers and Endpoints panel open, three environment cards with results and one red HTTP 503 error, and six summary cards">
+              </button>
+              <figcaption>After a fetch: per-environment results, one failing endpoint (red), and the summary cards. Demo data only.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Read the summary cards</h3>
+            <p>The cards show <strong>Targets Discovered</strong>, the number of recommended artifacts for each environment, <strong>Cross-Env Mismatches</strong> (targets whose recommended versions differ) and <strong>Recommended CCU Bundles</strong>. If mismatches is above zero, review the matrix.</p>
+          </li>
+        </ol>
+        <div class="guide-tip"><p><strong>Tip:</strong> One environment failing does not stop the others. Its data is simply missing from the results. Use <a href="#coverage">Target Coverage &amp; Diagnostics</a> to see exactly which calls failed.</p></div>
+      </section>
+
+      <section id="matrix" aria-labelledby="matrix-title">
+        <h2 id="matrix-title">Recommended Matrix</h2>
+        <p>The <strong>🎯 Recommended Matrix</strong> tab has one row per target and one column per environment. Each cell shows the recommended version (★) with its size, filename, minimum required version (≥), who updated it and when. If a target has more than one RECOMMENDED artifact, the highest version is shown.</p>
+        <figure>
+          <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/recommended_versions/05-recommended-matrix.webp" data-light-src="./images/recommended_versions/05-recommended-matrix-light.webp" data-dark-width="1416" data-dark-height="958" data-light-width="1416" data-light-height="958" src="./images/recommended_versions/05-recommended-matrix.webp" width="1416" height="958" loading="lazy"
+              alt="Recommended Matrix tab listing targets with recommended versions per environment, parity badges such as Differs and Partial, Newer AVAILABLE hints and LATEST_BETA buttons">
+              </button>
+          <figcaption>The matrix: parity badges in the second column, versions per environment, and filters at the top. Demo data only.</figcaption>
+        </figure>
+        <h3>Parity badges</h3>
+        <ul>
+          <li><strong>✓ In Sync</strong>: every environment recommends the same version.</li>
+          <li><strong>⚠ Differs</strong>: environments recommend different versions. Check if this is intended.</li>
+          <li><strong>◐ Partial</strong>: some environments have no recommended version. The rest agree.</li>
+          <li><strong>1 Env</strong>: only one environment has a recommended version.</li>
+          <li><strong>No Rec</strong>: no environment has a recommended version.</li>
+        </ul>
+        <h3>Filters and hints</h3>
+        <ul>
+          <li>Search by target name, and choose <strong>All Types</strong>, <strong>ANDROID Only</strong> or <strong>FIRMWARE Only</strong>.</li>
+          <li>Filter pills: <strong>Targets With Artifacts</strong> (default), <strong>Has Recommended</strong>, <strong>Mismatches Only</strong>, <strong>Newer Available &gt; Rec</strong> and <strong>All Targets (incl. Empty)</strong>.</li>
+          <li><strong>↑ Newer AVAILABLE</strong> means a higher version exists with AVAILABLE status but is not yet recommended.</li>
+          <li><strong>β LATEST_BETA</strong> opens the latest beta version for that environment.</li>
+        </ul>
+      </section>
+
+      <section id="release-notes" aria-labelledby="release-notes-title">
+        <h2 id="release-notes-title">Release notes &amp; details</h2>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Open a version</h3>
+            <p>Click a ★ version in the matrix, a version chip in the bundles tab, or <strong>Notes / JSON</strong> in a table. A details window opens. It shows the environment, target and type, version and status, <strong>Min Required Version</strong>, filename, size, last update, and associated artifacts.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/recommended_versions/06-release-notes.webp" data-light-src="./images/recommended_versions/06-release-notes-light.webp" data-dark-width="996" data-dark-height="520" data-light-width="996" data-light-height="520" src="./images/recommended_versions/06-release-notes.webp" width="996" height="520" loading="lazy"
+                  alt="Artifact details window for CCU v2.31.4 RECOMMENDED with version, filename, associated artifacts and release notes with Rendered, Plain Text and Artifact JSON buttons">
+              </button>
+              <figcaption>Artifact details with release notes. Demo data only.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Switch the view</h3>
+            <p>Use <strong>Rendered</strong> for formatted release notes, <strong>Plain Text</strong> for copyable text, or <strong>Artifact JSON</strong> for the raw API record. For safety, scripts, forms and colours are removed from rendered notes, and links open in a new tab.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Compare every version of a target</h3>
+            <p>In the matrix, click <strong>Compare All</strong> on a row. The <strong>Target Comparison</strong> window lists every version in each environment. Click <strong>View Notes / JSON</strong> on any entry for its details.</p>
+          </li>
+        </ol>
+        <p>Press <kbd>Esc</kbd> or click outside the window to close it.</p>
+      </section>
+
+      <section id="bundles" aria-labelledby="bundles-title">
+        <h2 id="bundles-title">CCU Bundles</h2>
+        <p>The <strong>📦 CCU Bundles</strong> tab has two parts.</p>
+        <ul>
+          <li><strong>⭐ Recommended CCU Bundle Comparison (GET /bundle)</strong> puts the recommended bundle from each environment side by side. It shows the CCU App, CM Firmware, BACnet App, Home App and Remote App versions and the last update time. The header badge shows <strong>✓ Recommended Bundles Aligned</strong> or a warning that the bundle differs across environments.</li>
+          <li><strong>📚 All CCU Bundles</strong> lists every bundle. You can search and filter by environment and status. Click a version chip to open that artifact. Click <strong>Notes / JSON</strong> to open the bundle, with its artifacts (<strong>Details</strong> buttons) and its notes as <strong>Rendered</strong>, <strong>Plain Text</strong> or <strong>Bundle JSON</strong>.</li>
+        </ul>
+        <figure>
+          <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/recommended_versions/07-ccu-bundles.webp" data-light-src="./images/recommended_versions/07-ccu-bundles-light.webp" data-dark-width="1416" data-dark-height="1140" data-light-width="1416" data-light-height="1140" src="./images/recommended_versions/07-ccu-bundles.webp" width="1416" height="1140" loading="lazy"
+              alt="CCU Bundles tab comparing recommended bundles across three environments with a differs warning and standalone RECOMMENDED hint, above the All CCU Bundles table">
+              </button>
+          <figcaption>Recommended bundle comparison (top) and the full bundle list (bottom). Demo data only.</figcaption>
+        </figure>
+        <div class="guide-note"><p><strong>Note:</strong> A <strong>⚠ Standalone RECOMMENDED is vX</strong> hint means the bundle contains a different version from the one recommended for that target on its own. Check which one devices will actually get.</p></div>
+      </section>
+
+      <section id="all-artifacts" aria-labelledby="all-artifacts-title">
+        <h2 id="all-artifacts-title">All Artifacts</h2>
+        <p>The <strong>🗂️ All Artifacts</strong> tab lists every artifact returned, not just recommended ones. Use it to find a specific build or check what else is AVAILABLE, BETA and so on.</p>
+        <ul>
+          <li>Search, then filter by environment, status, type and target.</li>
+          <li>Click a column header (<strong>Env</strong>, <strong>Target</strong>, <strong>Type</strong>, <strong>Status</strong>, <strong>Version</strong>, <strong>Last Updated</strong>) to sort.</li>
+          <li>Choose 25, 50, 100 or <strong>Show All</strong> rows per page, and use <strong>◀ Prev</strong> / <strong>Next ▶</strong>.</li>
+          <li>Click <strong>Notes / JSON</strong> on a row for its details.</li>
+        </ul>
+        <figure>
+          <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/recommended_versions/08-all-artifacts.webp" data-light-src="./images/recommended_versions/08-all-artifacts-light.webp" data-dark-width="1416" data-dark-height="1098" data-light-width="1416" data-light-height="1098" src="./images/recommended_versions/08-all-artifacts.webp" width="1416" height="1098" loading="lazy"
+              alt="All Artifacts tab filtered to 75F Prod, showing artifacts with RECOMMENDED, AVAILABLE and other statuses and the pagination bar">
+              </button>
+          <figcaption>All artifacts for one environment, with filters and paging. Demo data only.</figcaption>
+        </figure>
+      </section>
+
+      <section id="coverage" aria-labelledby="coverage-title">
+        <h2 id="coverage-title">Target Coverage &amp; Diagnostics</h2>
+        <p>The <strong>📡 Target Coverage &amp; Diagnostics</strong> tab shows the result of every target request in every environment.</p>
+        <ul>
+          <li><strong>200 OK • N items</strong>: the call worked. The ★ version and response time are also shown.</li>
+          <li><strong>HTTP 4xx/5xx</strong> (in red): the call failed. Hover over it to see the error text.</li>
+          <li><strong>Not fetched</strong>: the environment was not ticked, or the fetch was cancelled.</li>
+        </ul>
+        <p>Use <strong>Errors / Non-200 Only</strong> to show just the failures, and <strong>Non-Empty Targets Only</strong> to hide targets with no artifacts.</p>
+        <figure>
+          <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/recommended_versions/09-target-coverage.webp" data-light-src="./images/recommended_versions/09-target-coverage-light.webp" data-dark-width="1416" data-dark-height="640" data-light-width="1416" data-light-height="640" src="./images/recommended_versions/09-target-coverage.webp" width="1416" height="640" loading="lazy"
+              alt="Target Coverage and Diagnostics table with 200 OK results, item counts, recommended versions and latency, and one HTTP 503 failure in Airoverse">
+              </button>
+          <figcaption>Per-target results. The red HTTP 503 shows a failing endpoint. Demo data only.</figcaption>
+        </figure>
+      </section>
+
+      <section id="raw-json" aria-labelledby="raw-json-title">
+        <h2 id="raw-json-title">Raw JSON</h2>
+        <p>The <strong>🧾 Raw JSON</strong> tab shows the underlying data for one environment. Choose the environment, then a view: <strong>All Recommended Summary (Env)</strong>, <strong>Recommended CCU Bundle (Env)</strong>, <strong>All CCU Bundles (Env)</strong>, <strong>All Artifacts Combined (Env)</strong>, or a single target's response.</p>
+        <p>Click <strong>📋 Copy JSON</strong> to copy it, or <strong>⬇️ Download JSON</strong> to save it as a file named after the environment and view.</p>
+        <figure>
+          <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/recommended_versions/10-raw-json.webp" data-light-src="./images/recommended_versions/10-raw-json-light.webp" data-dark-width="1416" data-dark-height="700" data-light-width="1416" data-light-height="700" src="./images/recommended_versions/10-raw-json.webp" width="1416" height="700" loading="lazy"
+              alt="Raw JSON tab showing the All Recommended Summary for 75F Prod with Copy JSON and Download JSON buttons">
+              </button>
+          <figcaption>Raw JSON for one environment. Demo data only.</figcaption>
+        </figure>
+      </section>
+
+      <section id="exports" aria-labelledby="exports-title">
+        <h2 id="exports-title">Exporting results</h2>
+        <p>The export buttons are in the page header. They are enabled once data has been fetched.</p>
+        <div class="guide-table-wrap">
+          <table>
+            <thead><tr><th scope="col">Button</th><th scope="col">What you get</th></tr></thead>
+            <tbody>
+              <tr><td><strong>⬇️ Matrix CSV</strong></td><td><code>75f_recommended_versions_matrix.csv</code>: one row per target with artifacts. Includes parity and, per environment, the recommended version, filename, updated by and timestamp.</td></tr>
+              <tr><td><strong>⬇️ Bundles CSV</strong></td><td><code>75f_ccu_bundles.csv</code>: all CCU bundles.</td></tr>
+              <tr><td><strong>⬇️ All Artifacts CSV</strong></td><td><code>75f_all_artifacts.csv</code>: every artifact from every environment.</td></tr>
+              <tr><td><strong>📊 Export Excel (.xlsx)</strong></td><td><code>75f_recommended_versions.xlsx</code> with sheets <strong>CCU Bundles</strong>, <strong>Recommended Matrix</strong>, <strong>Mismatches</strong> and <strong>All Artifacts</strong>.</td></tr>
+              <tr><td><strong>📋 Copy Summary</strong></td><td>Copies Markdown tables of the recommended CCU bundles and recommended artifact versions. Paste them into a ticket, wiki or release note.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="guide-tip"><p><strong>Tip:</strong> Exports contain version data only, not your tokens. They reflect the last fetch, so fetch again before exporting if the data may be out of date.</p></div>
+      </section>
+
+      <section id="tips" aria-labelledby="tips-title">
+        <h2 id="tips-title">Tips &amp; troubleshooting</h2>
+        <div class="guide-table-wrap">
+          <table>
+            <thead><tr><th scope="col">Problem</th><th scope="col">What to do</th></tr></thead>
+            <tbody>
+              <tr><td>Message <strong>Missing JWT token for: …</strong></td><td>Add a token for that environment, or untick it on its environment card.</td></tr>
+              <tr><td>An environment shows <strong>Error</strong> or HTTP 401 / 403</td><td>The token is expired, for the wrong environment, or lacks permission. Copy a fresh token from that environment's portal.</td></tr>
+              <tr><td>Badge shows <strong>EXPIRED</strong> or <strong>Invalid JWT</strong></td><td>Sign in to the portal again and copy the whole token. Check for missing characters at the start or end.</td></tr>
+              <tr><td>Network / CORS error, or HTTP 0</td><td>Check your network/VPN and that the Base URL under <strong>⚙️ Headers &amp; Endpoints</strong> is correct. Click <strong>Reset Default Endpoints</strong> if you changed it.</td></tr>
+              <tr><td>HTTP 5xx on some targets</td><td>That API had a problem. Fetch the environment again with its <strong>Fetch</strong> button. Check <a href="#coverage">Target Coverage &amp; Diagnostics</a> for details.</td></tr>
+              <tr><td><strong>📋 Paste</strong> does nothing</td><td>The browser blocked clipboard access. Allow it when asked, or click in the field and press <kbd>Ctrl</kbd>+<kbd>V</kbd>.</td></tr>
+              <tr><td>Token Bridge shows <strong>Not installed</strong></td><td>Install the extension (see <a href="#token-bridge">Token Bridge</a>). For a local <code>file:///</code> copy, turn on <strong>Allow access to file URLs</strong>, then reload the extension and the tool tab.</td></tr>
+              <tr><td>Auto-Pull says <strong>No bearer_token found</strong></td><td>Open the portal tab, make sure you are signed in, and click it once to wake it up. Then click <strong>⚡ Auto-Pull from Portals</strong> again.</td></tr>
+              <tr><td>The matrix looks empty or is missing targets</td><td>Change the filter pill. <strong>Targets With Artifacts</strong> hides empty targets. Use <strong>All Targets (incl. Empty)</strong> to see all of them. Also clear the search box and type filter.</td></tr>
+              <tr><td>Export buttons are greyed out</td><td>Fetch data first. The buttons are enabled once results are loaded.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="guide-footer">
+    <p>75F Toolkit · <a href="./index.html">All user guides</a> · <a href="../recommended_versions.html" target="_blank" rel="noopener">Open Recommended Versions ↗</a></p>
+  </footer>
+</body>
+</html>

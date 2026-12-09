@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>User Guide - SmartNode Regular Update Decoder | 75F Toolkit</title>
+  <meta name="description" content="Step-by-step guide for the 75F Toolkit SmartNode Regular Update Decoder.">
+  <link rel="stylesheet" href="./guide.css">
+  <script src="./guide.js"></script>
+  <link rel="stylesheet" href="../scripts/toolkit_navigation.css">
+  <script src="./toolkit_updates.js" defer></script>
+</head>
+<body>
+  <nav class="suite-nav-bar" aria-label="75F Toolkit user guides" data-toolkit-base="../">
+    <span class="suite-nav-label">75F Guides</span>
+    <div class="suite-nav-screens">
+      <a href="./haystack_domain_points_decoder.html" class="suite-nav-link"><span aria-hidden="true">📍</span> Points Decoder</a>
+      <a href="./haystack_domain_models_comparison.html" class="suite-nav-link"><span aria-hidden="true">📊</span> Models Comparison</a>
+      <a href="./pcn_settings_decoder.html" class="suite-nav-link"><span aria-hidden="true">🔌</span> PCN, CN &amp; MSS Decoder</a>
+      <a href="./recommended_versions.html" class="suite-nav-link"><span aria-hidden="true">🚀</span> Recommended Versions</a>
+      <details class="suite-nav-more">
+        <summary aria-label="More guides" aria-expanded="false" title="More guides">•••</summary>
+        <div class="suite-nav-menu">
+          <a href="./remote_ccu_logs_analyzer.html" class="suite-nav-link"><span aria-hidden="true">🧠</span> Remote CCU Logs Analyzer</a>
+          <a href="./smartnode_regular_update_decoder.html" class="suite-nav-link active" aria-current="page"><span aria-hidden="true">🔄</span> SmartNode Decoder</a>
+          <a href="./timezone_comparison.html" class="suite-nav-link"><span aria-hidden="true">🌐</span> TZ Comparison</a>
+          <a href="./pi_loop_simulator.html" class="suite-nav-link"><span aria-hidden="true">🎛️</span> PI Loop Simulator</a>
+        </div>
+      </details>
+      <span class="suite-nav-current"><span class="suite-nav-next" aria-hidden="true">▶️</span><a href="./smartnode_regular_update_decoder.html" class="suite-nav-link active" aria-current="page"><span aria-hidden="true">🔄</span> SmartNode Decoder</a></span>
+    </div>
+    <div class="suite-nav-actions">
+      <a href="../smartnode_regular_update_decoder.html" class="suite-guide-link" target="_blank" rel="noopener">75F Tools ↗</a>
+      <button type="button" class="suite-theme-btn" id="guide-theme" title="Toggle Light/Dark Theme">Theme</button>
+    </div>
+  </nav>
+  <header class="guide-header">
+    <div class="guide-title-row">
+      <span class="guide-brand" aria-hidden="true">75F</span>
+      <div>
+        <p class="guide-kicker">75F Toolkit · User Guide</p>
+        <h1>SmartNode Regular Update Decoder</h1>
+        <p class="guide-summary">Paste the hex bytes of a SmartNode regular update message and see every field decoded into plain values: address, signal, temperatures, damper, sensors, flags and relays. Built for CCU, field and support engineers who need to read a SmartNode packet from a log.</p>
+      </div>
+    </div>
+    <div class="guide-actions">
+      <a class="guide-btn primary" href="../smartnode_regular_update_decoder.html" target="_blank" rel="noopener">Open SmartNode Regular Update Decoder ↗</a>
+    </div>
+  </header>
+
+  <div class="guide-layout">
+    <nav class="guide-toc" aria-label="On this page">
+      <h2>On this page</h2>
+      <ol>
+        <li><a href="#overview">Overview</a></li>
+        <li><a href="#before-you-start">Before you start</a></li>
+        <li><a href="#quick-start">Quick start</a></li>
+        <li><a href="#input-and-modes">Hex input and message modes</a></li>
+        <li><a href="#summary-cards">Reading the summary cards</a></li>
+        <li><a href="#byte-map">Visual Hex Byte Map</a></li>
+        <li><a href="#decoded-table">Decoded Parameters table</a></li>
+        <li><a href="#exports">Copying and exporting results</a></li>
+        <li><a href="#struct-reference">Struct Reference</a></li>
+        <li><a href="#tips">Tips &amp; troubleshooting</a></li>
+      </ol>
+    </nav>
+
+    <main>
+      <section id="overview" aria-labelledby="overview-title">
+        <h2 id="overview-title">Overview</h2>
+        <p>A SmartNode periodically sends a <em>regular update</em> message. It carries the room temperature, set temperature, damper position, sensor readings, relay states and more. In CCU or CM logs this message is just a long row of hex bytes. This tool turns those bytes into readable values, so you can check what the SmartNode actually reported.</p>
+        <p>It understands two layouts of the same message:</p>
+        <ul>
+          <li><strong>USB message (57 bytes)</strong> – <code>CmToCcuOverUsbSnRegularUpdateMessage_t</code>. This is what the CM forwards to the CCU over USB. It starts with message type byte <code>22</code> (34) and ends with the LQI and RSSI measured at the CM.</li>
+          <li><strong>OTA message (54 bytes)</strong> – <code>SnToCmOverAirSnRegularUpdateMessage_t</code>. This is what the SmartNode sends over the air to the CM.</li>
+        </ul>
+        <ul class="guide-features">
+          <li><strong>Auto detection</strong><br>Recognises USB or OTA layout from the length and first byte.</li>
+          <li><strong>Summary cards</strong><br>Node address, room and set temperature, thermistors, damper, signal, power and relays at a glance.</li>
+          <li><strong>Byte map</strong><br>See which bytes belong to which field. Hover or click to jump between bytes and decoded rows.</li>
+          <li><strong>Filterable table</strong><br>Every field with offset, raw hex, decoded value and unit, grouped into categories.</li>
+          <li><strong>Exports</strong><br>Copy or download JSON, download Excel, or copy the table as CSV.</li>
+        </ul>
+      </section>
+
+      <section id="before-you-start" aria-labelledby="before-title">
+        <h2 id="before-title">Before you start</h2>
+        <ul>
+          <li>You need the hex bytes of <strong>one</strong> SmartNode regular update message. Typically you copy them from a CCU log line for <code>CM_TO_CCU_OVER_USB_SN_REGULAR_UPDATE</code> (USB, 57 bytes) or from a CM/OTA capture (54 bytes).</li>
+          <li>Bytes can be separated by spaces, commas, dashes or new lines, or be one continuous string. Upper or lower case both work.</li>
+          <li>Remove any <code>0x</code> prefixes before pasting (see <a href="#tips">Tips &amp; troubleshooting</a>).</li>
+          <li>Values are little-endian: for two-byte fields the first byte is the low byte. The tool handles this for you.</li>
+          <li>Everything runs in your browser. The payload is not uploaded anywhere.</li>
+        </ul>
+      </section>
+
+      <section id="quick-start" aria-labelledby="quick-start-title">
+        <h2 id="quick-start-title">Quick start</h2>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Open the tool</h3>
+            <p>Open <a href="../smartnode_regular_update_decoder.html" target="_blank" rel="noopener">SmartNode Regular Update Decoder</a>, or pick <strong>🔄 SmartNode Decoder</strong> in the 75F Tools bar at the top of any toolkit page. You will see an empty <strong>Hexadecimal Input</strong> box.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Paste the payload</h3>
+            <p>Click in the text box and paste the hex bytes. Leave <strong>Auto Detect</strong> selected. The tool decodes as soon as the text changes. After a paste it also collapses the input box to give more room to the results.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Check the badges</h3>
+            <p>Under the text box, look for three green/purple badges: the byte count (for example <strong>57 bytes (114 nibbles)</strong>), the detected layout (<strong>USB Packet Mode (57B)</strong> or <strong>OTA Packet Mode (54B)</strong>) and <strong>Decoded Successfully</strong>. A green byte count means the length is exactly 54 or 57.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Read the results</h3>
+            <p>The summary cards, byte map and <strong>Decoded Parameters</strong> table appear below. Start with the summary cards, then look up any detail in the table.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/smartnode_regular_update_decoder/01-decoded.webp" data-light-src="./images/smartnode_regular_update_decoder/01-decoded-light.webp" data-dark-width="1440" data-dark-height="900" data-light-width="1440" data-light-height="900" src="./images/smartnode_regular_update_decoder/01-decoded.webp" width="1440" height="900" loading="lazy"
+                  alt="SmartNode Regular Update Decoder after decoding a synthetic 57-byte USB payload: badges show 57 bytes, USB Packet Mode (57B) and Decoded Successfully, followed by seven summary cards and the Visual Hex Byte Map">
+              </button>
+              <figcaption>A decoded 57-byte USB payload (synthetic data). Badges confirm the length and layout; summary cards and the byte map follow.</figcaption>
+            </figure>
+          </li>
+        </ol>
+        <div class="guide-tip"><p><strong>Tip:</strong> If you typed or edited the bytes by hand, press <kbd>Enter</kbd> in the text box to decode and collapse the input box.</p></div>
+      </section>
+
+      <section id="input-and-modes" aria-labelledby="input-title">
+        <h2 id="input-title">Hex input and message modes</h2>
+        <p>The <strong>Hexadecimal Input</strong> card holds the payload and the controls that decide how it is read.</p>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Choose a mode (optional)</h3>
+            <p>The mode buttons sit at the top right of the card:</p>
+            <ul>
+              <li><strong>Auto Detect</strong> (default) – 57 bytes, or a first byte of <code>22</code> with more than 30 bytes, is read as USB. 54 bytes, and anything else, is read as OTA.</li>
+              <li><strong>USB Message (57 B)</strong> – always reads byte 0 as the message type and the last two bytes as <code>cmLqi</code> and <code>cmRssi</code>.</li>
+              <li><strong>OTA Message (54 B)</strong> – always reads from the SmartNode address at byte 0, with no message type and no CM trailer.</li>
+            </ul>
+            <p>Use a fixed mode when the payload is cut short or has extra bytes and auto detection picks the wrong layout.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Watch the status badges</h3>
+            <p>The badges show the byte count, the layout in use and the status. The byte count turns amber when the length is not 54 or 57. The status shows <strong>Warning: Odd hex digits (incomplete last byte)</strong> if there is a stray half byte; the last single digit is ignored.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/smartnode_regular_update_decoder/02-ota-input.webp" data-light-src="./images/smartnode_regular_update_decoder/02-ota-input-light.webp" data-dark-width="1416" data-dark-height="258" data-light-width="1416" data-light-height="258" src="./images/smartnode_regular_update_decoder/02-ota-input.webp" width="1416" height="258" loading="lazy"
+                  alt="Hexadecimal Input card with a synthetic 54-byte payload; Auto Detect is selected and the badges read 54 bytes (108 nibbles), OTA Packet Mode (54B) and Decoded Successfully">
+              </button>
+              <figcaption>A 54-byte payload is detected as an OTA message. Buttons on the right: <strong>Format Hex</strong> and <strong>Copy Clean Hex</strong>.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Tidy or copy the bytes</h3>
+            <ul>
+              <li><strong>Format Hex</strong> rewrites the box as upper-case bytes separated by single spaces.</li>
+              <li><strong>Copy Clean Hex</strong> copies the bytes as one continuous string with no spaces, ready to paste into another tool or a ticket.</li>
+              <li><strong>Clear</strong> empties the box and hides the results.</li>
+              <li><strong>▲ Collapse</strong> / <strong>▼ Expand</strong> hides or shows the text box once something is decoded.</li>
+            </ul>
+          </li>
+        </ol>
+      </section>
+
+      <section id="summary-cards" aria-labelledby="summary-title">
+        <h2 id="summary-title">Reading the summary cards</h2>
+        <p>Seven cards give a quick health check of the SmartNode.</p>
+        <figure>
+          <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/smartnode_regular_update_decoder/03-kpis.webp" data-light-src="./images/smartnode_regular_update_decoder/03-kpis-light.webp" data-dark-width="1416" data-dark-height="170" data-light-width="1416" data-light-height="170" src="./images/smartnode_regular_update_decoder/03-kpis.webp" width="1416" height="170" loading="lazy"
+              alt="Seven summary cards: Message Type CM_TO_CCU_OVER_USB_SN_REGULAR_UPDATE, Smart Node Address 1001, Room Temperature 72.4 °F, Thermistors Th1 77.0 °F and Th2 58.1 °F, Damper Position 45%, Link and Signal -52 dBm, Power and Relays DC Power with relays 1 and 3 on">
+              </button>
+          <figcaption>Summary cards for the synthetic USB payload.</figcaption>
+        </figure>
+        <div class="guide-table-wrap">
+          <table>
+            <thead><tr><th scope="col">Card</th><th scope="col">What it shows</th><th scope="col">What to look for</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Message Type</strong></td><td>USB message type name and ID, for example <code>CM_TO_CCU_OVER_USB_SN_REGULAR_UPDATE</code>, Type ID 34 (0x22). Shows <strong>OTA Message</strong> for OTA payloads.</td><td>Any other type name means the bytes are not a SmartNode regular update, or the start of the payload is wrong.</td></tr>
+              <tr><td><strong>Smart Node Address</strong></td><td>Node address in decimal, plus the parent (next-hop) address and both values in hex.</td><td>Match the address to the SmartNode you are investigating.</td></tr>
+              <tr><td><strong>Room Temperature</strong></td><td>Room temperature in °F, the set temperature and the room temperature in °C.</td><td>Compare with what the CCU or app shows for the zone.</td></tr>
+              <tr><td><strong>Thermistors (Th1 &amp; Th2)</strong></td><td>External thermistor inputs converted to °F and °C, with the raw value and resistance in kΩ.</td><td>10 kΩ is about 77 °F. Values stuck at the extremes usually mean an open or shorted sensor.</td></tr>
+              <tr><td><strong>Damper Position</strong></td><td>Damper % open and the CFM loop damper position.</td><td>Check against the commanded damper position.</td></tr>
+              <tr><td><strong>Link &amp; Signal</strong></td><td>RSSI of the node's last received packet. For USB payloads, also the RSSI and LQI measured at the CM; for OTA payloads, the node LQI.</td><td>Weak RSSI (very negative dBm) or low LQI points to radio range problems.</td></tr>
+              <tr><td><strong>Power &amp; Relays</strong></td><td><strong>⚡ DC Power</strong>, or <strong>🔋 Battery</strong> with its level, plus which relays are ON.</td><td>Confirms the power source and relay outputs the node reports.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="byte-map" aria-labelledby="byte-map-title">
+        <h2 id="byte-map-title">Visual Hex Byte Map</h2>
+        <p>The byte map shows every byte as a chip with its value and its position (starting from 0). Use it to see exactly which bytes make up a field.</p>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Hover a byte</h3>
+            <p>Move the mouse over a chip. All bytes of the same field light up, and the matching table row is highlighted. A tooltip shows the byte position, field name, category and decoded value.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/smartnode_regular_update_decoder/04-byte-map.webp" data-light-src="./images/smartnode_regular_update_decoder/04-byte-map-light.webp" data-dark-width="1416" data-dark-height="242" data-light-width="1416" data-light-height="242" src="./images/smartnode_regular_update_decoder/04-byte-map.webp" width="1416" height="242" loading="lazy"
+                  alt="Visual Hex Byte Map with 57 bytes mapped; bytes 7 and 8 (D4 02) are highlighted because they form the roomTemperature field">
+              </button>
+              <figcaption>Bytes 7 and 8 (<code>D4 02</code>) are highlighted together: they are the two bytes of <code>roomTemperature</code> (0x02D4 = 724 → 72.4 °F).</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Click a byte</h3>
+            <p>Click a chip to scroll the <strong>Decoded Parameters</strong> table to that field. The row flashes briefly so you can find it.</p>
+          </li>
+        </ol>
+        <div class="guide-note"><p><strong>Note:</strong> Hovering a table row works the other way round: it lights up that field's bytes in the map.</p></div>
+      </section>
+
+      <section id="decoded-table" aria-labelledby="table-title">
+        <h2 id="table-title">Decoded Parameters table</h2>
+        <p>The table lists every field in order. Columns: <strong>Offset</strong> (hex and decimal byte position), <strong>Size</strong>, <strong>Parameter Name</strong>, <strong>Category</strong>, <strong>Raw Hex</strong>, <strong>Decoded Value &amp; Details</strong> and <strong>Description / Engineering Unit</strong>.</p>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Filter by category</h3>
+            <p>Click a pill to show only one group: <strong>All Parameters</strong>, <strong>Network</strong>, <strong>Temperatures</strong>, <strong>Actuator &amp; Damper</strong>, <strong>Inputs &amp; UNI</strong>, <strong>Hardware &amp; Flags</strong>, <strong>Sensors</strong> or <strong>Edge AO/Relay Status</strong>.</p>
+            <p>The status byte is split into its bits. <strong>Hardware &amp; Flags</strong> shows battery status, heating/cooling mode, external power, node type (end node or router) and damper 1/2 calibration errors.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/smartnode_regular_update_decoder/05-table-flags.webp" data-light-src="./images/smartnode_regular_update_decoder/05-table-flags-light.webp" data-dark-width="1416" data-dark-height="544" data-light-width="1416" data-light-height="544" src="./images/smartnode_regular_update_decoder/05-table-flags.webp" width="1416" height="544" loading="lazy"
+                  alt="Decoded Parameters table filtered to Hardware and Flags, showing hvacSupplyVoltage 24.0 V and the flags status byte 1A split into battery 100%, cooling mode, external DC power, router node and no damper calibration errors">
+              </button>
+              <figcaption><strong>Hardware &amp; Flags</strong>: supply voltage and the status byte broken into individual bits.</figcaption>
+            </figure>
+            <p>In <strong>Edge AO/Relay Status</strong>, <code>relayStatusBitmap</code> shows eight relay chips (<strong>R1</strong> to <strong>R8</strong>) marked ON or OFF, next to the four analog output feedback values.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Search</h3>
+            <p>Type in <strong>🔍 Search parameter or value...</strong>. The search matches the parameter name, description, decoded value and raw hex, and works together with the selected category.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/smartnode_regular_update_decoder/06-table-sensors.webp" data-light-src="./images/smartnode_regular_update_decoder/06-table-sensors-light.webp" data-dark-width="1416" data-dark-height="668" data-light-width="1416" data-light-height="668" src="./images/smartnode_regular_update_decoder/06-table-sensors.webp" width="1416" height="668" loading="lazy"
+                  alt="Decoded Parameters table searched for sensor, listing six sensor readings decoded as humidity 45 %, CO2 650 ppm, VOC 120 ppb, occupancy 1 occupied, illuminance 320 lux and an empty NONE slot, plus the door/window sensor status closed">
+              </button>
+              <figcaption>Searching for <code>sensor</code>. Each sensor reading shows the sensor type, value with unit and the CCU port it maps to.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Change the table height</h3>
+            <p>By default the table scrolls inside a fixed box with a sticky header. Click <strong>↕️ Full Height</strong> to show all rows on the page; the button then reads <strong>📦 Sticky Viewport</strong> to switch back. The tool remembers your choice.</p>
+          </li>
+        </ol>
+        <div class="guide-tip"><p><strong>Tip:</strong> Some values are converted for you: temperatures from 1/10 °F, set temperature from 2× °F, supply voltage from deciVolts, motor speed from 1/10 RPM, and thermistors from tens of ohms. The <strong>Description / Engineering Unit</strong> column states the raw unit.</p></div>
+      </section>
+
+      <section id="exports" aria-labelledby="exports-title">
+        <h2 id="exports-title">Copying and exporting results</h2>
+        <p>The buttons in the <strong>Decoded Parameters</strong> header export <strong>all</strong> decoded fields, even if a filter or search is active.</p>
+        <div class="guide-table-wrap">
+          <table>
+            <thead><tr><th scope="col">Button</th><th scope="col">Result</th></tr></thead>
+            <tbody>
+              <tr><td><strong>📋 Copy JSON</strong></td><td>Copies JSON to the clipboard: the mode, total bytes and decode time, then each parameter with offset, size, category, raw hex, raw value, decoded value and description.</td></tr>
+              <tr><td><strong>💾 Download JSON</strong></td><td>Saves the same JSON as <code>sn_regular_update_&lt;timestamp&gt;.json</code>.</td></tr>
+              <tr><td><strong>📗 Download Excel</strong></td><td>Saves <code>sn_regular_update_&lt;timestamp&gt;.xlsx</code> with a <em>Decoded Parameters</em> sheet using the same columns as the table.</td></tr>
+              <tr><td><strong>📊 Copy Table</strong></td><td>Copies the table as CSV text, ready to paste into a spreadsheet or ticket.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>A short message at the bottom of the screen confirms each copy or download.</p>
+      </section>
+
+      <section id="struct-reference" aria-labelledby="struct-title">
+        <h2 id="struct-title">Struct Reference</h2>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Open the reference</h3>
+            <p>After a payload is decoded, a <strong>📖 Struct Reference</strong> button appears at the top right of the page header. Click it to see the packet layouts, the sensor reading format, the thermistor lookup method and the sensor type list.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/smartnode_regular_update_decoder/07-struct-reference.webp" data-light-src="./images/smartnode_regular_update_decoder/07-struct-reference-light.webp" data-dark-width="1440" data-dark-height="900" data-light-width="1440" data-light-height="900" src="./images/smartnode_regular_update_decoder/07-struct-reference.webp" width="1440" height="900" loading="lazy"
+                  alt="75F SmartNode Regular Update Protocol Reference dialog showing the 57-byte USB struct and the 54-byte over-the-air struct field by field">
+              </button>
+              <figcaption>The reference dialog lists every field with its size and unit.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Close it</h3>
+            <p>Click <strong>×</strong> in the top right corner, or click the dark area outside the dialog.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section id="tips" aria-labelledby="tips-title">
+        <h2 id="tips-title">Tips &amp; troubleshooting</h2>
+        <div class="guide-table-wrap">
+          <table>
+            <thead><tr><th scope="col">Problem</th><th scope="col">What to do</th></tr></thead>
+            <tbody>
+              <tr><td>Values look wrong and the byte count is larger than expected after pasting <code>0x22 0xE9 ...</code></td><td>The tool removes the <code>x</code> but keeps the <code>0</code> of each <code>0x</code> prefix, which shifts every byte. Remove the <code>0x</code> prefixes (for example with find and replace) and paste again.</td></tr>
+              <tr><td>Byte count badge is amber</td><td>The payload is not exactly 54 or 57 bytes. Check that you copied the whole message and nothing from the next log line. Missing fields are not shown; a field cut in half is marked <strong>(Incomplete)</strong>.</td></tr>
+              <tr><td>A row called <strong>Trailing Extra Bytes</strong> appears</td><td>There are more bytes than the selected layout needs. Remove the extra bytes, or switch the mode if the wrong layout was picked.</td></tr>
+              <tr><td>Status shows <strong>Warning: Odd hex digits (incomplete last byte)</strong></td><td>One hex digit is missing or extra. Check the start and end of the payload.</td></tr>
+              <tr><td><strong>Message Type</strong> is not <code>CM_TO_CCU_OVER_USB_SN_REGULAR_UPDATE</code></td><td>The payload may be OTA (no type byte) or a different message. Click <strong>OTA Message (54 B)</strong>, or confirm the log line is a SmartNode regular update.</td></tr>
+              <tr><td>Everything is shifted by one byte</td><td>Auto detection picked the wrong layout. Select <strong>USB Message (57 B)</strong> or <strong>OTA Message (54 B)</strong> yourself.</td></tr>
+              <tr><td>Thermistor shows an extreme value (far below 0 °F, or up to 311 °F)</td><td>The resistance is near the end of the 10 kΩ lookup table (limits −67 °F and 311 °F). This usually means an open (very high resistance) or shorted (very low resistance) input, or no sensor connected. Check the raw value and kΩ shown under the reading.</td></tr>
+              <tr><td>The <strong>📖 Struct Reference</strong> button is missing</td><td>It only appears after something has been decoded. Paste a payload first.</td></tr>
+              <tr><td>Copy buttons do nothing</td><td>Your browser may block clipboard access. Allow clipboard permission, or use <strong>💾 Download JSON</strong> / <strong>📗 Download Excel</strong> instead.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="guide-footer">
+    <p>75F Toolkit · <a href="./index.html">All user guides</a> · <a href="../smartnode_regular_update_decoder.html" target="_blank" rel="noopener">Open SmartNode Regular Update Decoder ↗</a></p>
+  </footer>
+</body>
+</html>

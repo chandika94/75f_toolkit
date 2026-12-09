@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>User Guide - 75F Toolkit - Haystack Domain Points Decoder | 75F Toolkit</title>
+  <meta name="description" content="Step-by-step guide for the 75F Toolkit Haystack Domain Points Decoder.">
+  <link rel="stylesheet" href="./guide.css">
+  <script src="./guide.js"></script>
+  <link rel="stylesheet" href="../scripts/toolkit_navigation.css">
+  <script src="./toolkit_updates.js" defer></script>
+</head>
+<body>
+  <nav class="suite-nav-bar" aria-label="75F Toolkit user guides" data-toolkit-base="../">
+    <span class="suite-nav-label">75F Guides</span>
+    <div class="suite-nav-screens">
+      <a href="./haystack_domain_points_decoder.html" class="suite-nav-link active" aria-current="page"><span aria-hidden="true">📍</span> Points Decoder</a>
+      <a href="./haystack_domain_models_comparison.html" class="suite-nav-link"><span aria-hidden="true">📊</span> Models Comparison</a>
+      <a href="./pcn_settings_decoder.html" class="suite-nav-link"><span aria-hidden="true">🔌</span> PCN, CN &amp; MSS Decoder</a>
+      <a href="./recommended_versions.html" class="suite-nav-link"><span aria-hidden="true">🚀</span> Recommended Versions</a>
+      <details class="suite-nav-more">
+        <summary aria-label="More guides" aria-expanded="false" title="More guides">•••</summary>
+        <div class="suite-nav-menu">
+          <a href="./remote_ccu_logs_analyzer.html" class="suite-nav-link"><span aria-hidden="true">🧠</span> Remote CCU Logs Analyzer</a>
+          <a href="./smartnode_regular_update_decoder.html" class="suite-nav-link"><span aria-hidden="true">🔄</span> SmartNode Decoder</a>
+          <a href="./timezone_comparison.html" class="suite-nav-link"><span aria-hidden="true">🌐</span> TZ Comparison</a>
+          <a href="./pi_loop_simulator.html" class="suite-nav-link"><span aria-hidden="true">🎛️</span> PI Loop Simulator</a>
+        </div>
+      </details>
+    </div>
+    <div class="suite-nav-actions">
+      <a href="../haystack_domain_points_decoder.html" class="suite-guide-link" target="_blank" rel="noopener">75F Tools ↗</a>
+      <button type="button" class="suite-theme-btn" id="guide-theme" title="Toggle Light/Dark Theme">Theme</button>
+    </div>
+  </nav>
+  <header class="guide-header">
+    <div class="guide-title-row">
+      <span class="guide-brand" aria-hidden="true">75F</span>
+      <div>
+        <p class="guide-kicker">75F Toolkit · User Guide</p>
+        <h1>75F Toolkit - Haystack Domain Points Decoder</h1>
+        <p class="guide-summary">Turn a 75F Haystack Domain Model (a profile, device or equip <code>.json</code>, or a Domain Modeler <code>.jar</code>) into a readable, searchable list of points with their states, ranges, BACnet IDs, tags and dependency rules. Built for CCU, field and support engineers who need to know what a point is and when it exists.</p>
+      </div>
+    </div>
+    <div class="guide-actions">
+      <a class="guide-btn primary" href="../haystack_domain_points_decoder.html" target="_blank" rel="noopener">Open Haystack Domain Points Decoder ↗</a>
+    </div>
+  </header>
+
+  <div class="guide-layout">
+    <nav class="guide-toc" aria-label="On this page">
+      <h2>On this page</h2>
+      <ol>
+        <li><a href="#overview">Overview</a></li>
+        <li><a href="#before-you-start">Before you start</a></li>
+        <li><a href="#quick-start">Quick start</a></li>
+        <li><a href="#model-overview">Read the model overview</a></li>
+        <li><a href="#find-points">Find points: search, filters and sorting</a></li>
+        <li><a href="#point-details">Point details</a></li>
+        <li><a href="#dependencies">Dependencies &amp; device links</a></li>
+        <li><a href="#bacnet">BACnet object map</a></li>
+        <li><a href="#tags-json">Model tags and formatted JSON</a></li>
+        <li><a href="#jar-archives">Work with a .jar archive</a></li>
+        <li><a href="#exports">Export and copy results</a></li>
+        <li><a href="#tips">Tips &amp; troubleshooting</a></li>
+      </ol>
+    </nav>
+
+    <main>
+      <section id="overview" aria-labelledby="overview-title">
+        <h2 id="overview-title">Overview</h2>
+        <p>A Domain Model JSON describes every point a 75F profile or device can create. It is long and hard to read by hand. This tool decodes it into a table, so you can quickly answer questions like “what are the states of this point?”, “what BACnet ID does it use?” or “why does this point only exist on some units?”.</p>
+        <ul class="guide-features">
+          <li><strong>Decoded points table</strong><br>Name, category, default value, allowed states or range, BACnet ID, configuration rule and key tags for every point.</li>
+          <li><strong>Search and filters</strong><br>Search any text and filter by category, config type, constraint, kind, equip, summary cards and quick tags.</li>
+          <li><strong>Dependencies &amp; device links</strong><br>See which config value makes a point appear, and which hardware point (relay, thermistor…) it is wired to.</li>
+          <li><strong>BACnet object map</strong><br>All BACnet objects in one list, with duplicate IDs highlighted in red.</li>
+          <li><strong>.jar archives</strong><br>Open a Domain Modeler <code>.jar</code>, switch between all its models and jump between linked models.</li>
+          <li><strong>Exports</strong><br>Excel (<code>.xlsx</code>) and CSV downloads, plus copy-to-clipboard of decoded or formatted JSON.</li>
+        </ul>
+      </section>
+
+      <section id="before-you-start" aria-labelledby="before-title">
+        <h2 id="before-title">Before you start</h2>
+        <ul>
+          <li>You need one of these:
+            <ul>
+              <li>A single Domain Model <code>.json</code> file (for example a profile, device or tuner model).</li>
+              <li>A Domain Modeler <code>.jar</code> archive. The tool reads the model files in <code>assets/75f/models/*.json</code> and the index in <code>assets/75f/versions.json</code>. A <code>.zip</code> with the same layout also works.</li>
+              <li>Or the JSON text itself, copied to the clipboard. A JSON array of several models, a plain array of points, or a single point object are also accepted.</li>
+            </ul>
+          </li>
+          <li>Use a current version of Microsoft Edge or Google Chrome. Compressed <code>.jar</code> files need the browser's built-in decompression support.</li>
+          <li>Everything runs in your browser. Files are not uploaded anywhere.</li>
+        </ul>
+        <div class="guide-note"><p><strong>Note:</strong> All screenshots in this guide use made-up sample models (“Demo FCU Profile”, “Demo Stat Device”, “Demo Building Tuners”). Your real models will show different names and counts.</p></div>
+      </section>
+
+      <section id="quick-start" aria-labelledby="quick-start-title">
+        <h2 id="quick-start-title">Quick start</h2>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Open the tool</h3>
+            <p>Open <a href="../haystack_domain_points_decoder.html" target="_blank" rel="noopener">Haystack Domain Points Decoder</a>. The <strong>JSON Input / File Upload (.json / .jar)</strong> card shows the status badge <strong>Waiting for JSON or JAR</strong>.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/haystack_domain_points_decoder/01-start.webp" data-light-src="./images/haystack_domain_points_decoder/01-start-light.webp" data-dark-width="1440" data-dark-height="900" data-light-width="1440" data-light-height="900" src="./images/haystack_domain_points_decoder/01-start.webp" width="1440" height="900" loading="lazy"
+                  alt="Empty Haystack Domain Points Decoder page with a JSON text box on the left, a Drop .json or .jar File Here area on the right and a Decode Domain Points button">
+              </button>
+              <figcaption>Start screen: paste JSON on the left, or drop or choose a file on the right.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Load your model</h3>
+            <p>Pick one way:</p>
+            <ul>
+              <li>Click <strong>Choose .json / .jar File</strong> (or anywhere in the drop area) and select the file. A file is decoded straight away.</li>
+              <li>Drag the file onto <strong>Drop .json or .jar File Here</strong>.</li>
+              <li>Paste the JSON into the text box, then click <strong>⚡ Decode Domain Points</strong> or press <kbd>Ctrl</kbd>+<kbd>Enter</kbd>.</li>
+            </ul>
+          </li>
+          <li class="guide-step">
+            <h3>Check the result</h3>
+            <p>The status badge turns green, for example <strong>Decoded 21 point(s)</strong> (or <strong>JAR: 3 model(s)</strong> for an archive). The input card collapses and the decoded workspace appears below it. Continue with <a href="#model-overview">Read the model overview</a>.</p>
+          </li>
+        </ol>
+        <div class="guide-tip"><p><strong>Tip:</strong> To see the input box again, click <strong>▼ Expand</strong> on the input card. Click <strong>🗑️ Clear</strong> to remove the input and all decoded results and start again.</p></div>
+      </section>
+
+      <section id="model-overview" aria-labelledby="model-overview-title">
+        <h2 id="model-overview-title">Read the model overview</h2>
+        <p>The top of the decoded workspace tells you which model you loaded and gives a count of each kind of point.</p>
+        <figure>
+          <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/haystack_domain_points_decoder/02-decoded.webp" data-light-src="./images/haystack_domain_points_decoder/02-decoded-light.webp" data-dark-width="1440" data-dark-height="900" data-light-width="1440" data-light-height="900" src="./images/haystack_domain_points_decoder/02-decoded.webp" width="1440" height="900" loading="lazy"
+              alt="Decoded Demo FCU Profile showing the overview card with domain name, model ID, counts and associated devices, the five view tabs, eight summary cards and the start of the points table">
+              </button>
+          <figcaption>Model overview card, view tabs and summary cards for a sample FCU profile.</figcaption>
+        </figure>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Check the overview card</h3>
+            <p>The card title shows the model name with badges for the model type (for example <strong>PROFILE</strong>), version (for example <strong>v1.2.0</strong>) and namespace. The boxes below show:</p>
+            <ul>
+              <li><strong>Domain Name</strong> and <strong>Model ID</strong> (click 📋 to copy the ID).</li>
+              <li><strong>Description</strong> and <strong>Counts</strong> (points, model tags, and nested equips when there are any).</li>
+              <li><strong>Associated Devices</strong> and <strong>Associated Tuner</strong>: the device and tuner models this profile uses. When those models are also loaded (for example from the same <code>.jar</code>), they show as 🔗 links you can click.</li>
+              <li><strong>SiteManager UI Bridge</strong>: values used by the UI, shown as badges.</li>
+            </ul>
+          </li>
+          <li class="guide-step">
+            <h3>Pick a view tab</h3>
+            <p>Five tabs sit under the overview. The number on each tab is a count:</p>
+            <ul>
+              <li><strong>📍 Decoded Points</strong>: all points (default view).</li>
+              <li><strong>🔗 Dependencies &amp; Device Links</strong>: points with a condition, a dynamic-sensor rule or a device link.</li>
+              <li><strong>📡 BACnet Object Map</strong>: points that have a BACnet ID.</li>
+              <li><strong>🔖 Model / Equip Tags</strong>: tags defined on the model itself.</li>
+              <li><strong>🧾 Formatted JSON</strong>: the source JSON, nicely indented.</li>
+            </ul>
+            <p>The tool remembers the last tab you used.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Use the summary cards</h3>
+            <p>On the <strong>Decoded Points</strong> tab, eight cards count the points: <strong>Total Points</strong>, <strong>Writable / SP</strong>, <strong>Sensors / Cur</strong>, <strong>Config / Enable</strong>, <strong>Tuners</strong>, <strong>BACnet Mapped</strong>, <strong>Device Linked</strong> and <strong>Conditional</strong>. Click a card to show only those points. Click it again (or <strong>Total Points</strong>) to show all.</p>
+            <p>If the <strong>BACnet Mapped</strong> card says <strong>ID collisions!</strong>, two or more points share the same BACnet object. See <a href="#bacnet">BACnet object map</a>.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section id="find-points" aria-labelledby="find-points-title">
+        <h2 id="find-points-title">Find points: search, filters and sorting</h2>
+        <figure>
+          <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/haystack_domain_points_decoder/03-filtered-points.webp" data-light-src="./images/haystack_domain_points_decoder/03-filtered-points-light.webp" data-dark-width="1416" data-dark-height="634" data-light-width="1416" data-light-height="634" src="./images/haystack_domain_points_decoder/03-filtered-points.webp" width="1416" height="634" loading="lazy"
+              alt="Points table filtered to Command (cmd) showing three points, each with Off/On states, a BV BACnet ID, a DEPENDENT rule on a relay association and a linked relay">
+              </button>
+          <figcaption>Points table filtered with <strong>Command (cmd)</strong>. Each row shows states, BACnet ID, the rule that creates the point and its hardware link.</figcaption>
+        </figure>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Search</h3>
+            <p>Type in the search box (<strong>Search name, domainName, description, tags, BACnet ID, states, device link...</strong>). The table updates as you type and highlights matches. Click <strong>✕</strong> in the box to clear it.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Filter</h3>
+            <p>Use the drop-down lists:</p>
+            <ul>
+              <li><strong>Category</strong>: Config / Enable, Association, Sensor, Command (cmd), Tuner, Setpoint / Writable, Status / Diagnostic.</li>
+              <li><strong>Config Type</strong>, <strong>Constraint</strong> and <strong>Kind</strong>: filled in from the values found in your model (for example BASE, DEPENDENT, NUMERIC, MULTI_STATE, Number).</li>
+              <li><strong>Equip</strong>: only shown when the model contains nested equips.</li>
+            </ul>
+            <p>Below the search box, the <strong>Quick Tag Filter</strong> shows the most common tags with counts, such as <strong>#sensor (4)</strong>. Click one to show only points with that tag. Click it again to remove it.</p>
+            <p>Click <strong>↺ Reset Filters</strong> to clear the search, filters, summary card and quick tag in one go.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Read a row</h3>
+            <ul>
+              <li><strong>Point / Domain Name</strong>: display name, <code>domainName</code> (📋 copies it) and description.</li>
+              <li><strong>Category &amp; Kind</strong>: the category badge, the data kind and the history interpolation (for example <code>COV</code>).</li>
+              <li><strong>Default &amp; Unit</strong>: default value. For state points it also shows the state name, for example <code>1 - On</code>.</li>
+              <li><strong>Value Constraint / States</strong>: <strong>NUMERIC</strong> shows the min .. max range and step; <strong>MULTI_STATE</strong> shows the states with their index numbers (click <strong>+N more</strong> to see them all).</li>
+              <li><strong>BACnet Mapping</strong>: short object name such as <code>BV:201</code> and its type. A red badge with <strong>⚠️ Dup ID</strong> means another point uses the same object.</li>
+              <li><strong>Config &amp; Dependencies</strong>: the configuration type. <strong>DEPENDENT</strong> points show the rule that creates them, for example <code>relay1Association == 2 (Cooling Stage 1)</code>. A 🔌 badge shows the linked device point, such as <code>relay1</code>.</li>
+              <li><strong>Root &amp; Key Tags</strong>: main tags, plus badges such as relay/stage number or tuner group.</li>
+            </ul>
+          </li>
+          <li class="guide-step">
+            <h3>Sort and page</h3>
+            <p>Click a column header with <strong>⇅</strong> to sort. Click again to reverse. Use <strong>Rows:</strong> (25, 50, 100 or All) and the ◀ ▶ page buttons at the bottom. The footer shows, for example, <strong>Showing 1-3 of 3 matching points (21 total)</strong>.</p>
+          </li>
+        </ol>
+        <div class="guide-tip"><p><strong>Tip:</strong> In a rule like <code>relay1Association == 2</code>, click the underlined point name to open that config point's details and see what each option number means.</p></div>
+      </section>
+
+      <section id="point-details" aria-labelledby="point-details-title">
+        <h2 id="point-details-title">Point details</h2>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Open a point</h3>
+            <p>Click <strong>🔍 Details</strong> at the end of a row. You can also click a blue <code>domainName</code> on the Dependencies or BACnet tabs.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/haystack_domain_points_decoder/04-point-details.webp" data-light-src="./images/haystack_domain_points_decoder/04-point-details-light.webp" data-dark-width="1382" data-dark-height="828" data-light-width="1382" data-light-height="828" src="./images/haystack_domain_points_decoder/04-point-details.webp" width="1382" height="828" loading="lazy"
+                  alt="Point details popup for Cooling Stage 1 showing identity and properties, a value constraint table with Off as default and On, and the configuration section with the relay1Association rule and the relay1 device link">
+              </button>
+              <figcaption>Details popup for a command point: identity, all states with the default marked, and the rule and device link.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Read the sections</h3>
+            <p>Scroll inside the popup to see:</p>
+            <ul>
+              <li><strong>Identity &amp; Properties</strong>: template ID, domain name, category, kind/unit, default value, <code>hisInterpolate</code>, BACnet mapping, <code>isGpc36</code> and equip path.</li>
+              <li><strong>Value Constraint</strong>: every state (index, value, display name, <strong>Default</strong> badge) or the min, max, step and default for numbers, plus any presentation data.</li>
+              <li><strong>Configuration, Conditions &amp; Device Link</strong>: configuration type, the full condition list, and the <strong>Device ID</strong> and <strong>Device Point Domain Name</strong> when linked.</li>
+              <li><strong>Tag Lists Summary</strong>, <strong>Detailed Haystack Tags</strong> and <strong>Raw Point JSON</strong>.</li>
+            </ul>
+          </li>
+          <li class="guide-step">
+            <h3>Copy or close</h3>
+            <p>Click <strong>📋 Copy Point JSON</strong> to copy this point's original JSON. Close with <strong>✕ Close</strong>, <strong>Done</strong>, a click outside the popup, or <kbd>Esc</kbd>.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section id="dependencies" aria-labelledby="dependencies-title">
+        <h2 id="dependencies-title">Dependencies &amp; device links</h2>
+        <p>Use this tab to explain why a point exists on one unit but not another, and which hardware terminal it uses.</p>
+        <figure>
+          <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/haystack_domain_points_decoder/05-dependencies.webp" data-light-src="./images/haystack_domain_points_decoder/05-dependencies-light.webp" data-dark-width="1416" data-dark-height="668" data-light-width="1416" data-light-height="668" src="./images/haystack_domain_points_decoder/05-dependencies.webp" width="1416" height="668" loading="lazy"
+              alt="Dependencies and Device Links tab with a Conditional Dependency Tree grouped by Relay 1 Association, Relay 2 Association and CO2 Sensor Enable, a Dynamic Sensor Triggers group, and Hardware Device Point Associations listing relay1, relay2, th1In and th2In">
+              </button>
+          <figcaption>Left: which config value creates each point. Right: which device point each profile point is tied to.</figcaption>
+        </figure>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Conditional Dependency Tree</h3>
+            <p>Points are grouped under the config point they depend on. Read a line like <strong>When == 2 (Cooling Stage 1) → Cooling Stage 1</strong> as: “the <em>Cooling Stage 1</em> point is created when <em>Relay 1 Association</em> is set to option 2, Cooling Stage 1”. The <strong>Dynamic Sensor Triggers (DYNAMIC_SENSOR)</strong> group lists points that appear when a sensor is detected, for example <code>HUMIDITY &gt; 0</code>.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Hardware Device Point Associations</h3>
+            <p>Links are grouped by <strong>Device Model ID</strong>. Each line shows the device point (for example <code>relay1</code>) ⇄ the profile point it drives or reads. If the device model is also loaded (from a <code>.jar</code>), the device point is a link that opens that point in the device model.</p>
+          </li>
+        </ol>
+        <div class="guide-tip"><p><strong>Tip:</strong> If a customer cannot find a point on a unit, check its rule here, then compare with the unit's configuration (for example the relay association setting).</p></div>
+      </section>
+
+      <section id="bacnet" aria-labelledby="bacnet-title">
+        <h2 id="bacnet-title">BACnet object map</h2>
+        <figure>
+          <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/haystack_domain_points_decoder/06-bacnet-map.webp" data-light-src="./images/haystack_domain_points_decoder/06-bacnet-map-light.webp" data-dark-width="1416" data-dark-height="723" data-light-width="1416" data-light-height="723" src="./images/haystack_domain_points_decoder/06-bacnet-map.webp" width="1416" height="723" loading="lazy"
+              alt="BACnet Object Mapping table with 13 mapped objects and a red 1 duplicate ID group badge; AI:1 appears twice with Duplicate ID status, the other rows are Unique">
+              </button>
+          <figcaption>Every BACnet object in the model. The sample has two points sharing <code>AI:1</code>, so both are marked <strong>Duplicate ID</strong>.</figcaption>
+        </figure>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Read the list</h3>
+            <p>Rows are sorted by BACnet type, then ID. Each row shows the short object name (<code>AI</code>, <code>AV</code>, <code>BV</code>, <code>MSV</code>…), <strong>bacnetType</strong>, <strong>bacnetId</strong>, the point, kind/unit and the states or range. Use this list when setting up or checking a BACnet integration.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Check for duplicates</h3>
+            <p>A red <strong>⚠️ N duplicate ID group(s)</strong> badge in the header, and <strong>Duplicate ID</strong> in the <strong>Status</strong> column, mean two or more points share the same type and ID. A BMS cannot tell them apart. Report this to the model owner. <strong>Unique</strong> means the object is fine.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Export</h3>
+            <p><strong>📄 Export BACnet CSV</strong> downloads this model's list. <strong>📡 Export All Profiles BACnet (.xlsx)</strong> downloads a workbook for every loaded model; see <a href="#exports">Export and copy results</a>.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section id="tags-json" aria-labelledby="tags-json-title">
+        <h2 id="tags-json-title">Model tags and formatted JSON</h2>
+        <ul>
+          <li><strong>🔖 Model / Equip Tags</strong> lists the tags defined on the model (not on points): <strong>Tag Name</strong>, <strong>Kind</strong>, <strong>Default Value</strong>, <strong>Value Enum</strong> (allowed values) and <strong>Scope</strong> (<strong>descriptiveTag</strong> or <strong>modelTag</strong>). Use <strong>Filter model tags...</strong> to search.</li>
+          <li><strong>🧾 Formatted JSON</strong> shows the source JSON, indented. Click <strong>📋 Copy Formatted JSON</strong> to copy it. When other models are loaded, 24-character model IDs in the JSON become links that open that model.</li>
+        </ul>
+      </section>
+
+      <section id="jar-archives" aria-labelledby="jar-archives-title">
+        <h2 id="jar-archives-title">Work with a .jar archive</h2>
+        <p>When you load a <code>.jar</code> (or paste a JSON array of several models), a model switcher bar appears above the overview card.</p>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Load the archive</h3>
+            <p>Choose or drop the <code>.jar</code>. The status badge shows <strong>JAR: N model(s)</strong> and a file pill shows the file name and size. The bar shows the archive name, the model count and <strong>versions.json loaded</strong> if the index was found. Models are listed alphabetically and the first one opens.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/haystack_domain_points_decoder/07-jar-archive.webp" data-light-src="./images/haystack_domain_points_decoder/07-jar-archive-light.webp" data-dark-width="1440" data-dark-height="900" data-light-width="1440" data-light-height="900" src="./images/haystack_domain_points_decoder/07-jar-archive.webp" width="1440" height="900" loading="lazy"
+                  alt="Archive bar for demo_domain_models.jar with 3 models, versions.json loaded badge, Back button, model filter, Models Catalog and export buttons, and model tabs EQUIP, PROFILE and DEVICE; the PROFILE tab is active and its overview shows linked device and tuner models">
+              </button>
+              <figcaption>Archive bar with one tab per model. Associated device and tuner are now 🔗 links because those models are in the same archive.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Switch models</h3>
+            <p>Click a model tab (it shows type, domain name, version and point count). Narrow the tabs with <strong>Filter models by name or ID...</strong> or <strong>Type: All</strong>. <strong>⇕ Wrap Tabs</strong> shows all tabs on several rows; <strong>⇔ Single Row</strong> switches back.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Follow links between models</h3>
+            <p>Click a 🔗 link (associated device or tuner) or a linked device point to jump to the other model. Click <strong>← Back (model name)</strong> to return to where you were.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Open the Models Catalog</h3>
+            <p>Click <strong>📑 Models Catalog</strong> to list every model in the archive with file name, type, version, point count and model ID, plus the <code>versions.json</code> entries. Click a domain name to open that model.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/haystack_domain_points_decoder/08-models-catalog.webp" data-light-src="./images/haystack_domain_points_decoder/08-models-catalog-light.webp" data-dark-width="1382" data-dark-height="685" data-light-width="1382" data-light-height="685" src="./images/haystack_domain_points_decoder/08-models-catalog.webp" width="1382" height="685" loading="lazy"
+                  alt="Models Catalog popup for demo_domain_models.jar listing three loaded model JSONs with type, version, points and model ID, and the assets/75f/versions.json entries with versions">
+              </button>
+              <figcaption>Models Catalog: all models in the archive and the <code>versions.json</code> index, with download buttons at the top.</figcaption>
+            </figure>
+          </li>
+        </ol>
+      </section>
+
+      <section id="exports" aria-labelledby="exports-title">
+        <h2 id="exports-title">Export and copy results</h2>
+        <p>Downloads are created in your browser and saved to your normal download folder.</p>
+        <div class="guide-table-wrap">
+          <table>
+            <thead><tr><th scope="col">Button</th><th scope="col">Where</th><th scope="col">What you get</th></tr></thead>
+            <tbody>
+              <tr><td><strong>📥 Export Excel (.xlsx)</strong></td><td>Overview card</td><td><code>&lt;domainName&gt;_decoded_points.xlsx</code> with 4 sheets: <strong>Decoded Points</strong> (the points currently shown by your filters), <strong>Dependencies &amp; Device Links</strong>, <strong>BACnet Object Map</strong> and <strong>Model-Equip Tags</strong>.</td></tr>
+              <tr><td><strong>📄 Export CSV</strong></td><td>Overview card</td><td><code>&lt;domainName&gt;_decoded_points.csv</code> with the points currently shown by your filters.</td></tr>
+              <tr><td><strong>🧬 Copy Decoded JSON</strong></td><td>Overview card</td><td>Copies a short decoded summary of the filtered points (states, range, BACnet, rule, tags) to the clipboard.</td></tr>
+              <tr><td><strong>📄 Export BACnet CSV</strong></td><td>BACnet Object Map tab</td><td><code>&lt;domainName&gt;_bacnet_map.csv</code> with all BACnet objects of the current model.</td></tr>
+              <tr><td><strong>📡 Export All BACnet (.xlsx)</strong> / <strong>📡 Export All Profiles BACnet (.xlsx)</strong></td><td>Archive bar / BACnet tab / Models Catalog</td><td><code>&lt;archive&gt;_bacnet_objects_all_profiles.xlsx</code>: an <strong>All BACnet Objects</strong> sheet plus one sheet per model that has BACnet objects.</td></tr>
+              <tr><td><strong>📥 Export Catalog (.xlsx)</strong> / <strong>📥 Download Models Catalog (.xlsx)</strong></td><td>Archive bar / Models Catalog</td><td><code>&lt;archive&gt;_models_catalog.xlsx</code>: a <strong>Models Catalog</strong> summary sheet plus one sheet of decoded points per model.</td></tr>
+              <tr><td><strong>📋 Copy Formatted JSON</strong></td><td>Formatted JSON tab</td><td>Copies the indented source JSON of the current model.</td></tr>
+              <tr><td><strong>📋 Copy Point JSON</strong></td><td>Point details popup</td><td>Copies one point's original JSON.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="guide-warning"><p><strong>Important:</strong> <strong>Export Excel</strong> (Decoded Points sheet), <strong>Export CSV</strong> and <strong>Copy Decoded JSON</strong> only include the points that match your current search and filters. Click <strong>↺ Reset Filters</strong> first if you want every point.</p></div>
+      </section>
+
+      <section id="tips" aria-labelledby="tips-title">
+        <h2 id="tips-title">Tips &amp; troubleshooting</h2>
+        <div class="guide-table-wrap">
+          <table>
+            <thead><tr><th scope="col">Problem</th><th scope="col">What to do</th></tr></thead>
+            <tbody>
+              <tr><td>Red message <strong>JSON Syntax Error: …</strong> and the badge says <strong>Invalid JSON</strong>.</td><td>The pasted text is not complete JSON. Copy the whole file again, including the first <code>{</code> or <code>[</code> and the last <code>}</code> or <code>]</code>. <strong>✨ Format</strong> also reports the error if the JSON is broken.</td></tr>
+              <tr><td><strong>Please paste Haystack JSON data or upload a .json / .jar file first.</strong></td><td>The text box is empty. Paste JSON or choose a file.</td></tr>
+              <tr><td><strong>Decoding Error: No Haystack domain points, equips, or tags found in this JSON.</strong></td><td>The JSON is valid but is not a Domain Model. Check that you loaded a model file (it should contain <code>points</code>, <code>equips</code> or <code>tags</code>).</td></tr>
+              <tr><td><strong>JAR Extraction Error: No .json files found inside the .jar archive.</strong></td><td>The archive does not contain model JSON files. Make sure it is the Domain Modeler <code>.jar</code> with <code>assets/75f/models/</code>.</td></tr>
+              <tr><td>Toast <strong>Loaded N models (M skipped)</strong> after opening a <code>.jar</code>.</td><td>Some JSON files in the archive could not be decoded. The rest are usable. Check the skipped files separately if you need them.</td></tr>
+              <tr><td>Error about <strong>DecompressionStream</strong>.</td><td>Your browser is too old to unpack compressed <code>.jar</code> entries. Update Edge or Chrome.</td></tr>
+              <tr><td>The table shows <strong>No matching domain points</strong>.</td><td>A search, filter, summary card or quick tag is hiding everything. Click <strong>↺ Reset Filters</strong>.</td></tr>
+              <tr><td>No model switcher bar, so no <strong>Models Catalog</strong> button.</td><td>The bar only appears for a <code>.jar</code> or a JSON array of several models. A single <code>.json</code> model has no catalog.</td></tr>
+              <tr><td>Associated device or tuner is shown as an ID, not a 🔗 link.</td><td>That model is not loaded. Load the <code>.jar</code> that contains both models to navigate between them.</td></tr>
+              <tr><td>Toast <strong>Model ID … is not in the loaded models list</strong>.</td><td>The link points to a model that is not in the current archive.</td></tr>
+              <tr><td>BACnet objects marked <strong>Duplicate ID</strong>.</td><td>Two points share the same BACnet type and ID. Note both <code>domainName</code>s and report it to the model owner.</td></tr>
+              <tr><td>Toast <strong>Copy failed</strong>, or nothing is pasted after copying.</td><td>The browser may block clipboard access. Allow clipboard access for the page, or use the Excel/CSV export instead.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="guide-footer">
+    <p>75F Toolkit · <a href="./index.html">All user guides</a> · <a href="../haystack_domain_points_decoder.html" target="_blank" rel="noopener">Open Haystack Domain Points Decoder ↗</a></p>
+  </footer>
+</body>
+</html>

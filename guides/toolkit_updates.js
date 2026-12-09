@@ -1,0 +1,512 @@
+(() => {
+function initializeToolkitNavigation() {
+  if (typeof document === 'undefined') return;
+  const more = document.querySelector('.suite-nav-more');
+  if (!more) return;
+  const summary = more.querySelector('summary');
+  const menu = more.querySelector('.suite-nav-menu');
+  const positionMenu = () => {
+    if (!more.open) return;
+    menu.style.left = '0px';
+    const bounds = menu.getBoundingClientRect();
+    menu.style.left = `${Math.max(20 - bounds.left, Math.min(0, document.documentElement.clientWidth - 20 - bounds.right))}px`;
+  };
+  more.addEventListener('pointerenter', event => {
+    if (event.pointerType !== 'touch') more.open = true;
+  });
+  more.addEventListener('pointerleave', () => {
+    if (!more.contains(document.activeElement)) more.open = false;
+  });
+  more.addEventListener('toggle', () => {
+    summary.setAttribute('aria-expanded', String(more.open));
+    positionMenu();
+  });
+  window.addEventListener('resize', positionMenu);
+  more.addEventListener('focusout', event => {
+    if (!more.contains(event.relatedTarget)) more.open = false;
+  });
+  more.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      more.open = false;
+      summary.focus();
+      event.preventDefault();
+    }
+  });
+  document.addEventListener('click', event => {
+    if (!more.contains(event.target)) more.open = false;
+  });
+}
+initializeToolkitNavigation();
+function initializeToolkitUpdates(history, orderedToolTitles) {
+  if (typeof document === 'undefined') return;
+  const nav = document.querySelector('.suite-nav-bar');
+  if (!nav || document.getElementById('toolkit-updates-trigger')) return;
+  const storageKey = '75f_toolkit_updates_seen';
+  const releaseIds = new Set(history.map(entry => entry.id));
+  const currentFile = window.location.pathname.split('/').pop();
+  const parser = new DOMParser();
+  const affectedFiles = new Set(history.flatMap(entry => entry.files));
+  const titles = new Map(orderedToolTitles
+    .filter(([file]) => affectedFiles.has(file))
+    .map(([file, markup]) => {
+      const title = parser.parseFromString(`<title>${markup}</title>`, 'text/html').title;
+      if (!title) throw new Error(`Empty HTML title for ${file}`);
+      return [file, title];
+    }));
+  let seen = new Set();
+  let storageWarning = '';
+  const create = (tag, text, className) => {
+    const element = document.createElement(tag);
+    if (text !== undefined) element.textContent = text;
+    if (className) element.className = className;
+    return element;
+  };
+  const style = create('style');
+  style.textContent = `
+    #toolkit-updates-dialog button, #toolkit-updates-filter {
+      font: inherit; font-size: .82rem; color: var(--text-primary, #f8fafc);
+      background: var(--bg-secondary, #1e293b); border: 1px solid var(--border-color, #64748b);
+      border-radius: .5rem; padding: .5rem .7rem; cursor: pointer;
+    }
+    #toolkit-updates-trigger:focus-visible, #toolkit-updates-dialog :focus-visible, .suite-nav-bar .suite-guide-link:focus-visible {
+      outline: 2px solid var(--accent-blue, #3b82f6); outline-offset: 3px;
+    }
+    #toolkit-updates-trigger .tku-new, #toolkit-updates-dialog .tku-new {
+      display: inline-block; border-radius: 1rem; padding: .1rem .45rem;
+      font-size: .72rem; color: #fff; background: #1d4ed8;
+    }
+    #toolkit-updates-trigger .tku-new { padding: 0 .4rem; font-size: 10px; line-height: 16px; }
+    #toolkit-updates-trigger .tku-new[hidden] { display: none; }
+    #toolkit-updates-dialog {
+      position: fixed; inset: 0; width: min(72rem, calc(100% - 2rem));
+      height: min(60rem, calc(100dvh - 2rem)); max-width: none; max-height: none;
+      margin: auto; padding: 1.2rem; overflow: auto;
+      border: 1px solid var(--border-color, #64748b); border-radius: .8rem;
+      background: var(--bg-card, var(--bg-secondary, #1e293b)); color: var(--text-primary, #f8fafc);
+      box-sizing: border-box; text-align: left; font-family: inherit;
+      box-shadow: 0 20px 70px #0008;
+    }
+    #toolkit-updates-dialog[open] { display: flex; flex-direction: column; }
+    #toolkit-updates-dialog > :not(#toolkit-updates-list) { flex-shrink: 0; }
+    #toolkit-updates-dialog::backdrop { background: #0009; }
+    #toolkit-updates-dialog .tku-header {
+      display: flex; align-items: center; justify-content: space-between; gap: .8rem; flex-wrap: wrap;
+    }
+    #toolkit-updates-dialog .tku-controls {
+      display: flex; align-items: center; gap: .6rem;
+    }
+    #toolkit-updates-dialog .tku-count {
+      flex: 0 1 auto; min-width: 0; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    #toolkit-updates-dialog h2 { font-size: 1.2rem; margin: 0; color: inherit; }
+    #toolkit-updates-dialog h3 { font-size: .95rem; margin: .35rem 0; color: inherit; }
+    #toolkit-updates-dialog .tku-description, #toolkit-updates-dialog time,
+    #toolkit-updates-dialog .tku-count { font-size: .8rem; color: var(--text-secondary, #cbd5e1); }
+    #toolkit-updates-dialog .tku-description { margin: .7rem 0; }
+    #toolkit-updates-dialog .tku-storage { color: var(--accent-amber, #fbbf24); font-size: .8rem; }
+    #toolkit-updates-dialog .tku-controls label {
+      flex: 0 1 auto; display: flex; align-items: center; gap: .5rem; min-width: 0; white-space: nowrap;
+    }
+    #toolkit-updates-filter { flex: 0 1 22rem; width: 22rem; min-width: 0; }
+    #toolkit-updates-filter, #toolkit-updates-mark-seen { box-sizing: border-box; min-height: 36px; }
+    #toolkit-updates-mark-seen { white-space: nowrap; margin-left: auto; flex: none; }
+    #toolkit-updates-close { min-height: 44px; }
+    #toolkit-updates-dialog button:disabled { opacity: .6; cursor: default; }
+    #toolkit-updates-list {
+      flex: 1 1 auto; min-height: min(8rem, 25dvh); overflow-y: auto; margin-top: .8rem; padding: 0 .4rem;
+    }
+    #toolkit-updates-dialog article { padding: .9rem 0; border-top: 1px solid var(--border-color, #64748b); }
+    #toolkit-updates-dialog .tku-files { display: flex; flex-wrap: wrap; gap: .4rem; margin: .5rem 0; }
+    #toolkit-updates-dialog .tku-files a { color: var(--accent-blue, #60a5fa); overflow-wrap: anywhere; font-size: .78rem; }
+    #toolkit-updates-dialog ul { padding-left: 1.25rem; margin: .5rem 0; font-size: .85rem; }
+    #toolkit-updates-dialog li { margin: .3rem 0; }
+    @media (max-width: 600px) {
+      #toolkit-updates-dialog { width: calc(100% - 1rem); height: calc(100dvh - 1rem); padding: .85rem; }
+      #toolkit-updates-dialog .tku-controls { flex-wrap: wrap; }
+      #toolkit-updates-dialog .tku-controls label { flex: 1 1 0; }
+      #toolkit-updates-filter { flex: 1 1 auto; width: auto; }
+      #toolkit-updates-dialog .tku-count { order: 3; flex-basis: 100%; white-space: normal; }
+    }
+  `;
+  document.head.appendChild(style);
+  const trigger = create('button', 'Release Notes');
+  trigger.id = 'toolkit-updates-trigger';
+  trigger.type = 'button';
+  trigger.setAttribute('aria-haspopup', 'dialog');
+  trigger.setAttribute('aria-controls', 'toolkit-updates-dialog');
+  const badge = create('span', '', 'tku-new');
+  badge.setAttribute('aria-hidden', 'true');
+  trigger.appendChild(badge);
+  (nav.querySelector('.suite-nav-actions') || nav).insertBefore(trigger, nav.querySelector('.suite-theme-btn'));
+
+  const dialog = create('dialog');
+  dialog.id = 'toolkit-updates-dialog';
+  dialog.setAttribute('aria-labelledby', 'toolkit-updates-title');
+  dialog.setAttribute('aria-describedby', 'toolkit-updates-description');
+  const header = create('div', undefined, 'tku-header');
+  const heading = create('h2', '75F Toolkit Release Notes');
+  heading.id = 'toolkit-updates-title';
+  const close = create('button', 'Close');
+  close.id = 'toolkit-updates-close';
+  close.type = 'button';
+  close.autofocus = true;
+  header.append(heading, close);
+  const description = create('p',
+    'Maintained release notes, newest first. Times are shown in your local timezone. This offline copy includes history bundled when it was published.',
+    'tku-description');
+  description.id = 'toolkit-updates-description';
+  const warning = create('p', '', 'tku-storage');
+  warning.setAttribute('role', 'status');
+  const controls = create('div', undefined, 'tku-controls');
+  const filterLabel = create('label', 'Select Tool');
+  filterLabel.htmlFor = 'toolkit-updates-filter';
+  const filter = create('select');
+  filter.id = 'toolkit-updates-filter';
+  const allOption = create('option', 'All toolkit tools');
+  allOption.value = '';
+  filter.appendChild(allOption);
+  for (const [file, title] of titles) {
+    const label = `${title}${file === currentFile ? ' (this page)' : ''}`;
+    const option = create('option', label);
+    option.value = file;
+    option.title = file;
+    option.setAttribute('aria-label', `${label} — ${file}`);
+    filter.appendChild(option);
+  }
+  filterLabel.appendChild(filter);
+  const markSeen = create('button', 'Mark all as seen');
+  markSeen.id = 'toolkit-updates-mark-seen';
+  markSeen.type = 'button';
+  const count = create('p', '', 'tku-count');
+  count.setAttribute('role', 'status');
+  controls.append(filterLabel, count, markSeen);
+  const list = create('div');
+  list.id = 'toolkit-updates-list';
+  dialog.append(header, description, warning, controls, list);
+  document.body.appendChild(dialog);
+
+  function reportStorageError(error) {
+    storageWarning = 'Seen status could not be saved or restored. Release notes are still available; browser storage may be blocked or invalid.';
+    console.warn('75F Toolkit update history: seen-state storage is unavailable or invalid.', error);
+  }
+  function loadSeen() {
+    try {
+      const saved = window.localStorage.getItem(storageKey);
+      const ids = saved === null ? [] : JSON.parse(saved);
+      if (!Array.isArray(ids) || ids.some(id => typeof id !== 'string')) throw new Error('Invalid seen-update IDs');
+      seen = new Set(ids.filter(id => releaseIds.has(id)));
+      storageWarning = '';
+    } catch (error) {
+      seen = new Set();
+      reportStorageError(error);
+    }
+  }
+  const dateFormatter = new Intl.DateTimeFormat(undefined, {
+    year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit',
+    minute: '2-digit', second: '2-digit', timeZoneName: 'shortOffset'
+  });
+  function render() {
+    const unread = history.filter(entry => !seen.has(entry.id)).length;
+    badge.textContent = `${unread} new`;
+    badge.hidden = unread === 0;
+    trigger.setAttribute('aria-label', `Release Notes, ${unread} unseen update${unread === 1 ? '' : 's'}`);
+    markSeen.disabled = unread === 0;
+    warning.textContent = storageWarning;
+    warning.hidden = !storageWarning;
+    const entries = history.filter(entry => !filter.value || entry.files.includes(filter.value));
+    count.textContent = `${entries.length} update${entries.length === 1 ? '' : 's'}${filter.value ? ` for ${titles.get(filter.value)}` : ' across the toolkit'}`;
+    list.replaceChildren();
+    for (const entry of entries) {
+      const article = create('article');
+      article.dataset.updateId = entry.id;
+      const time = create('time', dateFormatter.format(new Date(entry.timestamp)));
+      time.dateTime = entry.timestamp;
+      time.title = `Recorded timestamp: ${entry.timestamp}`;
+      const title = create('h3', entry.title);
+      article.append(time, title);
+      if (!seen.has(entry.id)) article.appendChild(create('span', 'New', 'tku-new'));
+      const links = create('div', undefined, 'tku-files');
+      links.setAttribute('aria-label', 'Affected tools');
+      for (const file of entry.files) {
+        const link = create('a', titles.get(file));
+        link.href = `${nav.dataset.toolkitBase || './'}${file}`;
+        link.title = file;
+        link.setAttribute('aria-label', `${titles.get(file)} — ${file}`);
+        if (file === currentFile) link.setAttribute('aria-current', 'page');
+        links.appendChild(link);
+      }
+      const changes = create('ul');
+      for (const change of entry.changes) changes.appendChild(create('li', change));
+      article.append(links, changes);
+      list.appendChild(article);
+    }
+    if (!entries.length) list.appendChild(create('p', 'No release notes for this HTML file in this copy.'));
+  }
+  trigger.addEventListener('click', () => {
+    loadSeen();
+    render();
+    dialog.showModal();
+  });
+  close.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => trigger.focus());
+  dialog.addEventListener('click', event => {
+    if (event.target !== dialog) return;
+    const bounds = dialog.getBoundingClientRect();
+    if (event.clientX < bounds.left || event.clientX > bounds.right ||
+      event.clientY < bounds.top || event.clientY > bounds.bottom) dialog.close();
+  });
+  filter.addEventListener('change', render);
+  markSeen.addEventListener('click', () => {
+    try {
+      const ids = history.map(entry => entry.id);
+      window.localStorage.setItem(storageKey, JSON.stringify(ids));
+      seen = new Set(ids);
+      storageWarning = '';
+    } catch (error) {
+      reportStorageError(error);
+    }
+    render();
+  });
+  window.addEventListener('storage', event => {
+    if (event.key === storageKey || event.key === null) {
+      loadSeen();
+      render();
+    }
+  });
+  loadSeen();
+  render();
+}
+initializeToolkitUpdates([
+  {
+    "id": "toolkit-user-guides-20261209",
+    "timestamp": "2026-12-09T07:18:21+05:30",
+    "title": "User guides for every toolkit tool",
+    "files": [
+      "haystack_domain_points_decoder.html",
+      "haystack_domain_models_comparison.html",
+      "remote_ccu_logs_analyzer.html",
+      "smartnode_regular_update_decoder.html",
+      "pcn_settings_decoder.html",
+      "timezone_comparison.html",
+      "recommended_versions.html",
+      "pi_loop_simulator.html"
+    ],
+    "changes": [
+      "Add a User Guide button to every tool that opens a step-by-step guide with screenshots in a new tab.",
+      "Add a user guides index page and matching sticky tool/guide navigation with four pinned screens, an active fifth screen, a left-aligned overflow menu and right-aligned controls.",
+      "Match screenshots to the selected light or dark theme and zoom images at original size in a dismissible in-page viewer."
+    ]
+  },
+  {
+    "id": "a406811",
+    "timestamp": "2026-12-08T22:44:44+05:30",
+    "title": "Release Notes across toolkit tools",
+    "files": [
+      "haystack_domain_points_decoder.html",
+      "haystack_domain_models_comparison.html",
+      "remote_ccu_logs_analyzer.html",
+      "smartnode_regular_update_decoder.html",
+      "pcn_settings_decoder.html",
+      "timezone_comparison.html",
+      "recommended_versions.html",
+      "pi_loop_simulator.html"
+    ],
+    "changes": [
+      "Add an offline Release Notes window to every toolkit page with timestamps and simplified Git history, excluding navigation-only changes.",
+      "Show each HTML page's title in the tool filter and affected-tool links, keeping original filenames as link targets and tooltips.",
+      "Filter history by tool and mark updates as seen. Embed the history and window in each HTML file so standalone copies work offline."
+    ]
+  },
+  {
+    "id": "b7fb11d",
+    "timestamp": "2026-12-08T21:04:21+05:30",
+    "title": "MyStat Split decoding and equipment model details",
+    "files": [
+      "pcn_settings_decoder.html"
+    ],
+    "changes": [
+      "Identify MSS devices from explicit log evidence, show paired equipment models and versions, and map dynamic external-equipment register layouts.",
+      "Support local ZIP/7z uploads with embedded archive extraction, visible filenames, source isolation and separate protocol counts."
+    ]
+  },
+  {
+    "id": "53a1416",
+    "timestamp": "2026-12-07T20:31:16+05:30",
+    "title": "Device lifecycle and Connect communication health",
+    "files": [
+      "pcn_settings_decoder.html"
+    ],
+    "changes": [
+      "Track sequence and firmware OTA activity, reboot evidence, equipment changes and independent Connect polling coverage.",
+      "Expose explicit communication-lock timeouts and responses without captured matching requests. Improve scan counts and replacement uploads."
+    ]
+  },
+  {
+    "id": "1e131f9",
+    "timestamp": "2026-12-07T13:18:13+05:30",
+    "title": "Distinguish PCN module writes from Connect Nodes",
+    "files": [
+      "pcn_settings_decoder.html"
+    ],
+    "changes": [
+      "Use explicit logged reference chains to distinguish PCN Connect Module writes from direct Connect Node traffic.",
+      "Compare register values with previous valid transactions and add a Changed only filter."
+    ]
+  },
+  {
+    "id": "a4eac28",
+    "timestamp": "2026-12-07T03:50:33+05:30",
+    "title": "PI Loop Simulator",
+    "files": [
+      "pi_loop_simulator.html"
+    ],
+    "changes": [
+      "Introduce the standalone CCU, CM4, SmartNode and Commonv1 PI simulator with interactive stepping, simulation, log replay and exports."
+    ]
+  },
+  {
+    "id": "2913ef7",
+    "timestamp": "2026-12-07T03:50:00+05:30",
+    "title": "Connect Modbus RTU decoding",
+    "files": [
+      "pcn_settings_decoder.html"
+    ],
+    "changes": [
+      "Add all 13 Connect Modbus operations, request/response correlation and shared chart time-window controls."
+    ]
+  },
+  {
+    "id": "55c37c5",
+    "timestamp": "2026-12-07T01:43:42+05:30",
+    "title": "Portal token bridge and per-environment tokens",
+    "files": [
+      "recommended_versions.html"
+    ],
+    "changes": [
+      "Simplify portal bridge setup, provide the downloadable extension package and keep token handling separate for each environment."
+    ]
+  },
+  {
+    "id": "8b6a45b",
+    "timestamp": "2026-12-07T01:23:59+05:30",
+    "title": "PCN Settings & Modbus Decoder",
+    "files": [
+      "pcn_settings_decoder.html"
+    ],
+    "changes": [
+      "Introduce the standalone decoder for PCN settings, diagnostics, regular-update and write-register messages from logs, byte arrays or hex.",
+      "Reconstruct per-device settings history, correlate Modbus registers, chart telemetry and export JSON, CSV and Excel reports."
+    ]
+  },
+  {
+    "id": "0d72f25",
+    "timestamp": "2026-12-07T01:11:37+05:30",
+    "title": "Automatic portal token bridge",
+    "files": [
+      "recommended_versions.html"
+    ],
+    "changes": [
+      "Add an optional Chrome/Edge extension that reads bearer tokens from open 75F Prod, Carrier and Airoverse portal tabs.",
+      "Show bridge status, automatic and manual token sync, per-environment portal links and normalized pasted tokens."
+    ]
+  },
+  {
+    "id": "6d9aeb1",
+    "timestamp": "2026-12-06T21:15:12+05:30",
+    "title": "Recommended Versions & Artifact Explorer",
+    "files": [
+      "recommended_versions.html"
+    ],
+    "changes": [
+      "Introduce the explorer to decode bearer JWTs and compare RECOMMENDED artifact and CCU bundle versions across 75F Prod, Carrier and Airoverse.",
+      "Add release-note viewing and CSV, Excel and Markdown exports."
+    ]
+  },
+  {
+    "id": "caf80e9",
+    "timestamp": "2026-12-03T21:06:13+05:30",
+    "title": "Timezone Comparison & UTC Offset Analyzer",
+    "files": [
+      "timezone_comparison.html"
+    ],
+    "changes": [
+      "Introduce the standalone tool for city, state, country and IANA timezone lookup with a region catalog.",
+      "Compare baseline and target timezone lists with live clocks, UTC offsets, DST schedules and Excel/CSV export."
+    ]
+  },
+  {
+    "id": "0dfd6e0",
+    "timestamp": "2026-12-01T17:36:51+05:30",
+    "title": "BACnet diffs, point matching and upload-first startup",
+    "files": [
+      "haystack_domain_models_comparison.html",
+      "haystack_domain_points_decoder.html",
+      "remote_ccu_logs_analyzer.html",
+      "smartnode_regular_update_decoder.html"
+    ],
+    "changes": [
+      "Models Comparison: add BACnet Points Diff and Consolidated Summary views with exports, and match points by domainName, ID or domainPointId.",
+      "All listed pages: remove embedded sample data, start on the upload screen, auto-collapse inputs after loading and persist UI preferences."
+    ]
+  },
+  {
+    "id": "cb72049",
+    "timestamp": "2026-11-30T18:58:52+05:30",
+    "title": "Tag scope filtering in model diffs",
+    "files": [
+      "haystack_domain_models_comparison.html"
+    ],
+    "changes": [
+      "Add Root Tags, Tag Names and Both scope controls to the model diff details, with a persisted preference.",
+      "Hide points with no remaining changes after filtering."
+    ]
+  },
+  {
+    "id": "b4d9b53",
+    "timestamp": "2026-11-30T18:48:43+05:30",
+    "title": "Initial toolkit tools",
+    "files": [
+      "haystack_domain_models_comparison.html",
+      "haystack_domain_points_decoder.html",
+      "remote_ccu_logs_analyzer.html",
+      "smartnode_regular_update_decoder.html"
+    ],
+    "changes": [
+      "Introduce standalone browser tools to compare Haystack domain models, decode Haystack domain points, analyze remote CCU logs and decode SmartNode regular updates."
+    ]
+  }
+], [
+  [
+    "haystack_domain_points_decoder.html",
+    "75F Toolkit - Haystack Domain Points Decoder"
+  ],
+  [
+    "haystack_domain_models_comparison.html",
+    "75F Toolkit - Haystack Domain Models Comparison"
+  ],
+  [
+    "pcn_settings_decoder.html",
+    "75F Toolkit - PCN, CN &amp; MSS Decoder"
+  ],
+  [
+    "recommended_versions.html",
+    "75F Toolkit - Recommended Versions &amp; Artifact Explorer"
+  ],
+  [
+    "remote_ccu_logs_analyzer.html",
+    "75F Toolkit - Remote CCU Logs Analyzer"
+  ],
+  [
+    "smartnode_regular_update_decoder.html",
+    "75F Toolkit - SmartNode Regular Update Decoder"
+  ],
+  [
+    "timezone_comparison.html",
+    "75F Toolkit - Timezone Comparison &amp; UTC Offset Analyzer"
+  ],
+  [
+    "pi_loop_simulator.html",
+    "75F Toolkit - PI Loop Simulator"
+  ]
+]);
+})();

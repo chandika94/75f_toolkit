@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>User Guide - Haystack Domain Models Comparison | 75F Toolkit</title>
+  <meta name="description" content="Step-by-step guide for the 75F Toolkit Haystack Domain Models Comparison.">
+  <link rel="stylesheet" href="./guide.css">
+  <script src="./guide.js"></script>
+  <link rel="stylesheet" href="../scripts/toolkit_navigation.css">
+  <script src="./toolkit_updates.js" defer></script>
+</head>
+<body>
+  <nav class="suite-nav-bar" aria-label="75F Toolkit user guides" data-toolkit-base="../">
+    <span class="suite-nav-label">75F Guides</span>
+    <div class="suite-nav-screens">
+      <a href="./haystack_domain_points_decoder.html" class="suite-nav-link"><span aria-hidden="true">📍</span> Points Decoder</a>
+      <a href="./haystack_domain_models_comparison.html" class="suite-nav-link active" aria-current="page"><span aria-hidden="true">📊</span> Models Comparison</a>
+      <a href="./pcn_settings_decoder.html" class="suite-nav-link"><span aria-hidden="true">🔌</span> PCN, CN &amp; MSS Decoder</a>
+      <a href="./recommended_versions.html" class="suite-nav-link"><span aria-hidden="true">🚀</span> Recommended Versions</a>
+      <details class="suite-nav-more">
+        <summary aria-label="More guides" aria-expanded="false" title="More guides">•••</summary>
+        <div class="suite-nav-menu">
+          <a href="./remote_ccu_logs_analyzer.html" class="suite-nav-link"><span aria-hidden="true">🧠</span> Remote CCU Logs Analyzer</a>
+          <a href="./smartnode_regular_update_decoder.html" class="suite-nav-link"><span aria-hidden="true">🔄</span> SmartNode Decoder</a>
+          <a href="./timezone_comparison.html" class="suite-nav-link"><span aria-hidden="true">🌐</span> TZ Comparison</a>
+          <a href="./pi_loop_simulator.html" class="suite-nav-link"><span aria-hidden="true">🎛️</span> PI Loop Simulator</a>
+        </div>
+      </details>
+    </div>
+    <div class="suite-nav-actions">
+      <a href="../haystack_domain_models_comparison.html" class="suite-guide-link" target="_blank" rel="noopener">75F Tools ↗</a>
+      <button type="button" class="suite-theme-btn" id="guide-theme" title="Toggle Light/Dark Theme">Theme</button>
+    </div>
+  </nav>
+  <header class="guide-header">
+    <div class="guide-title-row">
+      <span class="guide-brand" aria-hidden="true">75F</span>
+      <div>
+        <p class="guide-kicker">75F Toolkit · User Guide</p>
+        <h1>Haystack Domain Models Comparison</h1>
+        <p class="guide-summary">Compare two versions of 75F domain models (File A and File B) and see exactly which models, points, tags and BACnet mappings were added, removed or changed. Built for engineers who review model releases or check what changed between two builds.</p>
+      </div>
+    </div>
+    <div class="guide-actions">
+      <a class="guide-btn primary" href="../haystack_domain_models_comparison.html" target="_blank" rel="noopener">Open Haystack Domain Models Comparison ↗</a>
+    </div>
+  </header>
+
+  <div class="guide-layout">
+    <nav class="guide-toc" aria-label="On this page">
+      <h2>On this page</h2>
+      <ol>
+        <li><a href="#overview">Overview</a></li>
+        <li><a href="#before-you-start">Before you start</a></li>
+        <li><a href="#quick-start">Quick start</a></li>
+        <li><a href="#load-files">Load File A and File B</a></li>
+        <li><a href="#model-diff">Read the Model Diff table</a></li>
+        <li><a href="#comparison-settings">Comparison settings</a></li>
+        <li><a href="#model-details">Model Delta Details</a></li>
+        <li><a href="#bacnet-diff">BACnet Points Diff</a></li>
+        <li><a href="#export">Export and share results</a></li>
+        <li><a href="#tips">Tips &amp; troubleshooting</a></li>
+      </ol>
+    </nav>
+
+    <main>
+      <section id="overview" aria-labelledby="overview-title">
+        <h2 id="overview-title">Overview</h2>
+        <p>Domain models describe each 75F equipment profile: its model ID, version, tags and points (including BACnet object IDs and types). When a new model build is released, this tool tells you what is different from the previous one. File A is the <strong>baseline</strong> (usually the older build). File B is the <strong>target</strong> (usually the newer build).</p>
+        <ul class="guide-features">
+          <li><strong>Model-level delta</strong><br>Every model gets a status: <strong>MODIFIED</strong>, <strong>ADDED</strong>, <strong>REMOVED</strong> or <strong>UNCHANGED</strong>, with a short summary of what changed.</li>
+          <li><strong>Deep point and tag diff</strong><br>See added, removed and changed points, field by field: unit, default value, tags, constraints, BACnet ID and type.</li>
+          <li><strong>BACnet focus</strong><br>A separate tab lists only the points that carry a BACnet mapping, with a consolidated per-model summary.</li>
+          <li><strong>Filters and search</strong><br>Status chips, a global search box and per-column filters narrow long lists quickly.</li>
+          <li><strong>Exports</strong><br>Colour-coded Excel (.xlsx) workbooks and CSV files for reviews, tickets and release notes.</li>
+        </ul>
+      </section>
+
+      <section id="before-you-start" aria-labelledby="before-title">
+        <h2 id="before-title">Before you start</h2>
+        <ul>
+          <li>You need two sets of domain models, one for each side. Each side accepts any of these:
+            <ul>
+              <li>A model <code>.jar</code> (or <code>.zip</code>) archive. The tool reads the JSON files inside it, such as <code>assets/75f/models/*.json</code> and <code>assets/75f/versions.json</code>.</li>
+              <li>A <code>.json</code> file: a single full model, an array of models, or a <code>versions.json</code>-style map of <code>domainName → { id, version }</code>.</li>
+              <li>JSON pasted straight into the text box.</li>
+            </ul>
+          </li>
+          <li>For point, tag and BACnet differences, both sides need <strong>full models</strong> (models that contain a <code>points</code> list). A <code>versions.json</code> map on its own only gives you ID and version changes.</li>
+          <li>The tool runs entirely in your browser. Files are read locally and are not uploaded anywhere.</li>
+          <li>The tool remembers some of your choices in this browser (for example the comparison options, the active tab and the theme).</li>
+        </ul>
+      </section>
+
+      <section id="quick-start" aria-labelledby="quick-start-title">
+        <h2 id="quick-start-title">Quick start</h2>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Open the tool</h3>
+            <p>Open <a href="../haystack_domain_models_comparison.html" target="_blank" rel="noopener">Haystack Domain Models Comparison</a>. You will see two panes: <strong>File A – Baseline JSON / JAR</strong> on the left and <strong>File B – Target JSON / JAR</strong> on the right.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/haystack_domain_models_comparison/01-start.webp" data-light-src="./images/haystack_domain_models_comparison/01-start-light.webp" data-dark-width="1440" data-dark-height="900" data-light-width="1440" data-light-height="900" src="./images/haystack_domain_models_comparison/01-start.webp" width="1440" height="900" loading="lazy"
+                  alt="Empty Models Comparison page with File A Baseline and File B Target input panes, Upload JSON/JAR buttons, Compare Models and Swap A &amp; B buttons">
+              </button>
+              <figcaption>The start screen. Each pane has an <strong>📂 Upload JSON/JAR</strong> button and a text box for pasted JSON.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Load the baseline into File A</h3>
+            <p>Click <strong>📂 Upload JSON/JAR</strong> in the <strong>File A</strong> pane and pick the older model file. You can also drag the file onto the pane.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Load the target into File B</h3>
+            <p>Do the same in the <strong>File B</strong> pane with the newer file. With <strong>Auto-compare on change</strong> ticked (the default), the comparison runs straight away. Otherwise click <strong>⚡ Compare Models</strong>.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Review the changes</h3>
+            <p>The input card collapses and the <strong>Model Diff</strong> tab opens. Click the <strong>Changes</strong> chip to hide unchanged models, then click <strong>🔍 N Diffs</strong> on any row to see the details.</p>
+          </li>
+        </ol>
+        <div class="guide-tip"><p><strong>Tip:</strong> Put the older build in File A and the newer build in File B. “Added” then means “new in the newer build”. If you load them the wrong way round, click <strong>⇄ Swap A &amp; B</strong>.</p></div>
+      </section>
+
+      <section id="load-files" aria-labelledby="load-files-title">
+        <h2 id="load-files-title">Load File A and File B</h2>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Choose how to load each side</h3>
+            <p>Each pane accepts an upload, a drag-and-drop, or pasted JSON. The pane buttons are:</p>
+            <ul>
+              <li><strong>📂 Upload JSON/JAR</strong> – pick a <code>.json</code>, <code>.jar</code> or <code>.zip</code> file.</li>
+              <li><strong>✨</strong> – pretty-print (format) the JSON in the box.</li>
+              <li><strong>🗑️</strong> – clear that side.</li>
+            </ul>
+          </li>
+          <li class="guide-step">
+            <h3>Check the status lines</h3>
+            <p>After loading, a pill next to the pane title shows the source (for example <strong>JSON: file name</strong> or <strong>JAR: 6 models</strong>). The green line under the box confirms how many models were read and how many are full models. The card header also shows a file pill for each side and a status badge such as <strong>✓ Compared 7 model IDs (5 changes)</strong>.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/haystack_domain_models_comparison/02-files-loaded.webp" data-light-src="./images/haystack_domain_models_comparison/02-files-loaded-light.webp" data-dark-width="1416" data-dark-height="446" data-light-width="1416" data-light-height="446" src="./images/haystack_domain_models_comparison/02-files-loaded.webp" width="1416" height="446" loading="lazy"
+                  alt="Input card with a JSON file loaded in File A showing 6 models loaded (6 full models) and a JAR loaded in File B showing JAR: 6 models (6 full schemas)">
+              </button>
+              <figcaption>File A loaded from a JSON file and File B from a JAR. For a JAR, the box shows a preview of its <code>versions.json</code> (or a model summary), not the full contents.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Show or hide the inputs</h3>
+            <p>Use <strong>▲ Collapse Input</strong> / <strong>▼ Expand Input</strong> in the card header to give the results more room or to change a file.</p>
+          </li>
+        </ol>
+        <div class="guide-note"><p><strong>Note:</strong> If you type or paste into a box while <strong>Auto-compare on change</strong> is ticked, the comparison re-runs automatically after a short pause. Untick it if you want to edit freely and press <strong>⚡ Compare Models</strong> yourself.</p></div>
+      </section>
+
+      <section id="model-diff" aria-labelledby="model-diff-title">
+        <h2 id="model-diff-title">Read the Model Diff table</h2>
+        <p>The <strong>⚖️ Model Diff</strong> tab lists one row per model. The badge on the tab shows changed models / total models (for example <strong>5 / 7</strong>).</p>
+        <figure>
+          <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/haystack_domain_models_comparison/03-model-diff.webp" data-light-src="./images/haystack_domain_models_comparison/03-model-diff-light.webp" data-dark-width="1416" data-dark-height="1000" data-light-width="1416" data-light-height="1000" src="./images/haystack_domain_models_comparison/03-model-diff.webp" width="1416" height="1000" loading="lazy"
+              alt="Model Diff tab with comparison settings, summary cards (7 total, 3 modified, 1 added, 1 removed, 2 unchanged) and the diff table with Delta Status and Delta Summary columns">
+              </button>
+          <figcaption>Summary cards at the top, then the diff table. Each row shows File A and File B side by side.</figcaption>
+        </figure>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Start with the summary cards</h3>
+            <p><strong>Total Model IDs</strong>, <strong>Modified</strong>, <strong>Added in B</strong>, <strong>Removed in B</strong> and <strong>Unchanged</strong> count the models. Click a card to show only that status.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Understand the columns</h3>
+            <div class="guide-table-wrap">
+              <table>
+                <thead><tr><th scope="col">Column</th><th scope="col">What it means</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>sourceModel (ID)</strong></td><td>The model ID used to match File A with File B. Use the 📋 icon to copy it.</td></tr>
+                  <tr><td><strong>Delta Status</strong></td><td><strong>MODIFIED</strong> – in both files but something differs. <strong>ADDED</strong> – only in File B. <strong>REMOVED</strong> – only in File A. <strong>UNCHANGED</strong> – identical.</td></tr>
+                  <tr><td><strong>File A (Baseline)</strong> / <strong>File B (Target / Comparison)</strong></td><td>The domain name and version on each side. Changed values in File B are highlighted.</td></tr>
+                  <tr><td><strong>Delta Summary</strong></td><td>A short list of what changed: version, domain name, point counts (<code>+added</code>, <code>-removed</code>, <code>~modified</code>), BACnet changes, model tags and metadata fields.</td></tr>
+                  <tr><td><strong>Inspect</strong></td><td><strong>🔍 N Diffs</strong> (or <strong>🔍 View</strong>) opens the <a href="#model-details">Model Delta Details</a> window for that model.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </li>
+          <li class="guide-step">
+            <h3>Narrow the list</h3>
+            <p>Use the status chips <strong>All</strong>, <strong>Changes</strong>, <strong>Modified</strong>, <strong>+ Added</strong>, <strong>- Removed</strong> and <strong>Unchanged</strong>. Type in <strong>Search diff…</strong> to match model ID, domain name, version or summary text. The row of boxes under the column headers filters a single column. Click a column header to sort. When a filter is active, <strong>↺ Reset Filters</strong> clears them all.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/haystack_domain_models_comparison/04-changes-only.webp" data-light-src="./images/haystack_domain_models_comparison/04-changes-only-light.webp" data-dark-width="1416" data-dark-height="700" data-light-width="1416" data-light-height="700" src="./images/haystack_domain_models_comparison/04-changes-only.webp" width="1416" height="700" loading="lazy"
+                  alt="Diff table filtered with the Changes (5) chip, showing modified, added and removed models and the Reset Filters button">
+              </button>
+              <figcaption>The <strong>Changes</strong> chip hides unchanged models. Here a renamed domain (<code>bypassDamper → bypassDamperModule</code>) shows as MODIFIED because the model ID is the same.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Adjust the table view</h3>
+            <p><strong>↕️ Full Height</strong> switches between a scrolling table with a sticky header and a full-length table. <strong>Per page</strong> at the bottom sets 25, 50, 100 or All rows.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section id="comparison-settings" aria-labelledby="settings-title">
+        <h2 id="settings-title">Comparison settings</h2>
+        <p>The settings bar above the summary cards controls how models and points are matched. Changing a setting updates the results straight away.</p>
+        <div class="guide-table-wrap">
+          <table>
+            <thead><tr><th scope="col">Setting</th><th scope="col">Options</th><th scope="col">When to use</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Compare By</strong></td><td><strong>sourceModel (ID)</strong> (default) or <strong>domainName</strong></td><td>Keep the default to match models by ID, so domain renames and version bumps show as MODIFIED. Choose <strong>domainName</strong> to treat the domain name as the key; a model whose ID changed then shows as “Model ID updated”, and a renamed domain shows as one REMOVED and one ADDED row.</td></tr>
+              <tr><td><strong>Points By</strong></td><td><strong>domainName</strong> (default), <strong>Point ID (id)</strong>, <strong>domainPointId</strong></td><td>Decides how points inside a model are paired. Try <strong>Point ID (id)</strong> or <strong>domainPointId</strong> when point domain names were renamed, or to find duplicate IDs.</td></tr>
+              <tr><td><strong>Detail View</strong></td><td><strong>Complete Data</strong> or <strong>Changes Only</strong></td><td><strong>Complete Data</strong> shows full values with changes highlighted. <strong>Changes Only</strong> shows just the added, removed or modified items inside each changed field. This also affects Excel exports.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="guide-warning"><p><strong>Important:</strong> If you choose <strong>Points By: domainPointId</strong> and a file’s points have no <code>domainPointId</code>, the point diff cannot be built. Affected models show status <strong>N/A</strong> with the message “Diff can't be generated since matching criteria (domainPointId) is not present…”. Switch back to <strong>domainName</strong> or <strong>Point ID (id)</strong>.</p></div>
+      </section>
+
+      <section id="model-details" aria-labelledby="model-details-title">
+        <h2 id="model-details-title">Model Delta Details</h2>
+        <p>Click <strong>🔍 N Diffs</strong> in the <strong>Inspect</strong> column (or <strong>🔍 Full Model</strong> on the BACnet tab) to open the details window for one model.</p>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Read the sections from top to bottom</h3>
+            <ul>
+              <li><strong>Model Overview (File A vs File B)</strong> – domain, version, model ID, point count and BACnet point count for each file. Old values are red, new values are green.</li>
+              <li><strong>Model Metadata Changes</strong> – model-level fields such as name, description, model type and associated devices.</li>
+              <li><strong>📡 BACnet Points Delta</strong> – points with a BACnet mapping that changed, with the old and new BACnet object (for example <code>AV:1003 → AV:1013</code>).</li>
+              <li><strong>Duplicate Point …</strong> – only shown when the same point key appears more than once in a file.</li>
+              <li><strong>Point-Level Delta</strong> – every added, removed or modified point, one line per changed field.</li>
+              <li><strong>Model-Level Tag Changes</strong> – tags added, removed or changed on the model itself.</li>
+            </ul>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/haystack_domain_models_comparison/05-model-delta-details.webp" data-light-src="./images/haystack_domain_models_comparison/05-model-delta-details-light.webp" data-dark-width="1382" data-dark-height="1288" data-light-width="1382" data-light-height="1288" src="./images/haystack_domain_models_comparison/05-model-delta-details.webp" width="1382" height="1288" loading="lazy"
+                  alt="Model Delta Details window for vavReheatNoFan showing Model Overview, Model Metadata Changes, BACnet Points Delta with ID change, attribute change, removed and added points, and Point-Level Delta">
+              </button>
+              <figcaption>Details for one model in <strong>Complete Data</strong> mode. Highlight legend at the bottom: green = added, red = removed, amber = modified.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Focus on what changed</h3>
+            <p>Use the controls in the window header:</p>
+            <ul>
+              <li><strong>Points By</strong> – the same point matching options as the main settings bar.</li>
+              <li><strong>Display</strong> – <strong>📄 Complete Data</strong> or <strong>✨ Changes Only</strong>. In Changes Only, long tag lists collapse to just the new or removed tags (for example “4 unchanged + zone”).</li>
+              <li><strong>Tags</strong> – compare <strong>Root Tags</strong>, <strong>Tag Names</strong> or <strong>Both</strong> at point level. Points whose only change is in the hidden tag field drop out of the list.</li>
+              <li>Click a section title to collapse or expand it, or use <strong>⊞ Expand All</strong> / <strong>⊟ Collapse All</strong>. The window remembers which sections you collapsed.</li>
+            </ul>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/haystack_domain_models_comparison/06-modal-changes-only.webp" data-light-src="./images/haystack_domain_models_comparison/06-modal-changes-only-light.webp" data-dark-width="1382" data-dark-height="916" data-light-width="1382" data-light-height="916" src="./images/haystack_domain_models_comparison/06-modal-changes-only.webp" width="1382" height="916" loading="lazy"
+                  alt="Model Delta Details in Changes Only display with overview, metadata and BACnet sections collapsed, showing Point-Level Delta and a Model-Level Tag Changes row for an added reheat tag">
+              </button>
+              <figcaption><strong>Changes Only</strong> with the top three sections collapsed. The point and model tag changes are easier to scan.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Close the window</h3>
+            <p>Click <strong>Done</strong>, <strong>✕ Close</strong> or the dark area outside the window. <strong>↑ Top</strong> scrolls back to the overview.</p>
+          </li>
+        </ol>
+        <div class="guide-note"><p><strong>Note:</strong> If either side was loaded from a <code>versions.json</code>-style map (no points), the window only shows a <strong>Version Summary Delta</strong>. Load full models on both sides to see point and tag changes.</p></div>
+      </section>
+
+      <section id="bacnet-diff" aria-labelledby="bacnet-diff-title">
+        <h2 id="bacnet-diff-title">BACnet Points Diff</h2>
+        <p>Open the <strong>📡 BACnet Points Diff &amp; Consolidated Summary</strong> tab to see only points that have a BACnet ID or type in either file. This is the quickest way to check whether a release will affect BACnet integrations. The badge on the tab shows the total number of BACnet point differences.</p>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Read the BACnet summary cards</h3>
+            <p><strong>Models w/ BACnet Diff</strong>, <strong>Total BACnet Point Diffs</strong>, <strong>+ Added / Newly Mapped</strong>, <strong>- Removed / Unmapped</strong>, <strong>~ ID / Type Changed</strong> and <strong>~ Point Attrs Changed</strong>. ID / Type and removed changes are the ones most likely to break an integration.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Review changes per model</h3>
+            <p>The <strong>🧩 Per-Model BACnet Diff</strong> view shows one card per model. Each row gives a <strong>Diff Category</strong>:</p>
+            <ul>
+              <li><strong>Point Added (BACnet)</strong> / <strong>Point Removed (BACnet)</strong> – the whole point is new or gone.</li>
+              <li><strong>BACnet Mapping Added</strong> / <strong>BACnet Mapping Removed</strong> – the point exists in both files but only one has a BACnet ID/type.</li>
+              <li><strong>BACnet ID Changed</strong>, <strong>BACnet Type Changed</strong>, <strong>BACnet ID &amp; Type Changed</strong> – the BACnet object changed.</li>
+              <li><strong>Point Attrs Changed</strong> – BACnet object is the same, but other fields (unit, default value, tags…) changed.</li>
+            </ul>
+            <p>Click a card header to collapse it, or use <strong>⊞ Expand All</strong> / <strong>⊟ Collapse All</strong>. <strong>🔍 Full Model</strong> opens the Model Delta Details window.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/haystack_domain_models_comparison/07-bacnet-per-model.webp" data-light-src="./images/haystack_domain_models_comparison/07-bacnet-per-model-light.webp" data-dark-width="1416" data-dark-height="978" data-light-width="1416" data-light-height="978" src="./images/haystack_domain_models_comparison/07-bacnet-per-model.webp" width="1416" height="978" loading="lazy"
+                  alt="BACnet Points Diff tab with summary cards and Per-Model BACnet Diff cards for vavReheatNoFan and hyperstatCpu showing BACnet ID changed, type changed, mapping added and attribute changes">
+              </button>
+              <figcaption>Per-model view. Example: <code>Fan Mode</code> changed type from AnalogValue to MultiStateValue (<code>AV:2001 → MSV:2001</code>).</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Get a one-line-per-model summary</h3>
+            <p>Click <strong>📋 Consolidated Summary Sheet</strong>. Each row shows the model’s status, versions, BACnet point counts in A and B, counts per change type, and short <strong>BACnet Highlights</strong>. A <strong>TOTAL</strong> row sums the columns. Tick <strong>Include models with 0 BACnet diffs</strong> to list every model that has BACnet points.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/haystack_domain_models_comparison/08-bacnet-summary.webp" data-light-src="./images/haystack_domain_models_comparison/08-bacnet-summary-light.webp" data-dark-width="1416" data-dark-height="693" data-light-width="1416" data-light-height="693" src="./images/haystack_domain_models_comparison/08-bacnet-summary.webp" width="1416" height="693" loading="lazy"
+                  alt="Consolidated Summary Sheet table listing four models with BACnet point counts, added, removed, ID/Type and attribute change counts, highlights and a TOTAL row">
+              </button>
+              <figcaption>The consolidated summary is a good starting point for release notes.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>See every BACnet change in one list</h3>
+            <p>Click <strong>📡 All BACnet Points Diff</strong> for a flat table of all BACnet point changes across models.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/haystack_domain_models_comparison/09-bacnet-all-points.webp" data-light-src="./images/haystack_domain_models_comparison/09-bacnet-all-points-light.webp" data-dark-width="1416" data-dark-height="841" data-light-width="1416" data-light-height="841" src="./images/haystack_domain_models_comparison/09-bacnet-all-points.webp" width="1416" height="841" loading="lazy"
+                  alt="All BACnet Points Diff flat table with model domain name, status, diff category, point name, File A BACnet, File B BACnet and field changes">
+              </button>
+              <figcaption>Flat list of all BACnet point differences with old and new BACnet objects.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Filter the BACnet views</h3>
+            <p><strong>BACnet Scope</strong>: <strong>All Point Changes</strong> includes attribute-only changes; <strong>ID / Type / Mapping Only</strong> keeps only added, removed and ID/type changes. Use the chips <strong>All</strong>, <strong>+ Added</strong>, <strong>- Removed</strong>, <strong>~ ID / Type</strong>, <strong>~ Attrs Changed</strong>, and the search box (model, point name, domainName, BACnet ID or type).</p>
+          </li>
+        </ol>
+      </section>
+
+      <section id="export" aria-labelledby="export-title">
+        <h2 id="export-title">Export and share results</h2>
+        <div class="guide-table-wrap">
+          <table>
+            <thead><tr><th scope="col">Button</th><th scope="col">Where</th><th scope="col">What you get</th></tr></thead>
+            <tbody>
+              <tr><td><strong>📊 Export Diff to Excel (.xlsx)</strong></td><td>Model Diff tab</td><td>A colour-coded workbook (<code>domain_models_diff_by_model_&lt;date&gt;.xlsx</code>, or <code>…by_domain…</code>) with a <strong>Delta by Model ID</strong> (or <strong>Delta by Domain</strong>) sheet plus, when available, <strong>Point Level Changes</strong>, <strong>Duplicate Point Keys</strong>, <strong>Model Metadata Changes</strong>, <strong>Model Tag Changes</strong>, <strong>BACnet Consolidated Summary</strong> and <strong>BACnet Points Diff</strong>.</td></tr>
+              <tr><td><strong>📄 Export CSV</strong></td><td>Model Diff tab</td><td>The model-level diff table as a CSV file.</td></tr>
+              <tr><td><strong>📋 Copy Table</strong></td><td>Model Diff tab</td><td>Copies the diff table to the clipboard for pasting into a ticket or spreadsheet.</td></tr>
+              <tr><td><strong>📊 Export BACnet Diff to Excel (.xlsx)</strong></td><td>BACnet tab</td><td><code>bacnet_points_diff_consolidated_&lt;date&gt;.xlsx</code> with <strong>Consolidated Summary</strong>, <strong>All BACnet Points Diff</strong> and one sheet per model. Respects the current BACnet scope, chips and search.</td></tr>
+              <tr><td><strong>📄 Export BACnet CSV</strong></td><td>BACnet tab</td><td>On <strong>Consolidated Summary Sheet</strong>: the summary rows. On the other two views: one row per BACnet point change.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="guide-tip"><p><strong>Tip:</strong> The Model Diff exports use the rows currently shown by your filters and search. Click <strong>Changes</strong> first to export only what changed, or <strong>All</strong> to export everything. Choose <strong>Detail View</strong> before exporting to Excel to get either full values or changes only.</p></div>
+      </section>
+
+      <section id="tips" aria-labelledby="tips-title">
+        <h2 id="tips-title">Tips &amp; troubleshooting</h2>
+        <div class="guide-table-wrap">
+          <table>
+            <thead><tr><th scope="col">Problem</th><th scope="col">What to do</th></tr></thead>
+            <tbody>
+              <tr><td>No results appear after loading one file.</td><td>Both sides must have data. The badge shows <strong>Waiting for File A</strong> or <strong>Waiting for File B</strong> until the other side is loaded.</td></tr>
+              <tr><td>Red <strong>⚠ JSON Error</strong> under a pane.</td><td>The text is not valid JSON. Check for a missing bracket or comma, or re-export the file. <strong>✨</strong> also reports the parse error.</td></tr>
+              <tr><td><strong>⚠ JAR Error</strong>, for example “No .json files found” or “none matched 75F domain models”.</td><td>Make sure the archive is a domain model build that contains model JSON files (for example <code>assets/75f/models/*.json</code>). Other archives are not supported.</td></tr>
+              <tr><td>Only version changes are shown; no point or BACnet differences.</td><td>One or both sides are a version map without points. Load full model JSON or a model <code>.jar</code> on both sides. If no loaded model has points, the BACnet tab shows “Full model schemas required for BACnet diff”.</td></tr>
+              <tr><td>A renamed model appears as one REMOVED and one ADDED row.</td><td>You are using <strong>Compare By: domainName</strong>. Switch to <strong>sourceModel (ID)</strong> to see it as a single MODIFIED row.</td></tr>
+              <tr><td>Many points appear as removed and re-added.</td><td>Point domain names probably changed. Try <strong>Points By: Point ID (id)</strong> or <strong>domainPointId</strong>.</td></tr>
+              <tr><td>Status <strong>N/A</strong> for some models.</td><td>You chose <strong>Points By: domainPointId</strong> but the points have no <code>domainPointId</code>. Switch to <strong>domainName</strong> or <strong>Point ID (id)</strong>.</td></tr>
+              <tr><td>Everything shows as ADDED instead of REMOVED (or the reverse).</td><td>The files are in the wrong panes. Click <strong>⇄ Swap A &amp; B</strong>.</td></tr>
+              <tr><td>A point you expected is missing from the details window.</td><td>Check the <strong>Tags</strong> option. With <strong>Root Tags</strong> or <strong>Tag Names</strong> selected, points whose only change is in the other tag field are hidden. Choose <strong>Both</strong>.</td></tr>
+              <tr><td>An export shows “No diff records to export”.</td><td>Your filters hide every row. Click <strong>↺ Reset Filters</strong> or the <strong>All</strong> chip and try again.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="guide-footer">
+    <p>75F Toolkit · <a href="./index.html">All user guides</a> · <a href="../haystack_domain_models_comparison.html" target="_blank" rel="noopener">Open Haystack Domain Models Comparison ↗</a></p>
+  </footer>
+</body>
+</html>

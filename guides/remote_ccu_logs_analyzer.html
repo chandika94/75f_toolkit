@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>User Guide - Remote CCU Logs Analyzer | 75F Toolkit</title>
+  <meta name="description" content="Step-by-step guide for the 75F Toolkit Remote CCU Logs Analyzer.">
+  <link rel="stylesheet" href="./guide.css">
+  <script src="./guide.js"></script>
+  <link rel="stylesheet" href="../scripts/toolkit_navigation.css">
+  <script src="./toolkit_updates.js" defer></script>
+</head>
+<body>
+  <nav class="suite-nav-bar" aria-label="75F Toolkit user guides" data-toolkit-base="../">
+    <span class="suite-nav-label">75F Guides</span>
+    <div class="suite-nav-screens">
+      <a href="./haystack_domain_points_decoder.html" class="suite-nav-link"><span aria-hidden="true">📍</span> Points Decoder</a>
+      <a href="./haystack_domain_models_comparison.html" class="suite-nav-link"><span aria-hidden="true">📊</span> Models Comparison</a>
+      <a href="./pcn_settings_decoder.html" class="suite-nav-link"><span aria-hidden="true">🔌</span> PCN, CN &amp; MSS Decoder</a>
+      <a href="./recommended_versions.html" class="suite-nav-link"><span aria-hidden="true">🚀</span> Recommended Versions</a>
+      <details class="suite-nav-more">
+        <summary aria-label="More guides" aria-expanded="false" title="More guides">•••</summary>
+        <div class="suite-nav-menu">
+          <a href="./remote_ccu_logs_analyzer.html" class="suite-nav-link active" aria-current="page"><span aria-hidden="true">🧠</span> Remote CCU Logs Analyzer</a>
+          <a href="./smartnode_regular_update_decoder.html" class="suite-nav-link"><span aria-hidden="true">🔄</span> SmartNode Decoder</a>
+          <a href="./timezone_comparison.html" class="suite-nav-link"><span aria-hidden="true">🌐</span> TZ Comparison</a>
+          <a href="./pi_loop_simulator.html" class="suite-nav-link"><span aria-hidden="true">🎛️</span> PI Loop Simulator</a>
+        </div>
+      </details>
+      <span class="suite-nav-current"><span class="suite-nav-next" aria-hidden="true">▶️</span><a href="./remote_ccu_logs_analyzer.html" class="suite-nav-link active" aria-current="page"><span aria-hidden="true">🧠</span> Remote CCU Logs Analyzer</a></span>
+    </div>
+    <div class="suite-nav-actions">
+      <a href="../remote_ccu_logs_analyzer.html" class="suite-guide-link" target="_blank" rel="noopener">75F Tools ↗</a>
+      <button type="button" class="suite-theme-btn" id="guide-theme" title="Toggle Light/Dark Theme">Theme</button>
+    </div>
+  </nav>
+  <header class="guide-header">
+    <div class="guide-title-row">
+      <span class="guide-brand" aria-hidden="true">75F</span>
+      <div>
+        <p class="guide-kicker">75F Toolkit · User Guide</p>
+        <h1>Remote CCU Logs Analyzer</h1>
+        <p class="guide-summary">Load a CCU's remote log bundle (a ZIP or a Renatus_Prefs file) and read it as clear dashboards. You get tablet health, preferences, USB and message activity, reboot history, alert rules, crashes and ANRs. It is built for CCU, field and support engineers.</p>
+      </div>
+    </div>
+    <div class="guide-actions">
+      <a class="guide-btn primary" href="../remote_ccu_logs_analyzer.html" target="_blank" rel="noopener">Open Remote CCU Logs Analyzer ↗</a>
+    </div>
+  </header>
+
+  <div class="guide-layout">
+    <nav class="guide-toc" aria-label="On this page">
+      <h2>On this page</h2>
+      <ol>
+        <li><a href="#overview">Overview</a></li>
+        <li><a href="#before-you-start">Before you start</a></li>
+        <li><a href="#quick-start">Quick start</a></li>
+        <li><a href="#loading-logs">Loading logs &amp; moving around</a></li>
+        <li><a href="#ccu-system-info">CCU System Info</a></li>
+        <li><a href="#ccu-preferences">CCU Preferences</a></li>
+        <li><a href="#usb-events">USB Events</a></li>
+        <li><a href="#renatus-messages">Renatus Messages</a></li>
+        <li><a href="#reboot-cycles">Reboot Cycles</a></li>
+        <li><a href="#predefined-alerts">Predefined Alerts</a></li>
+        <li><a href="#crashes-anr">Crash Dumps &amp; ANR Watchdogs</a></li>
+        <li><a href="#other-sections">Other sections</a></li>
+        <li><a href="#tips">Tips &amp; troubleshooting</a></li>
+      </ol>
+    </nav>
+
+    <main>
+      <section id="overview" aria-labelledby="overview-title">
+        <h2 id="overview-title">Overview</h2>
+        <p>A CCU's remote log bundle holds many text files: the Renatus preferences dump, tablet information, USB and message logs, and more. They are hard to read as raw text. This tool reads them and shows each part on its own tab, with summary cards (KPIs), filters, charts and copy or export buttons.</p>
+        <ul class="guide-features">
+          <li><strong>One drop, many tabs</strong><br>Drop the log ZIP. The tool finds the preferences file and attaches companion files such as <code>CCU_Info</code>, USB events and messages.</li>
+          <li><strong>Tablet health at a glance</strong><br>Network interfaces, RAM and swap use, CPU load and the status of the bundled 75F apps.</li>
+          <li><strong>Reboot history</strong><br>Paired reboot start and finish times, the weekly reboot cadence, slow and unfinished reboots, and a CSV export.</li>
+          <li><strong>Faults in context</strong><br>USB errors, failed messages, crash stack traces and ANR (app not responding) thread dumps, with the likely culprit highlighted.</li>
+          <li><strong>Alert rule catalog</strong><br>See which predefined alert rules are on the CCU, their severity, and whether customers can see them.</li>
+          <li><strong>Private by design</strong><br>Everything runs in your browser. Log files are not uploaded anywhere.</li>
+        </ul>
+      </section>
+
+      <section id="before-you-start" aria-labelledby="before-title">
+        <h2 id="before-title">Before you start</h2>
+        <ul>
+          <li>Get the CCU's remote log bundle. The best input is the ZIP archive. It should contain a <code>Renatus_Prefs…</code> file and, ideally, <code>CCU_Info…</code>, <code>Renatus_USB_Events…</code> and <code>Renatus_Messages…</code> files.</li>
+          <li>You can also load a single file: <code>.zip</code>, <code>.xml</code>, <code>.txt</code>, <code>.log</code> or <code>.json</code>. Android SharedPreferences <code>.xml</code> files are converted automatically.</li>
+          <li>You can also paste raw text: a full Renatus_Prefs dump (with <code>- - - sectionName</code> headers) or a standalone <code>rebootTimestamp: [ … ]</code> string.</li>
+          <li>Use a current Chrome or Edge browser. The ZIP is unpacked in the browser, and only normal (stored or deflate) ZIP files are supported.</li>
+          <li>Nothing leaves your computer. All parsing happens locally in the page.</li>
+        </ul>
+        <div class="guide-note"><p><strong>Note:</strong> Each tab appears only when its data exists in the input. If a log does not include, for example, crash dumps, you will not see a <strong>Crash Dumps</strong> tab.</p></div>
+      </section>
+
+      <section id="quick-start" aria-labelledby="quick-start-title">
+        <h2 id="quick-start-title">Quick start</h2>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Open the tool</h3>
+            <p>Open the <a href="../remote_ccu_logs_analyzer.html" target="_blank" rel="noopener">Remote CCU Logs Analyzer</a>. You will see the card <strong>Data Source: Upload Renatus Prefs / ZIP Archive or Paste Content</strong>.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/remote_ccu_logs_analyzer/01-start.webp" data-light-src="./images/remote_ccu_logs_analyzer/01-start-light.webp" data-dark-width="1440" data-dark-height="900" data-light-width="1440" data-light-height="900" src="./images/remote_ccu_logs_analyzer/01-start.webp" width="1440" height="900" loading="lazy"
+                  alt="Remote CCU Logs Analyzer start screen with the drag-and-drop area, the Raw Preferences Content box, and the Analyze &amp; Parse Preferences and Clear buttons">
+              </button>
+              <figcaption>The start screen: drop a file in the dashed area, or paste text in the box below it.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Drop the log ZIP</h3>
+            <p>Drag the CCU log ZIP onto the area that says <strong>Drag &amp; drop Renatus_Prefs file, ZIP archive, or click to browse</strong>. You can also click it to pick the file. A file is parsed right away; you do not need to press any button.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Check what was loaded</h3>
+            <p>The summary bar shows the <strong>Document</strong> type, how many <strong>Included Sections</strong> were found and how many <strong>Excluded Instabug Sections</strong> were skipped. A row of tabs appears below it. Each tab has a count badge.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Read the tabs</h3>
+            <p>Click a tab to open it. Start with <strong>CCU System Info</strong> for tablet health. Then check <strong>Reboot Cycles</strong>, <strong>Crash Dumps</strong> and <strong>ANR Watchdogs</strong> for stability problems.</p>
+          </li>
+        </ol>
+        <div class="guide-tip"><p><strong>Tip:</strong> If you pasted text instead of dropping a file, click <strong>⚡ Analyze &amp; Parse Preferences</strong> to start parsing.</p></div>
+      </section>
+
+      <section id="loading-logs" aria-labelledby="loading-title">
+        <h2 id="loading-title">Loading logs &amp; moving around</h2>
+        <p>When you load a ZIP, the tool picks the main preferences file in this order: a <code>Renatus_Prefs*</code> file, then a file named like <code>a75f.io.renatus</code> or <code>preferences</code>, then the first <code>.xml</code>, <code>.txt</code> or <code>.log</code> file. It then attaches companion files by their names:</p>
+        <div class="guide-table-wrap">
+          <table>
+            <thead><tr><th scope="col">File name contains</th><th scope="col">Tab it fills</th></tr></thead>
+            <tbody>
+              <tr><td><code>CCU_Info</code></td><td><strong>CCU System Info</strong></td></tr>
+              <tr><td><code>usb_events</code></td><td><strong>USB Events</strong></td></tr>
+              <tr><td><code>Renatus_Messages</code></td><td><strong>Renatus Messages</strong></td></tr>
+              <tr><td><code>EnergyAsA</code> or <code>eaas</code></td><td><strong>Energy (EaaS)</strong></td></tr>
+              <tr><td><code>entit</code>, <code>haystack</code>, <code>domain_model</code> or <code>writable_array</code></td><td><strong>Renatus Entities &amp; Writable Arrays</strong></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Confirm the ZIP contents</h3>
+            <p>After a ZIP loads, the input card collapses. Click its header (or <strong>▼</strong>) to open it again. The green banner reads <strong>ZIP Archive Detected: Extracted …</strong> and shows a badge for each companion file it attached, such as <strong>CCU_Info.txt Attached</strong>.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/remote_ccu_logs_analyzer/02-loaded.webp" data-light-src="./images/remote_ccu_logs_analyzer/02-loaded-light.webp" data-dark-width="1440" data-dark-height="900" data-light-width="1440" data-light-height="900" src="./images/remote_ccu_logs_analyzer/02-loaded.webp" width="1440" height="900" loading="lazy"
+                  alt="Loaded demo ZIP showing the ZIP Archive Detected banner with CCU_Info, USB events and messages attached, the Candidate File selector, the summary bar with 10 included sections and 1 excluded Instabug section, and the section tabs">
+              </button>
+              <figcaption>A loaded demo ZIP: attached companion files, the <strong>Candidate File</strong> selector, the summary bar and the section tabs.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Pick a different file if needed</h3>
+            <p>If the tool picked the wrong file, choose another one in <strong>Candidate File:</strong>. The tool parses it again. If the ZIP holds several preferences or XML files, you can also choose <strong>📦 Merge All (N) SharedPreferences Files</strong>.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Use the header buttons</h3>
+            <p><strong>💾 Export JSON</strong> downloads everything that was parsed as <code>ccu_renatus_preferences_YYYY-MM-DD.json</code>. <strong>🔔 Notifications</strong> opens the <strong>Parsing &amp; System Notification History</strong>. There you can filter by type, search, use <strong>Copy All History</strong> or <strong>Clear</strong>. Press <kbd>Esc</kbd> to close it.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Start over</h3>
+            <p>Click <strong>🗑️ Clear</strong> to empty the input, remove the attached companion files and hide the results.</p>
+          </li>
+        </ol>
+        <div class="guide-note"><p><strong>Note:</strong> Sections whose names start with <code>instabug</code> (plus <code>apm_shared_preferences</code>, <code>shared_preferences_ndk</code> and <code>ibg_*</code>) are telemetry. The tool skips them on purpose and counts them as <strong>Excluded Instabug Sections</strong>.</p></div>
+      </section>
+
+      <section id="ccu-system-info" aria-labelledby="ccu-info-title">
+        <h2 id="ccu-info-title">CCU System Info</h2>
+        <p>This tab comes from the <code>CCU_Info</code> file. It opens first when that file is present. Use it to check the tablet's hardware, network and memory health.</p>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Jump to an area</h3>
+            <p>Use the chips at the top: <strong>Tablet Info</strong>, <strong>Network</strong>, <strong>Memory</strong>, <strong>Bundle Apps</strong> and <strong>All Properties</strong>. You can also type in the search box or pick a section in <strong>All Sections</strong>. <strong>Copy JSON</strong> and <strong>Copy Raw</strong> copy the whole section.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/remote_ccu_logs_analyzer/03-ccu-info.webp" data-light-src="./images/remote_ccu_logs_analyzer/03-ccu-info-light.webp" data-dark-width="1416" data-dark-height="1250" data-light-width="1416" data-light-height="1250" src="./images/remote_ccu_logs_analyzer/03-ccu-info.webp" width="1416" height="1250" loading="lazy"
+                  alt="CCU System Info tab showing Tablet Information cards, Network Information for eth0, lo and wlan0 with traffic and dropped packets, and the Memory Details RAM bar at 57.3 percent used">
+              </button>
+              <figcaption>Tablet details, network interfaces with traffic counters, and memory use.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Read the results</h3>
+            <ul>
+              <li><strong>Network Information</strong>: each interface shows <strong>UP</strong>/<strong>RUNNING</strong> or <strong>DOWN</strong>, plus its IP address, mask and MAC address. A large <strong>dropped</strong> or <strong>err</strong> count (highlighted) points to a cabling or network problem.</li>
+              <li><strong>Memory Details &amp; System Performance</strong>: shows RAM % used, swap, and CPU load from vmstat. RAM that stays near full, together with heavy swap use, can explain slow screens or ANRs.</li>
+              <li><strong>Bundle Apps Status &amp; Size</strong>: shows whether each 75F app is <strong>RUNNING</strong> (with its PID) or <strong>NOT INSTALLED</strong>, along with its version and install or update time.</li>
+            </ul>
+          </li>
+        </ol>
+      </section>
+
+      <section id="ccu-preferences" aria-labelledby="prefs-title">
+        <h2 id="prefs-title">CCU Preferences</h2>
+        <p>This tab shows the main Renatus preferences of the CCU.</p>
+        <figure>
+          <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/remote_ccu_logs_analyzer/04-preferences.webp" data-light-src="./images/remote_ccu_logs_analyzer/04-preferences-light.webp" data-dark-width="1416" data-dark-height="1100" data-light-width="1416" data-light-height="1100" src="./images/remote_ccu_logs_analyzer/04-preferences.webp" width="1416" height="1100" loading="lazy"
+              alt="CCU Preferences tab with Site and Facility Location, CCU Architecture and Status, BACnet_Config cards, migration flags with Done and Pending chips, and the All Preferences Keys and Values table">
+              </button>
+          <figcaption>Summary cards, migration flags and the searchable list of all keys.</figcaption>
+        </figure>
+        <ul>
+          <li><strong>📍 Site &amp; Facility Location</strong>: address, city, outside temperature and precipitation.</li>
+          <li><strong>💻 CCU Architecture &amp; Status</strong>: whether the CCU is registered, its role (primary or not), installation type, storage and database box sizes, <strong>Sync Start Time</strong> and <strong>Last Time Token</strong>.</li>
+          <li><strong>🌐 BACnet_Config</strong>: a short BACnet summary. Click <strong>View Details →</strong> to see all of it.</li>
+          <li><strong>🚩 CCU Schema &amp; Feature Migration Flags</strong>: each migration is shown as <strong>DONE</strong> or <strong>PENDING</strong>. Use <strong>Done</strong> and <strong>Pending</strong> to filter. A migration that stays pending after an upgrade is worth reporting.</li>
+          <li><strong>🔍 All Preferences Keys &amp; Values</strong>: every key with its type and value. Type in <strong>Search keys or values...</strong> to find a key. Use <strong>Copy</strong> on a row or <strong>📋 Copy All</strong> for the whole list. Epoch timestamps are also shown as readable dates.</li>
+        </ul>
+      </section>
+
+      <section id="usb-events" aria-labelledby="usb-title">
+        <h2 id="usb-title">USB Events</h2>
+        <p>This tab comes from the <code>Renatus_USB_Events</code> file. It shows when USB and serial devices connected, disconnected, opened ports and exchanged data. It covers the Control Mote (CM) and USB-serial adapters such as Modbus.</p>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Check the KPI cards</h3>
+            <p><strong>Total USB Events</strong>, <strong>Attached Events</strong>, <strong>Detached Events</strong>, <strong>Errors &amp; Timeouts</strong> and <strong>Active Devices &amp; Ports</strong>. Any errors are marked <strong>Requires review</strong>. Unexpected detach events often mean a loose cable or a device that reset.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/remote_ccu_logs_analyzer/05-usb-events.webp" data-light-src="./images/remote_ccu_logs_analyzer/05-usb-events-light.webp" data-dark-width="1416" data-dark-height="1150" data-light-width="1416" data-light-height="1150" src="./images/remote_ccu_logs_analyzer/05-usb-events.webp" width="1416" height="1150" loading="lazy"
+                  alt="USB Events tab with 22 events, 3 attached, 1 detached and 2 errors, filter controls, and a table of attach, open, config and data transfer events for the Control Mote and an FT232R USB UART">
+              </button>
+              <figcaption>KPI cards, filter bar and the event table with per-column filters.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Filter the events</h3>
+            <p>Use the global search box, the event type list (for example <strong>🚨 Errors / Timeouts</strong>), the device list and the timestamp sort. Each table column also has its own filter box. <strong>↺ Reset Filters</strong> clears them all, and <strong>Showing X of Y events</strong> tells you how many rows match.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section id="renatus-messages" aria-labelledby="messages-title">
+        <h2 id="messages-title">Renatus Messages</h2>
+        <p>This tab comes from the <code>Renatus_Messages</code> file. It lists messages between the CCU and the mesh nodes, and shows whether each one was handled.</p>
+        <figure>
+          <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/remote_ccu_logs_analyzer/06-messages.webp" data-light-src="./images/remote_ccu_logs_analyzer/06-messages-light.webp" data-dark-width="1416" data-dark-height="1000" data-light-width="1416" data-light-height="1000" src="./images/remote_ccu_logs_analyzer/06-messages.webp" width="1416" height="1000" loading="lazy"
+              alt="Renatus Messages tab with 24 messages, 19 handled, 3 pending, 2 failed and 102 ms average handling latency, and a table of messages with generated, received and handled times, status, directive, direction, node and signal strength">
+              </button>
+          <figcaption>Message KPIs and the message table with status, direction, node and signal (dBm).</figcaption>
+        </figure>
+        <ul>
+          <li><strong>KPI cards</strong>: <strong>Total Messages</strong> (inbound RX and outbound TX), <strong>Handled Successfully</strong>, <strong>Pending Messages</strong>, <strong>Failed / Dropped</strong> and <strong>Avg Handling Latency</strong> (handled time minus received time).</li>
+          <li><strong>Filters</strong>: search, handling status, direction (<strong>📥 Inbound (RX)</strong> / <strong>📤 Outbound (TX)</strong>) and sort order. Each column also has its own filter box.</li>
+          <li><strong>What to look for</strong>: several <strong>FAILED</strong> or <strong>PENDING</strong> messages for the same node, a weak signal (very negative dBm), or a high latency. Click <strong>Inspect</strong> to see a single message in full.</li>
+        </ul>
+      </section>
+
+      <section id="reboot-cycles" aria-labelledby="reboot-title">
+        <h2 id="reboot-title">Reboot Cycles</h2>
+        <p>This tab pairs each reboot start with its completion. It shows how often the CCU reboots and how long each reboot takes. It also works when you paste only a <code>rebootTimestamp</code> string.</p>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Read the summary</h3>
+            <p>The cards show <strong>Total Reboot Cycles</strong>, <strong>Clean Completion Rate</strong>, <strong>Average Reboot Duration</strong>, <strong>Reboot Cadence</strong>, <strong>Log Span Coverage</strong> and <strong>Latest Reboot Event</strong>. A cadence of about 7 days at 23:00 is labelled <strong>Weekly Monday Cadence (23:00)</strong>, which is the normal scheduled reboot.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/remote_ccu_logs_analyzer/07-reboot-cycles.webp" data-light-src="./images/remote_ccu_logs_analyzer/07-reboot-cycles-light.webp" data-dark-width="1416" data-dark-height="1350" data-light-width="1416" data-light-height="1350" src="./images/remote_ccu_logs_analyzer/07-reboot-cycles.webp" width="1416" height="1350" loading="lazy"
+                  alt="Reboot Cycles tab with 12 cycles, 92 percent clean completion, weekly Monday cadence, a reboot duration trend chart with one spike, an interval chart of 7-day bars, and the paired reboot table with Normal, Slow and Incomplete statuses">
+              </button>
+              <figcaption>Reboot KPIs, the duration trend chart (seconds), the interval chart (days) and the paired cycle table.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Look at the charts</h3>
+            <p><strong>📈 Reboot Duration Trend (Seconds)</strong> shows how long each completed reboot took. A spike is a slow reboot. <strong>📊 Interval Between Reboots (Days)</strong> shows the gap between reboots. Short bars mean extra, unplanned reboots.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Review the table</h3>
+            <p>In <strong>📋 Paired Reboot Cycles &amp; History</strong>, search by cycle number or timestamp, or filter by status:</p>
+            <ul>
+              <li><strong>Normal (≤ 4m)</strong>: the reboot finished within 4 minutes.</li>
+              <li><strong>Slow (&gt; 4m)</strong>: the reboot took longer than 4 minutes. Check the crash and ANR tabs around that time.</li>
+              <li><strong>Incomplete</strong>: no completion was logged (shown as <strong>Pending / Missing</strong>). This can be the latest reboot, or a reboot that never finished.</li>
+              <li><strong>Unpaired</strong>: an event that could not be matched to a start or a completion.</li>
+            </ul>
+            <p>Click <strong>Inspect</strong> to see a cycle's details. Click <strong>📥 Export CSV</strong> to download <code>ccu_reboot_cycles_YYYY-MM-DD.csv</code>.</p>
+          </li>
+        </ol>
+        <div class="guide-warning"><p><strong>Known display issue:</strong> In the current tool version, the <strong>Duration</strong> column and the duration KPIs and chips can show values that are far too large, such as <strong>26h 23m</strong> for a reboot of about 95 seconds. The <strong>Normal / Slow</strong> status and the trend chart use the correct values. For the real duration, use the chart or compare the <strong>Reboot Started</strong> and <strong>Reboot Completed</strong> times.</p></div>
+      </section>
+
+      <section id="predefined-alerts" aria-labelledby="alerts-title">
+        <h2 id="alerts-title">Predefined Alerts</h2>
+        <p>This tab lists the <em>alert rules</em> configured on the CCU. It shows which alerts the CCU can raise, not which alerts have actually fired.</p>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Filter with the KPI cards</h3>
+            <p>Click a card to filter the catalog: <strong>Total Configured Alerts</strong> (shows all), <strong>Severe Alerts</strong>, <strong>Moderate Alerts</strong>, <strong>Internal / Telemetry</strong> or <strong>Customer Visible</strong>. <strong>✕ Clear Filters</strong> resets the view.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/remote_ccu_logs_analyzer/08-alerts.webp" data-light-src="./images/remote_ccu_logs_analyzer/08-alerts-light.webp" data-dark-width="1416" data-dark-height="594" data-light-width="1416" data-light-height="594" src="./images/remote_ccu_logs_analyzer/08-alerts.webp" width="1416" height="594" loading="lazy"
+                  alt="Predefined Alerts tab filtered to Severe, showing 3 of 10 alert rules: Device Offline, Supply Air Temperature High and a disabled BACnet Link Lost rule, with severity, visibility and emitter badges">
+              </button>
+              <figcaption>The <strong>Severe Alerts</strong> card clicked: 3 of 10 rules shown, one of them disabled.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Narrow down and export</h3>
+            <p>Search by title or message, or use the severity, visibility, status and emitter lists, or the <strong>Filter by Emitter:</strong> chips (for example CCU, CM, Modbus, BACnet). Each rule shows <strong>ACTIVE</strong> or <strong>DISABLED</strong>. Click <strong>Inspect Rule</strong> for the full definition, or <strong>💾 Export Alerts JSON</strong> to download <code>ccu_alerts_YYYY-MM-DD.json</code>.</p>
+          </li>
+        </ol>
+        <div class="guide-tip"><p><strong>Tip:</strong> If a customer says they never get a certain alert, check whether that rule is <strong>DISABLED</strong> or not customer visible.</p></div>
+      </section>
+
+      <section id="crashes-anr" aria-labelledby="crash-title">
+        <h2 id="crash-title">Crash Dumps &amp; ANR Watchdogs</h2>
+        <p>These two tabs explain why the CCU app crashed or froze.</p>
+        <ul>
+          <li><strong>Crash Dumps</strong>: the top shows the <strong>App Restart Cause</strong> with the last crash time. Each <strong>Crash Incident #n</strong> shows the exception, the <strong>Root Cause</strong> (the last "Caused by" line) and the <strong>Call Stack</strong>. Click <strong>📋 Copy Trace</strong> to paste it into a ticket.</li>
+          <li><strong>ANR Watchdogs</strong>: an ANR means the app's main screen thread was stuck for several seconds. The tab shows whether the ANR was reported, when it happened, and the watchdog message.</li>
+        </ul>
+        <figure>
+          <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/remote_ccu_logs_analyzer/09-anr.webp" data-light-src="./images/remote_ccu_logs_analyzer/09-anr-light.webp" data-dark-width="1416" data-dark-height="749" data-light-width="1416" data-light-height="749" src="./images/remote_ccu_logs_analyzer/09-anr.webp" width="1416" height="749" loading="lazy"
+              alt="ANR Watchdogs tab showing an unreported ANR, the culprit main UI thread in BLOCKED state with its top call site, a deadlock warning, and the Thread Dump Explorer with blocked, runnable and waiting threads">
+              </button>
+          <figcaption>The ANR view: the culprit thread, its top call site, and the thread dump explorer.</figcaption>
+        </figure>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Find the culprit</h3>
+            <p><strong>🎯 Culprit Main UI Thread</strong> shows the main thread's state (for example <strong>STATE: BLOCKED</strong>) and its <strong>Top Call Site</strong>, the code line where it was stuck. Click <strong>📋 Copy Stack</strong> to copy it.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Explore other threads</h3>
+            <p>In <strong>Thread Dump Explorer</strong>, filter by name or method, or click <strong>Blocked</strong>, <strong>Runnable</strong> or <strong>Waiting</strong>. Expand a thread to see its frames. Blocked threads are the usual suspects for a deadlock.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section id="other-sections" aria-labelledby="other-title">
+        <h2 id="other-title">Other sections</h2>
+        <p>Depending on the log, you may also see these tabs:</p>
+        <div class="guide-table-wrap">
+          <table>
+            <thead><tr><th scope="col">Tab</th><th scope="col">What it shows</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Dev Settings</strong></td><td>Developer switches such as Biskit Mode, Test Mode, Acknowledged Messaging and Cache Sync Frequency. Unexpected test settings on a live site are worth flagging.</td></tr>
+              <tr><td><strong>Remote Status</strong></td><td>The state of the remote screen sharing service: NOT_AVAILABLE, REGISTERED, AVAILABLE, IN_PROGRESS, STOPPED or TIMEOUT.</td></tr>
+              <tr><td><strong>Energy (EaaS)</strong></td><td>Energy-as-a-Service data from an <code>EnergyAsA…</code> file.</td></tr>
+              <tr><td><strong>Renatus Entities &amp; Writable Arrays</strong></td><td>Entity and writable array data from an entity, haystack or domain model file.</td></tr>
+              <tr><td><strong>BACnet_Config</strong>, <strong>USB Devices</strong>, <strong>OTA Cache</strong>, <strong>Sanity Report</strong>, <strong>Backfill Cache</strong></td><td>Specialised views of those preference sections.</td></tr>
+              <tr><td>Any other section</td><td>A simple key/value table.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="tips" aria-labelledby="tips-title">
+        <h2 id="tips-title">Tips &amp; troubleshooting</h2>
+        <div class="guide-table-wrap">
+          <table>
+            <thead><tr><th scope="col">Problem</th><th scope="col">What to do</th></tr></thead>
+            <tbody>
+              <tr><td>Nothing happens after pasting text.</td><td>Pasted text is not parsed automatically. Click <strong>⚡ Analyze &amp; Parse Preferences</strong>.</td></tr>
+              <tr><td>The <strong>CCU System Info</strong>, <strong>USB Events</strong> or <strong>Renatus Messages</strong> tab is missing.</td><td>Those tabs need their companion files in the ZIP (<code>CCU_Info…</code>, <code>…usb_events…</code>, <code>Renatus_Messages…</code>). Check that the files are in the ZIP and are named that way. You can also load each file on its own.</td></tr>
+              <tr><td>The wrong file was parsed from the ZIP.</td><td>Open the input card and choose the right file in <strong>Candidate File:</strong>, or choose <strong>📦 Merge All … SharedPreferences Files</strong>.</td></tr>
+              <tr><td>The ZIP does not open or shows an error.</td><td>Use a recent Chrome or Edge browser. Re-zip the files with a standard tool, because only stored or deflate compression is supported. Or extract the ZIP and drop the <code>Renatus_Prefs</code> file directly.</td></tr>
+              <tr><td>I have an Android <code>.xml</code> preferences file.</td><td>Drop it as is. The tool converts SharedPreferences XML automatically.</td></tr>
+              <tr><td>Some sections are counted as <strong>Excluded Instabug Sections</strong>.</td><td>This is expected. Instabug and similar telemetry sections are skipped on purpose.</td></tr>
+              <tr><td>Reboot durations look huge (for example, hours for a normal reboot).</td><td>This is a known display issue in the current version. Use the <strong>Reboot Duration Trend (Seconds)</strong> chart or the Started and Completed times instead. The <strong>Normal / Slow</strong> status is correct.</td></tr>
+              <tr><td>An alert rule ID looks cut off (for example <code>lert-001</code>).</td><td>The card drops the first characters of the ID. Click <strong>Inspect Rule</strong> to see the full rule.</td></tr>
+              <tr><td>I want to know what went wrong during parsing.</td><td>Click <strong>🔔 Notifications</strong> to see the full parsing history with warnings and errors.</td></tr>
+              <tr><td>I need to share the results.</td><td>Use <strong>💾 Export JSON</strong> (all data), <strong>📥 Export CSV</strong> (reboots), <strong>💾 Export Alerts JSON</strong>, or the <strong>Copy</strong> buttons on each tab. Remove customer details before sharing outside 75F.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="guide-footer">
+    <p>75F Toolkit · <a href="./index.html">All user guides</a> · <a href="../remote_ccu_logs_analyzer.html" target="_blank" rel="noopener">Open Remote CCU Logs Analyzer ↗</a></p>
+  </footer>
+</body>
+</html>

@@ -1,5 +1,25 @@
 [
   {
+    "id": "toolkit-user-guides-20261209",
+    "timestamp": "2026-12-09T07:18:21+05:30",
+    "title": "User guides for every toolkit tool",
+    "files": [
+      "haystack_domain_points_decoder.html",
+      "haystack_domain_models_comparison.html",
+      "remote_ccu_logs_analyzer.html",
+      "smartnode_regular_update_decoder.html",
+      "pcn_settings_decoder.html",
+      "timezone_comparison.html",
+      "recommended_versions.html",
+      "pi_loop_simulator.html"
+    ],
+    "changes": [
+      "Add a User Guide button to every tool that opens a step-by-step guide with screenshots in a new tab.",
+      "Add a user guides index page and matching sticky tool/guide navigation with four pinned screens, an active fifth screen, a left-aligned overflow menu and right-aligned controls.",
+      "Match screenshots to the selected light or dark theme and zoom images at original size in a dismissible in-page viewer."
+    ]
+  },
+  {
     "id": "a406811",
     "timestamp": "2026-12-08T22:44:44+05:30",
     "title": "Release Notes across toolkit tools",

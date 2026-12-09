@@ -5,8 +5,10 @@ const vm = require('node:vm');
 const { test } = require('node:test');
 const { validateUpdates, extractHtmlTitle, buildUpdatesBlock, updateHtml } =
   require(path.join('..', 'scripts', 'build_toolkit_updates.js'));
+const { tools } = require('../scripts/toolkit_navigation.js');
 
 const root = path.join(__dirname, '..');
+const intentionallyOmittedHistoryCommits = new Set(['baa77f6']);
 const files = fs.readdirSync(root).filter(file => file.endsWith('.html')).sort();
 const history = JSON.parse(fs.readFileSync(path.join(root, 'toolkit_updates.json'), 'utf8'));
 const runtime = fs.readFileSync(path.join(root, 'scripts', 'toolkit_updates.js'), 'utf8');
@@ -62,6 +64,7 @@ function loadWindow(options = {}) {
   };
   const nav = new Element('nav');
   nav.className = 'suite-nav-bar';
+  if (options.guide) nav.dataset.toolkitBase = '../';
   const theme = new Element('button');
   theme.className = 'suite-theme-btn';
   nav.appendChild(theme);
@@ -87,11 +90,12 @@ function loadWindow(options = {}) {
       return { title: markup.slice(7, -8).replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim() };
     }
   }
-  const context = vm.createContext({ document, window, DOMParser, testHistory: options.history || fixture,
-    testToolTitles: options.toolTitles || toolTitles,
-    console: { warn: (...args) => warnings.push(args) } });
-  vm.runInContext(`${runtime}\ninitializeToolkitUpdates(testHistory, testToolTitles);`, context);
-  return { document, saved, warnings, listeners, context, element: id => document.getElementById(id) };
+  const context = vm.createContext({ document, window, DOMParser, console: { warn: (...args) => warnings.push(args) } });
+  const block = buildUpdatesBlock(options.history || fixture, runtime, toolTitles);
+  const script = new vm.Script(block.match(/<script id="toolkit-updates-script">([\s\S]*?)<\/script>/)[1]);
+  const initialize = () => script.runInContext(context);
+  initialize();
+  return { document, saved, warnings, listeners, initialize, element: id => document.getElementById(id) };
 }
 
 test('release history validates actual HTML filenames and sorts by absolute timestamp', () => {
@@ -130,6 +134,10 @@ test('release history covers every non-navigation HTML change in Git history', t
       .split(/\r?\n/).filter(line => /^[+-](?![+-]{2} )/.test(line))
       .some(line => !/class="suite-nav-link[ "]/.test(line)));
     const entry = byId.get(commit.id);
+    if (intentionallyOmittedHistoryCommits.has(commit.id)) {
+      assert.equal(entry, undefined, `${commit.id} is intentionally omitted from visible Release Notes`);
+      continue;
+    }
     if (!changed.length) {
       assert.equal(entry, undefined, `${commit.id} only changed navigation links`);
       continue;
@@ -178,6 +186,8 @@ test('bundling escapes script-closing text and preserves surrounding HTML', () =
   assert.throws(() => updateHtml(updated.replace('<!-- END TOOLKIT UPDATES -->', ''), block), /Malformed/);
   assert.throws(() => buildUpdatesBlock(fixture, '</script>', toolTitles), /closing tag/);
   assert.throws(() => buildUpdatesBlock(fixture, runtime, {}), /Missing HTML title/);
+  assert.throws(() => buildUpdatesBlock([{ ...fixture[0], files: ['unlisted.html'] }], runtime,
+    { ...toolTitles, 'unlisted.html': 'Unlisted tool' }), /Missing toolkit navigation entry for unlisted\.html/);
 });
 
 test('tool titles come from each HTML head and title changes require regenerated bundles', () => {
@@ -187,6 +197,17 @@ test('tool titles come from each HTML head and title changes require regenerated
   const current = buildUpdatesBlock(fixture, runtime, toolTitles);
   const changed = buildUpdatesBlock(fixture, runtime, { ...toolTitles, [files[0]]: 'Renamed tool' });
   assert.notEqual(current, changed);
+});
+
+test('tool and guide dropdowns list tools once in navigation order after the all-tools option', () => {
+  const order = tools.map(([file]) => file);
+  const reversedHistory = [{ ...fixture[0], files: [...order].reverse() }];
+  for (const guide of [false, true]) {
+    const ui = loadWindow({ guide, history: reversedHistory });
+    const options = ui.element('toolkit-updates-filter').children;
+    assert.equal(options[0].textContent, 'All toolkit tools');
+    assert.deepEqual(options.map(option => option.value), ['', ...order]);
+  }
 });
 
 test('notification window filters files and retains exact timestamps and safe literal text', () => {
@@ -204,6 +225,13 @@ test('notification window filters files and retains exact timestamps and safe li
   assert.ok(time.title.includes(fixture[0].timestamp));
   assert.equal(heading.textContent, 'Newest <release>');
   const filter = ui.element('toolkit-updates-filter');
+  const controls = dialog.children.find(child => child.className === 'tku-controls');
+  const [label, count, markSeen] = controls.children;
+  assert.equal(count.className, 'tku-count');
+  assert.equal(label.textContent, 'Select Tool');
+  assert.equal(label.htmlFor, filter.id);
+  assert.deepEqual(label.children, [filter]);
+  assert.equal(markSeen, ui.element('toolkit-updates-mark-seen'));
   for (const file of fixture[0].files) {
     const option = filter.children.find(child => child.value === file);
     const expected = decodedTitle(file) + (file === files[0] ? ' (this page)' : '');
@@ -214,7 +242,7 @@ test('notification window filters files and retains exact timestamps and safe li
   filter.value = files[1];
   filter.fire('change');
   assert.equal(list.children.length, 1);
-  assert.ok(dialog.children[4].textContent.includes(decodedTitle(files[1])));
+  assert.ok(count.textContent.includes(decodedTitle(files[1])));
   const links = list.children[0].children.find(child => child.className === 'tku-files').children;
   assert.deepEqual(links.map(link => link.href), fixture[0].files.map(file => `./${file}`));
   assert.deepEqual(links.map(link => link.textContent), fixture[0].files.map(decodedTitle));
@@ -239,6 +267,13 @@ test('tool titles decode HTML entities without changing their filename targets',
   assert.equal(link.textContent, option.textContent);
   assert.equal(link.href, `./${file}`);
   assert.equal(link.title, file);
+});
+
+test('guide release notes link to the original tools rather than guide pages', () => {
+  const ui = loadWindow({ guide: true });
+  const article = ui.element('toolkit-updates-list').children[0];
+  const links = article.children.find(child => child.className === 'tku-files').children;
+  assert.deepEqual(links.map(link => link.href), fixture[0].files.map(file => `../${file}`));
 });
 
 test('explicit seen state persists, detects later releases and syncs storage events', () => {
@@ -284,8 +319,8 @@ test('backdrop clicks close the dialog but clicks inside do not; initialization 
   assert.equal(dialog.open, true);
   dialog.fire('click', { clientX: 1, clientY: 1 });
   assert.equal(dialog.open, false);
-  vm.runInContext('initializeToolkitUpdates(testHistory, testToolTitles);', ui.context);
+  ui.initialize();
   assert.equal(ui.document.body.children.filter(element => element.id === 'toolkit-updates-dialog').length, 1);
   assert.equal(loadWindow({ noNav: true }).element('toolkit-updates-trigger'), null);
-  assert.doesNotThrow(() => vm.runInNewContext(`${runtime}\ninitializeToolkitUpdates([], {});`));
+  assert.doesNotThrow(() => vm.runInNewContext(`${runtime}\ninitializeToolkitUpdates([], []);`));
 });

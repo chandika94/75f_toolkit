@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>User Guide - PI Loop Simulator | 75F Toolkit</title>
+  <meta name="description" content="Step-by-step guide for the 75F Toolkit PI Loop Simulator.">
+  <link rel="stylesheet" href="./guide.css">
+  <script src="./guide.js"></script>
+  <link rel="stylesheet" href="../scripts/toolkit_navigation.css">
+  <script src="./toolkit_updates.js" defer></script>
+</head>
+<body>
+  <nav class="suite-nav-bar" aria-label="75F Toolkit user guides" data-toolkit-base="../">
+    <span class="suite-nav-label">75F Guides</span>
+    <div class="suite-nav-screens">
+      <a href="./haystack_domain_points_decoder.html" class="suite-nav-link"><span aria-hidden="true">📍</span> Points Decoder</a>
+      <a href="./haystack_domain_models_comparison.html" class="suite-nav-link"><span aria-hidden="true">📊</span> Models Comparison</a>
+      <a href="./pcn_settings_decoder.html" class="suite-nav-link"><span aria-hidden="true">🔌</span> PCN, CN &amp; MSS Decoder</a>
+      <a href="./recommended_versions.html" class="suite-nav-link"><span aria-hidden="true">🚀</span> Recommended Versions</a>
+      <details class="suite-nav-more">
+        <summary aria-label="More guides" aria-expanded="false" title="More guides">•••</summary>
+        <div class="suite-nav-menu">
+          <a href="./remote_ccu_logs_analyzer.html" class="suite-nav-link"><span aria-hidden="true">🧠</span> Remote CCU Logs Analyzer</a>
+          <a href="./smartnode_regular_update_decoder.html" class="suite-nav-link"><span aria-hidden="true">🔄</span> SmartNode Decoder</a>
+          <a href="./timezone_comparison.html" class="suite-nav-link"><span aria-hidden="true">🌐</span> TZ Comparison</a>
+          <a href="./pi_loop_simulator.html" class="suite-nav-link active" aria-current="page"><span aria-hidden="true">🎛️</span> PI Loop Simulator</a>
+        </div>
+      </details>
+      <span class="suite-nav-current"><span class="suite-nav-next" aria-hidden="true">▶️</span><a href="./pi_loop_simulator.html" class="suite-nav-link active" aria-current="page"><span aria-hidden="true">🎛️</span> PI Loop Simulator</a></span>
+    </div>
+    <div class="suite-nav-actions">
+      <a href="../pi_loop_simulator.html" class="suite-guide-link" target="_blank" rel="noopener">75F Tools ↗</a>
+      <button type="button" class="suite-theme-btn" id="guide-theme" title="Toggle Light/Dark Theme">Theme</button>
+    </div>
+  </nav>
+  <header class="guide-header">
+    <div class="guide-title-row">
+      <span class="guide-brand" aria-hidden="true">75F</span>
+      <div>
+        <p class="guide-kicker">75F Toolkit · User Guide</p>
+        <h1>PI Loop Simulator</h1>
+        <p class="guide-summary">Run the same Setpoint and Sensor values through the 75F PI loop code from CCU, CM4, SmartNode and Commonv1, and see the P term, I term and final output % for every cycle. Use it to tune gains, check how a loop will respond, replay CCU or node logs, and spot differences between implementations.</p>
+      </div>
+    </div>
+    <div class="guide-actions">
+      <a class="guide-btn primary" href="../pi_loop_simulator.html" target="_blank" rel="noopener">Open PI Loop Simulator ↗</a>
+    </div>
+  </header>
+
+  <div class="guide-layout">
+    <nav class="guide-toc" aria-label="On this page">
+      <h2>On this page</h2>
+      <ol>
+        <li><a href="#overview">Overview</a></li>
+        <li><a href="#before-you-start">Before you start</a></li>
+        <li><a href="#quick-start">Quick start</a></li>
+        <li><a href="#controller-settings">Choose a controller and settings</a></li>
+        <li><a href="#interactive">Step through cycles</a></li>
+        <li><a href="#closed-loop">Simulate a room or duct</a></li>
+        <li><a href="#waveforms">Test waveforms</a></li>
+        <li><a href="#log-replay">Replay CCU / node logs</a></li>
+        <li><a href="#compare">Compare two implementations</a></li>
+        <li><a href="#relays">Relay hysteresis</a></li>
+        <li><a href="#export">Export results</a></li>
+        <li><a href="#tips">Tips &amp; troubleshooting</a></li>
+      </ol>
+    </nav>
+
+    <main>
+      <section id="overview" aria-labelledby="overview-title">
+        <h2 id="overview-title">Overview</h2>
+        <p>Each 75F device runs its own copy of the PI loop. They look alike but differ in details: error sign, integer scaling, how the integral is clamped, and firmware quirks. The PI Loop Simulator re-implements eight of these loops so you can see what each one would output for the same input, cycle by cycle.</p>
+        <ul class="guide-features">
+          <li><strong>8 controller implementations</strong><br>CCU Java (GenericPIController, ControlLoop, SystemPILoopController), CM4 <code>picontrol_loop.c</code>, and SmartNode/Commonv1 Generic PI, VAV, DAB and Lighting loops.</li>
+          <li><strong>8 ready-made use cases</strong><br>One click fills in realistic gains, spread, cycle period and plant values (cooling zone, PLC heating, bypass pressure, TrueCFM, CM4 SAT, and more).</li>
+          <li><strong>4 test modes</strong><br>Step manually, simulate a room or duct, drive the loop with test waveforms, or replay logged Setpoint / Sensor values.</li>
+          <li><strong>Plain-English breakdown</strong><br>Error → P → I → Final Output for any cycle, plus summary cards (settling, overshoot, saturation, relay trips).</li>
+          <li><strong>Side-by-side comparison</strong><br>Overlay a second implementation as a dashed curve and see the % difference per cycle.</li>
+          <li><strong>CSV / JSON export</strong><br>Download every cycle with all intermediate terms for reports or offline analysis.</li>
+        </ul>
+      </section>
+
+      <section id="before-you-start" aria-labelledby="before-title">
+        <h2 id="before-title">Before you start</h2>
+        <ul>
+          <li>You only need a modern browser (Edge or Chrome). Nothing to install.</li>
+          <li>The tool runs entirely in your browser. Pasted logs and exports stay on your computer.</li>
+          <li>For log replay, have log lines that contain Setpoint and Sensor values in one of these formats:
+            <ul>
+              <li>CCU PlcProfile: <code>processVariable: 75.5, targetValue: 72.0</code></li>
+              <li>SmartNode / node: <code>target = 72.0 measured = 75.5</code></li>
+              <li>CSV: <code>sp, pv</code> (two columns) or <code>anything, sp, pv</code> (three or more columns; the first column is ignored)</li>
+            </ul>
+          </li>
+          <li>Know which device and source file runs the loop you care about. The device list in the tool names the source file (for example <code>ControlLoop.java</code> or <code>sn_profile_vav.c</code>).</li>
+        </ul>
+        <div class="guide-note"><p><strong>Note:</strong> This is a model of the firmware math, not the firmware itself. Use it to understand and compare behaviour, then confirm on a real device.</p></div>
+      </section>
+
+      <section id="quick-start" aria-labelledby="quick-start-title">
+        <h2 id="quick-start-title">Quick start</h2>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Open the tool</h3>
+            <p>Open <a href="../pi_loop_simulator.html" target="_blank" rel="noopener">PI Loop Simulator</a>. It starts in <strong>🎛️ Interactive Sandbox</strong> mode with the <strong>❄️ Cooling Zone (VAV)</strong> use case already loaded and 5 cycles already run.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/pi_loop_simulator/01-start.webp" data-light-src="./images/pi_loop_simulator/01-start-light.webp" data-dark-width="1440" data-dark-height="900" data-light-width="1440" data-light-height="900" src="./images/pi_loop_simulator/01-start.webp" width="1440" height="900" loading="lazy"
+                  alt="PI Loop Simulator start screen with the four test mode tabs, eight use case cards, controller and gain fields, the Interactive Sandbox Setpoint and Sensor inputs, and the start of the calculation breakdown">
+              </button>
+              <figcaption>Top of the page: test mode tabs (top right), use case cards (Step A), controller and gain fields, and the sandbox inputs.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Pick the use case closest to yours</h3>
+            <p>Under <strong>Step A — Choose a 75F Use Case</strong>, click a card such as <strong>🔥 Heating / CCU PLC</strong> or <strong>💨 Bypass Pressure</strong>. All settings are filled in for you.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Run the loop</h3>
+            <p>Click the <strong>🏠 Room / Duct Auto-Sim</strong> tab. The tool simulates 90 cycles of the loop driving a simple room model and draws the result straight away.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Read the result</h3>
+            <p>Look at the summary cards under section <strong>2. What the PI Loop Just Calculated</strong>. <strong>Settled At</strong> tells you when the sensor stayed close to target. <strong>Overshoot</strong> tells you how far it went past target. Then change <strong>Proportional Gain (Kp)</strong> or <strong>Integral Gain (Ki)</strong> and watch the charts update.</p>
+          </li>
+        </ol>
+        <div class="guide-tip"><p><strong>Tip:</strong> Click <strong>📖 PI Guide &amp; Code Matrix</strong> in the header for a short PI primer and a table of how each implementation differs (error sign, integral clamp, quirks).</p></div>
+      </section>
+
+      <section id="controller-settings" aria-labelledby="controller-title">
+        <h2 id="controller-title">Choose a controller and settings</h2>
+        <p>The fields under the use case cards decide which code runs and how it is tuned. They apply to every test mode.</p>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Choose the implementation</h3>
+            <p>In <strong>Code Implementation (Device)</strong>, pick the loop to simulate. Each entry names the repo and source file. The badge next to the page title (for example <strong>CCU Java</strong> or <strong>Commonv1 C</strong>) and the help text under the field update to match.</p>
+            <div class="guide-table-wrap">
+              <table>
+                <thead><tr><th scope="col">Choose…</th><th scope="col">When you are looking at…</th><th scope="col">Default cycle</th></tr></thead>
+                <tbody>
+                  <tr><td>CCU — GenericPIController.java</td><td>CCU PLC, DAB, valve and dual-duct loops</td><td>60 s</td></tr>
+                  <tr><td>CCU — ControlLoop.java</td><td>CCU VAV, bypass damper, advanced AHU, stat loops</td><td>60 s</td></tr>
+                  <tr><td>CCU — SystemPILoopController.java</td><td>DAB / VAV system-level loop</td><td>60 s</td></tr>
+                  <tr><td>CM4 — picontrol_loop.c</td><td>CM4 advanced AHU SAT and static pressure</td><td>1 s</td></tr>
+                  <tr><td>SmartNode/Commonv1 — sn_profile_generic_pi.c</td><td>Node Generic PI / PLC and bypass damper</td><td>30 s</td></tr>
+                  <tr><td>SmartNode/Commonv1 — sn_profile_vav.c</td><td>Node VAV temperature, CFM and DAT loops</td><td>1 s</td></tr>
+                  <tr><td>SmartNode/Commonv1 — sn_profile_dynamic_airflow_balancing.c</td><td>Node DAB midpoint damper loop</td><td>60 s</td></tr>
+                  <tr><td>SmartNode — sn_profile_lighting_control.c</td><td>Daylight harvesting lux loop</td><td>1 s</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="guide-note"><p><strong>Note:</strong> Changing the implementation resets <strong>Cycle Period (sec/tick)</strong> to that implementation's default.</p></div>
+          </li>
+          <li class="guide-step">
+            <h3>Set the four core tuning values</h3>
+            <ul>
+              <li><strong>Proportional Gain (Kp)</strong> – how hard the loop reacts right now. 0.5 means 50%.</li>
+              <li><strong>Integral Gain (Ki)</strong> – how much the "memory" term can add over time.</li>
+              <li><strong>Proportional Spread</strong> – the error size at which the P term reaches 100% (for example 2.0 °F). Larger errors are capped at ± this value.</li>
+              <li><strong>Integral Time (iTimeout)</strong> – how many cycles/minutes the integral takes to build to full strength. The badge shows the current cycle period, such as <strong>60s/tick</strong>.</li>
+            </ul>
+          </li>
+          <li class="guide-step">
+            <h3>Adjust limits and firmware options (optional)</h3>
+            <p>Click <strong>⚙️ Show Advanced &amp; Firmware Settings</strong> to set:</p>
+            <ul>
+              <li><strong>Cycle Period (sec/tick)</strong> and <strong>C Firmware Int Scale</strong> (fixed-point scale used by the C loops).</li>
+              <li><strong>Analog / Damper Min (%)</strong> and <strong>Analog / Damper Max (%)</strong> – the output range shown in the <strong>Analog</strong> column.</li>
+              <li><strong>Invert Error Polarity</strong> (cooling vs heating), <strong>Midpoint 50% at Zero Error</strong>, <strong>Allow Negative Integral Memory</strong>, <strong>Allow Negative P-Term</strong> and <strong>Faithful Firmware Quirks</strong>.</li>
+              <li>Room model values for the Auto-Sim (see <a href="#closed-loop">Simulate a room or duct</a>) and relay settings (see <a href="#relays">Relay hysteresis</a>).</li>
+            </ul>
+          </li>
+        </ol>
+        <div class="guide-warning"><p><strong>Watch the sign:</strong> CCU loops use <code>SP − PV</code> while several node C loops use <code>PV − SP</code> by default. If the output stays at 0% when you expect it to rise, toggle <strong>Invert Error Polarity</strong>.</p></div>
+      </section>
+
+      <section id="interactive" aria-labelledby="interactive-title">
+        <h2 id="interactive-title">Step through cycles (Interactive Sandbox)</h2>
+        <p>Use this mode to understand exactly how one cycle is calculated, or to see how the integral builds while the error stays constant.</p>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Set target and sensor</h3>
+            <p>Click <strong>🎛️ Interactive Sandbox</strong>. Enter <strong>Target (Setpoint)</strong>, then drag the <strong>Current Sensor Reading (PV)</strong> slider or type a value.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Run cycles</h3>
+            <p>Click <strong>▶ Run 1 Cycle</strong>, <strong>⏩ Run 5 Cycles</strong> or <strong>⚡ Run 20 Cycles</strong>. Each click adds cycles to the history using the current Setpoint and Sensor. Change the sensor between clicks to imitate a changing room.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/pi_loop_simulator/02-interactive-step.webp" data-light-src="./images/pi_loop_simulator/02-interactive-step-light.webp" data-dark-width="1416" data-dark-height="564" data-light-width="1416" data-light-height="564" src="./images/pi_loop_simulator/02-interactive-step.webp" width="1416" height="564" loading="lazy"
+                  alt="Interactive Sandbox after 20 cycles with sensor 74.2 and target 72: Error 2.00, P +20.0%, I +56.0%, Final Command 76.0%, plain-English summary and summary cards">
+              </button>
+              <figcaption>After 20 cycles with the sensor 2.2 °F above target: P stays at 20% while I has grown to 56%, giving 76% output.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Read the four steps</h3>
+            <p>Section <strong>2. What the PI Loop Just Calculated</strong> shows the latest cycle:</p>
+            <ul>
+              <li><strong>Step 1 · Error</strong> – the error after capping to ± Proportional Spread (the raw error is shown underneath).</li>
+              <li><strong>Step 2 · P (Immediate)</strong> and <strong>Step 3 · I (Memory)</strong> – each term's contribution in %.</li>
+              <li><strong>Step 4 · Final Command</strong> – the output %, the Analog/Damper value, and relay states <strong>R1</strong>/<strong>R2</strong>.</li>
+            </ul>
+            <p>The <strong>In plain English</strong> line sums it up in one sentence.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Start over</h3>
+            <p>Click <strong>Clear History</strong> to reset the integral and run one fresh cycle.</p>
+          </li>
+        </ol>
+        <div class="guide-tip"><p><strong>Tip:</strong> In this mode, changing gains or other settings does not replay past cycles. New settings apply to the next cycles you run. Click <strong>Clear History</strong> after changing settings to get a clean run.</p></div>
+      </section>
+
+      <section id="closed-loop" aria-labelledby="closed-title">
+        <h2 id="closed-title">Simulate a room or duct (Room / Duct Auto-Sim)</h2>
+        <p>This mode connects the loop to a simple first-order room or duct model, so you can see how the sensor responds to the loop's output over many cycles.</p>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Open the mode</h3>
+            <p>Click <strong>🏠 Room / Duct Auto-Sim</strong>. The run updates automatically every time you change a value.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Describe the test</h3>
+            <ul>
+              <li><strong>Target Setpoint</strong> and <strong>Starting Sensor Reading</strong>.</li>
+              <li><strong>Room / Duct Speed</strong> – <strong>Fast</strong> (airflow/pressure), <strong>Medium</strong> (typical zone) or <strong>Slow</strong> (large thermal zone). This sets the plant time constant to 4, 12 or 24 cycles.</li>
+              <li><strong>Cycles to Simulate</strong> (10–400).</li>
+              <li><strong>Change Target at Cycle (0=off)</strong> and <strong>New Target After Change</strong> to test a setpoint step.</li>
+            </ul>
+          </li>
+          <li class="guide-step">
+            <h3>Fine-tune the room model (optional)</h3>
+            <p>In <strong>⚙️ Show Advanced &amp; Firmware Settings</strong>: <strong>Plant Ambient / Equilibrium</strong> is where the sensor drifts with 0% output. <strong>Plant Full-Output Shift</strong> is how far 100% output moves it (negative for cooling). <strong>Plant Time Constant (τ)</strong>, <strong>Plant Deadtime (cycles)</strong>, <strong>Disturbance Cycle (0=off)</strong> and <strong>Disturbance Size</strong> add lag and a sudden load change.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Read the charts and cards</h3>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/pi_loop_simulator/03-closed-loop.webp" data-light-src="./images/pi_loop_simulator/03-closed-loop-light.webp" data-dark-width="1416" data-dark-height="903" data-light-width="1416" data-light-height="903" src="./images/pi_loop_simulator/03-closed-loop.webp" width="1416" height="903" loading="lazy"
+                  alt="Room / Duct Auto-Sim for the Cooling Zone use case: settings row, calculation breakdown, summary cards showing 7.1% overshoot and Not settled, and charts of sensor vs target and output with P and I terms">
+              </button>
+              <figcaption>Cooling zone, 90 cycles: target steps from 72 to 71 at cycle 45 and a load disturbance hits at cycle 70. The dashed pink line is the comparison engine.</figcaption>
+            </figure>
+            <ul>
+              <li><strong>Sensor Reading vs. Target</strong> – dashed blue is the target, green is the sensor, the shaded band is ± Proportional Spread.</li>
+              <li><strong>Loop Output % &amp; P / I Breakdown</strong> – orange is the final output, purple is P, cyan is I.</li>
+              <li><strong>Settled At</strong> – the cycle after which the sensor stays within ±10% of the spread from target to the end of the run. <strong>Not settled</strong> means the last cycle was still outside that band.</li>
+              <li><strong>Overshoot</strong> – the largest crossing past target, as % of the starting error. <strong>Saturated cycles</strong> counts cycles at 0% or 100%.</li>
+            </ul>
+          </li>
+        </ol>
+        <div class="guide-tip"><p><strong>What to do with it:</strong> If the sensor oscillates, lower Ki or raise iTimeout. If it creeps slowly toward target, raise Ki. Lots of saturated cycles means the gains or spread are too aggressive for the plant.</p></div>
+      </section>
+
+      <section id="waveforms" aria-labelledby="waveforms-title">
+        <h2 id="waveforms-title">Test waveforms (open loop)</h2>
+        <p>Here the sensor follows a fixed pattern no matter what the loop outputs. Use it to see the controller's pure response, for example how fast the integral winds up and unwinds.</p>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Choose a pattern</h3>
+            <p>Click <strong>📈 Test Waveforms</strong> and choose a <strong>Sensor Pattern</strong>:</p>
+            <ul>
+              <li><strong>Sudden Step</strong> – the sensor jumps from start to peak at the step cycle.</li>
+              <li><strong>Gradual Ramp</strong> – the sensor drifts from start to peak over the whole run.</li>
+              <li><strong>Sine Wave</strong> – the sensor swings between start and peak.</li>
+              <li><strong>Pulse &amp; Return</strong> – the sensor sits at peak from the step cycle to three times the step cycle, then returns. Good for checking integral windup.</li>
+              <li><strong>Zero-Crossing Square Wave</strong> – the sensor flips above and below target each half period. Good for checking how a loop handles error sign changes.</li>
+            </ul>
+          </li>
+          <li class="guide-step">
+            <h3>Set the values</h3>
+            <p>Set <strong>Target Setpoint (SP)</strong>, <strong>Start Sensor Reading</strong>, <strong>Peak / Step Sensor Reading</strong>, <strong>Total Cycles</strong> and <strong>Step Cycle / Wave Period</strong>. The charts update immediately.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/pi_loop_simulator/04-test-waveforms.webp" data-light-src="./images/pi_loop_simulator/04-test-waveforms-light.webp" data-dark-width="1416" data-dark-height="903" data-light-width="1416" data-light-height="903" src="./images/pi_loop_simulator/04-test-waveforms.webp" width="1416" height="903" loading="lazy"
+                  alt="Pulse and Return test waveform: sensor steps to 75 between cycles 12 and 36 then returns to 72; output climbs to 84% and stays at 64% held by the integral after the error returns to zero">
+              </button>
+              <figcaption>Pulse &amp; Return, period 12: after the sensor returns to target the P term drops to 0%, but the I term holds the output at 64%.</figcaption>
+            </figure>
+          </li>
+        </ol>
+        <div class="guide-note"><p><strong>Reading this example:</strong> some implementations clear the integral at zero error or when the error flips sign (for example <code>sn_profile_generic_pi.c</code> and the DAB loop). Switch <strong>Code Implementation (Device)</strong> and watch whether the output stays up or drops after the pulse.</p></div>
+      </section>
+
+      <section id="log-replay" aria-labelledby="replay-title">
+        <h2 id="replay-title">Replay CCU / node logs</h2>
+        <p>Feed recorded Setpoint and Sensor values from a real log into any implementation. The tool recalculates what that loop would output for each line. It does not read the output from the log.</p>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Collect the log lines</h3>
+            <p>Copy lines that contain the values, for example from a CCU log:</p>
+            <pre><code>12-09 08:00:00.412  1234  1301 I CCU_PLC : PlcProfile, processVariable: 76.20, targetValue: 72.0
+12-09 08:01:00.412  1234  1301 I CCU_PLC : PlcProfile, processVariable: 75.47, targetValue: 72.0</code></pre>
+            <p>Other text on the line, like timestamps and tags, is ignored. You can mix formats. Lines starting with <code>#</code> and lines without numbers are skipped.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Paste and parse</h3>
+            <p>Click <strong>📋 Paste CCU / Node Logs</strong>, paste into the text box and click <strong>Parse &amp; Simulate</strong>. To try it without a log, click <strong>Load Sample CCU Log</strong>.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Match the device and cycle period</h3>
+            <p>Set <strong>Code Implementation (Device)</strong> to the loop that produced the log, and make sure <strong>Cycle Period (sec/tick)</strong> matches how often the log lines were written. Each line is treated as one cycle.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/pi_loop_simulator/05-log-replay.webp" data-light-src="./images/pi_loop_simulator/05-log-replay-light.webp" data-dark-width="1416" data-dark-height="994" data-light-width="1416" data-light-height="994" src="./images/pi_loop_simulator/05-log-replay.webp" width="1416" height="994" loading="lazy"
+                  alt="Paste CCU / Node Logs mode with 40 synthetic CCU PlcProfile lines, calculation breakdown, summary cards showing settled at cycle 33, and charts of the replayed sensor vs target and recomputed output">
+              </button>
+              <figcaption>40 synthetic CCU PlcProfile lines replayed through GenericPIController.java and compared with sn_profile_vav.c.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Check the result against the device</h3>
+            <p>Compare the recomputed <strong>Output %</strong> with what the device actually commanded. A large difference usually means different gains, polarity, cycle period, or a reset of the integral on the device (for example after a restart).</p>
+          </li>
+        </ol>
+        <div class="guide-warning"><p><strong>Remember:</strong> after editing the pasted text, click <strong>Parse &amp; Simulate</strong> again. Settings changes (gains, device) re-run automatically.</p></div>
+      </section>
+
+      <section id="compare" aria-labelledby="compare-title">
+        <h2 id="compare-title">Compare two implementations</h2>
+        <p>Use this to answer "Would the node behave the same as the CCU with these settings?"</p>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Pick a second loop</h3>
+            <p>In <strong>Compare Against (Optional)</strong>, pick another implementation. Choose <strong>None (Single Engine)</strong> to turn it off. Many use case cards set a comparison for you. The badge on the right of section 2 changes to <strong>Comparing vs …</strong>.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Read the differences</h3>
+            <ul>
+              <li>The output chart adds a dashed pink <strong>Compare Engine %</strong> line.</li>
+              <li>The plain-English line shows <strong>Compare: x% (Δ y%)</strong> for the selected cycle.</li>
+              <li>A <strong>Max Engine Diff</strong> card shows the largest output gap across the run.</li>
+              <li>The trace table adds <strong>Cmp %</strong> and <strong>Δ %</strong> columns.</li>
+            </ul>
+          </li>
+          <li class="guide-step">
+            <h3>Inspect any cycle</h3>
+            <p>Hover a chart to see values, click a point on <strong>Loop Output % &amp; P / I Breakdown</strong>, or click a row in <strong>3. Cycle-by-Cycle Trace</strong>. The selected cycle is highlighted and section 2 shows its breakdown.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/pi_loop_simulator/06-trace-table.webp" data-light-src="./images/pi_loop_simulator/06-trace-table-light.webp" data-dark-width="1374" data-dark-height="406" data-light-width="1374" data-light-height="406" src="./images/pi_loop_simulator/06-trace-table.webp" width="1374" height="406" loading="lazy"
+                  alt="Cycle-by-Cycle Trace table with Cycle, Time, Target, Sensor, Limited Err, P, I, Output, Analog, Cmp % and Delta % columns; cycle 6 is highlighted">
+              </button>
+              <figcaption>Trace table with comparison columns. Cycle 6 is selected. <strong>Δ %</strong> is primary output minus comparison output.</figcaption>
+            </figure>
+          </li>
+        </ol>
+        <div class="guide-note"><p><strong>Note:</strong> Both loops get the same Setpoint and Sensor values. In Room / Duct Auto-Sim, the room is driven only by the primary loop's output, so the comparison line shows what the second loop would command in that same situation.</p></div>
+      </section>
+
+      <section id="relays" aria-labelledby="relays-title">
+        <h2 id="relays-title">Relay hysteresis</h2>
+        <p>Check how a staged relay would switch from the loop output, for example to count short-cycling.</p>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Enable a relay</h3>
+            <p>Open <strong>⚙️ Show Advanced &amp; Firmware Settings</strong> and tick <strong>Enable Relay 1 Hysteresis</strong> (and optionally <strong>Enable Relay 2 Hysteresis</strong>).</p>
+          </li>
+          <li class="guide-step">
+            <h3>Set ON and OFF thresholds</h3>
+            <p>The left box is the ON threshold (relay turns on when output ≥ this %). The right box is the OFF threshold (relay turns off when output ≤ this %). Defaults are 50/25 for Relay 1 and 80/60 for Relay 2.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/pi_loop_simulator/07-relay-hysteresis.webp" data-light-src="./images/pi_loop_simulator/07-relay-hysteresis-light.webp" data-dark-width="1416" data-dark-height="737" data-light-width="1416" data-light-height="737" src="./images/pi_loop_simulator/07-relay-hysteresis.webp" width="1416" height="737" loading="lazy"
+                  alt="Advanced and Firmware Settings panel with both relay hysteresis options enabled, followed by the calculation breakdown showing R1 ON R2 ON and a Relay 1 Trips card showing 1">
+              </button>
+              <figcaption>Both relays enabled. Step 4 shows <strong>R1:ON R2:ON</strong>, and <strong>Relay 1 Trips</strong> counts Relay 1 state changes.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Read the result</h3>
+            <p><strong>Relay 1 Trips</strong> is the number of times Relay 1 changed state during the run. Its sub-line shows the final state of R1 and R2. A high count means the ON/OFF band is too narrow for how much the output moves.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section id="export" aria-labelledby="export-title">
+        <h2 id="export-title">Export results</h2>
+        <p>The export buttons in the header save the run currently on screen, in any mode.</p>
+        <ul>
+          <li><strong>⬇️ Export CSV</strong> downloads <code>pi_loop_simulation.csv</code> with one row per cycle: <code>tick, timeSec, sp, pv, error, limitedError, pTerm, iTerm, cumulativeError, cv, outputPct, mappedAnalog, relay1, relay2, note</code>, plus <code>compareOutputPct</code> and <code>outputDeltaPct</code> when a comparison is active.</li>
+          <li><strong>⬇️ Export JSON</strong> downloads <code>pi_loop_simulation.json</code> with all settings (<code>config</code>), the summary values (<code>metrics</code>), and every cycle for both loops (<code>rows</code>, <code>compareRows</code>).</li>
+          <li><strong>↺ Reset</strong> clears the Interactive Sandbox history and re-runs the current mode.</li>
+        </ul>
+        <figure>
+          <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/pi_loop_simulator/08-guide-matrix.webp" data-light-src="./images/pi_loop_simulator/08-guide-matrix-light.webp" data-dark-width="1236" data-dark-height="689" data-light-width="1236" data-light-height="689" src="./images/pi_loop_simulator/08-guide-matrix.webp" width="1236" height="689" loading="lazy"
+              alt="PI Guide and Code Matrix dialog with four primer boxes on Error, P term, I term and Output, and a table comparing each repo and source file by where it runs, error sign, integral clamp and quirks">
+              </button>
+          <figcaption>The <strong>📖 PI Guide &amp; Code Matrix</strong> dialog. Useful to attach alongside an export when explaining a difference between devices.</figcaption>
+        </figure>
+        <div class="guide-tip"><p><strong>Tip:</strong> The JSON <code>config</code> block records every setting, so you can rebuild the same run later or share it with a colleague.</p></div>
+      </section>
+
+      <section id="tips" aria-labelledby="tips-title">
+        <h2 id="tips-title">Tips &amp; troubleshooting</h2>
+        <div class="guide-table-wrap">
+          <table>
+            <thead><tr><th scope="col">Problem</th><th scope="col">What to do</th></tr></thead>
+            <tbody>
+              <tr><td>Output stays at 0% even though the sensor is far from target.</td><td>The error sign is probably reversed for this loop. Toggle <strong>Invert Error Polarity</strong>. Also check that <strong>Allow Negative P-Term</strong> / <strong>Allow Negative Integral Memory</strong> are set as the device uses them.</td></tr>
+              <tr><td>Changing gains in Interactive Sandbox does nothing.</td><td>That mode only uses new settings on the next cycles. Click <strong>Clear History</strong> or one of the <strong>Run</strong> buttons.</td></tr>
+              <tr><td>Log replay shows "No cycles" or nothing changes.</td><td>Click <strong>Parse &amp; Simulate</strong> after pasting. Check that the lines contain <code>processVariable: …, targetValue: …</code>, <code>target = … measured = …</code>, or numeric CSV columns.</td></tr>
+              <tr><td>Replayed CSV uses the wrong columns.</td><td>With two columns the order must be <code>sp, pv</code>. With three or more, the first is ignored and the second and third are used as <code>sp</code> and <code>pv</code>.</td></tr>
+              <tr><td>The integral builds much faster or slower than on the device.</td><td>Check <strong>Cycle Period (sec/tick)</strong> and <strong>Integral Time (iTimeout)</strong>. Switching implementation resets the cycle period to its default.</td></tr>
+              <tr><td>Small differences between a C loop and the CCU loop.</td><td>Expected: the C loops use integer math scaled by <strong>C Firmware Int Scale</strong>. Untick <strong>Faithful Firmware Quirks</strong> to see how much comes from modelled firmware quirks.</td></tr>
+              <tr><td><strong>Settled At</strong> shows "Not settled".</td><td>The last cycle was still outside ±10% of the spread from target. Increase <strong>Cycles to Simulate</strong>, or turn off the setpoint change / disturbance to isolate the cause.</td></tr>
+              <tr><td>Analog value does not match Output %.</td><td><strong>Analog</strong> is the output scaled into <strong>Analog / Damper Min</strong>–<strong>Max</strong>. Set them to 0 and 100 to make them equal.</td></tr>
+              <tr><td>The comparison line is missing.</td><td>Pick an implementation in <strong>Compare Against (Optional)</strong>. In Interactive Sandbox, click <strong>Clear History</strong> after changing it.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="guide-footer">
+    <p>75F Toolkit · <a href="./index.html">All user guides</a> · <a href="../pi_loop_simulator.html" target="_blank" rel="noopener">Open PI Loop Simulator ↗</a></p>
+  </footer>
+</body>
+</html>

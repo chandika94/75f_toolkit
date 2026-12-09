@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>User Guide - PCN, CN &amp; MSS Decoder | 75F Toolkit</title>
+  <meta name="description" content="Step-by-step guide for the 75F Toolkit PCN, CN &amp; MSS Decoder: decode Protocol Converter Node, Connect Node and MyStat Split messages from CCU logs.">
+  <link rel="stylesheet" href="./guide.css">
+  <script src="./guide.js"></script>
+  <link rel="stylesheet" href="../scripts/toolkit_navigation.css">
+  <script src="./toolkit_updates.js" defer></script>
+</head>
+<body>
+  <nav class="suite-nav-bar" aria-label="75F Toolkit user guides" data-toolkit-base="../">
+    <span class="suite-nav-label">75F Guides</span>
+    <div class="suite-nav-screens">
+      <a href="./haystack_domain_points_decoder.html" class="suite-nav-link"><span aria-hidden="true">📍</span> Points Decoder</a>
+      <a href="./haystack_domain_models_comparison.html" class="suite-nav-link"><span aria-hidden="true">📊</span> Models Comparison</a>
+      <a href="./pcn_settings_decoder.html" class="suite-nav-link active" aria-current="page"><span aria-hidden="true">🔌</span> PCN, CN &amp; MSS Decoder</a>
+      <a href="./recommended_versions.html" class="suite-nav-link"><span aria-hidden="true">🚀</span> Recommended Versions</a>
+      <details class="suite-nav-more">
+        <summary aria-label="More guides" aria-expanded="false" title="More guides">•••</summary>
+        <div class="suite-nav-menu">
+          <a href="./remote_ccu_logs_analyzer.html" class="suite-nav-link"><span aria-hidden="true">🧠</span> Remote CCU Logs Analyzer</a>
+          <a href="./smartnode_regular_update_decoder.html" class="suite-nav-link"><span aria-hidden="true">🔄</span> SmartNode Decoder</a>
+          <a href="./timezone_comparison.html" class="suite-nav-link"><span aria-hidden="true">🌐</span> TZ Comparison</a>
+          <a href="./pi_loop_simulator.html" class="suite-nav-link"><span aria-hidden="true">🎛️</span> PI Loop Simulator</a>
+        </div>
+      </details>
+    </div>
+    <div class="suite-nav-actions">
+      <a href="../pcn_settings_decoder.html" class="suite-guide-link" target="_blank" rel="noopener">75F Tools ↗</a>
+      <button type="button" class="suite-theme-btn" id="guide-theme" title="Toggle Light/Dark Theme">Theme</button>
+    </div>
+  </nav>
+  <header class="guide-header">
+    <div class="guide-title-row">
+      <span class="guide-brand" aria-hidden="true">75F</span>
+      <div>
+        <p class="guide-kicker">75F Toolkit · User Guide</p>
+        <h1>PCN, CN &amp; MSS Decoder</h1>
+        <p class="guide-summary">Turn CCU logcat logs or copied byte arrays into readable PCN (Protocol Converter Node), CN (Connect Node Modbus RTU) and MSS (MyStat Split) settings, registers, diagnostics and history. Built for CCU, field and support engineers.</p>
+      </div>
+    </div>
+    <div class="guide-actions">
+      <a class="guide-btn primary" href="../pcn_settings_decoder.html" target="_blank" rel="noopener">Open PCN, CN &amp; MSS Decoder ↗</a>
+    </div>
+  </header>
+
+  <div class="guide-layout">
+    <nav class="guide-toc" aria-label="On this page">
+      <h2>On this page</h2>
+      <ol>
+        <li><a href="#overview">Overview</a></li>
+        <li><a href="#before-you-start">Before you start</a></li>
+        <li><a href="#quick-start">Quick start</a></li>
+        <li><a href="#load-log">Load a log or archive</a></li>
+        <li><a href="#settings-registers">PCN settings &amp; registers</a></li>
+        <li><a href="#message-inspector">Message Inspector &amp; byte map</a></li>
+        <li><a href="#connect-transactions">Connect Node transactions</a></li>
+        <li><a href="#mss-equipment">MyStat Split &amp; equipment models</a></li>
+        <li><a href="#charts">Telemetry charts</a></li>
+        <li><a href="#lifecycle">Sequence, OTA &amp; reboots</a></li>
+        <li><a href="#paste-payload">Decode a pasted payload</a></li>
+        <li><a href="#exports">Exports &amp; reference</a></li>
+        <li><a href="#tips">Tips &amp; troubleshooting</a></li>
+      </ol>
+    </nav>
+
+    <main>
+      <section id="overview" aria-labelledby="overview-title">
+        <h2 id="overview-title">Overview</h2>
+        <p>The CCU logs its traffic to PCNs, Connect Nodes and MyStat Split devices as long rows of numbers. This tool finds those messages in a log and decodes them for you. You can see what was configured, what each register read, and when things changed. It also shows sequence, firmware OTA, reboot and equipment events.</p>
+        <ul class="guide-features">
+          <li><strong>Settings &amp; registers</strong><br>RS485 settings, Modbus servers and a register map that pairs read and write values.</li>
+          <li><strong>Change history</strong><br>A timeline of every settings or register value change, per device.</li>
+          <li><strong>Connect Modbus transactions</strong><br>Requests matched to responses, with the changed values highlighted.</li>
+          <li><strong>Byte-level inspection</strong><br>A colour byte map and a decoded field table for any single message.</li>
+          <li><strong>Charts</strong><br>RF link quality, slave connectivity, sequence run time and register values over time.</li>
+          <li><strong>Lifecycle &amp; health</strong><br>Sequence and OTA events, errors, reboots, equipment re-pairing and Connect polling coverage.</li>
+        </ul>
+      </section>
+
+      <section id="before-you-start" aria-labelledby="before-title">
+        <h2 id="before-title">Before you start</h2>
+        <ul>
+          <li>You need a <strong>CCU logcat log</strong> as a <code>.txt</code> or <code>.log</code> file. A <code>.zip</code> or <code>.7z</code> archive of logs also works. A <code>.json</code> file is accepted too.</li>
+          <li>Or you can paste a single message as a byte array (for example <code>[71, -127, 12, …]</code>) or as hex.</li>
+          <li>The log must contain the PCN, Connect or MyStat Split lines. Debug logging must have been on when the problem happened.</li>
+          <li>Everything runs in your browser. Logs and archives are processed on your computer and are never uploaded.</li>
+          <li>Use a current Edge or Chrome. <code>.7z</code> files need WebAssembly and Web Worker support, which current browsers have.</li>
+        </ul>
+        <div class="guide-note"><p><strong>Note:</strong> In this guide, <em>PCN</em> = Protocol Converter Node, <em>CN</em> = Connect Node (Modbus RTU), and <em>MSS</em> = MyStat Split. All screenshots use a made-up "Demo Site" log.</p></div>
+      </section>
+
+      <section id="quick-start" aria-labelledby="quick-start-title">
+        <h2 id="quick-start-title">Quick start</h2>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Open the tool and load your log</h3>
+            <p>Open the <a href="../pcn_settings_decoder.html" target="_blank" rel="noopener">PCN, CN &amp; MSS Decoder</a>. Click <strong>📂 Load Log / Archive</strong> and choose your log, ZIP or 7z file. You can also drag the file onto the <strong>CCU Log / Byte Array / Hex Input</strong> card.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Pick a device</h3>
+            <p>When the scan finishes, the <strong>PCN, CN &amp; MSS Devices in Log</strong> card lists every device that was found. Click a device button, for example <strong>Node 3201</strong>.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/pcn_settings_decoder/01-log-loaded.webp" data-light-src="./images/pcn_settings_decoder/01-log-loaded-light.webp" data-dark-width="1680" data-dark-height="900" data-light-width="1680" data-light-height="900" src="./images/pcn_settings_decoder/01-log-loaded.webp" width="1680" height="900" loading="lazy"
+                  alt="Decoder after loading demo-site-ccu-logcat.txt: header pills show 3 dev, 205 msgs, 3 changes; the devices card lists Node 3201, MyStat Split 4100 and Connect Node 3202 (slave 3); workspace tabs and an OTA / lifecycle errors banner appear below">
+              </button>
+              <figcaption>After loading a log: devices are grouped by type. The tabs below switch between views for the selected device.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Choose a view</h3>
+            <p>Use the tabs under the devices card:</p>
+            <ul>
+              <li><strong>📊 Settings &amp; Registers</strong>: current configuration, change history and the register map.</li>
+              <li><strong>🔍 Message Inspector</strong>: one message at a time, byte by byte.</li>
+              <li><strong>📈 Regular Update &amp; Diag Charts</strong>: values over time.</li>
+              <li><strong>🔄 Sequence, OTA &amp; Reboots</strong>: lifecycle events and errors.</li>
+              <li><strong>📑 Combined View</strong>: all of the above on one page.</li>
+            </ul>
+          </li>
+        </ol>
+        <div class="guide-tip"><p><strong>Tip:</strong> If a red <strong>OTA / lifecycle errors</strong> banner appears, start there. Click <strong>Inspect in History →</strong> to jump to those errors.</p></div>
+      </section>
+
+      <section id="load-log" aria-labelledby="load-log-title">
+        <h2 id="load-log-title">Load a log or archive</h2>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Load the file</h3>
+            <p>Click <strong>📂 Load Log / Archive</strong>, or drag and drop the file onto the input card. ZIP and 7z archives are opened in the browser. Log files inside them (<code>.txt</code>, <code>.log</code>, <code>.json</code>, rotations such as <code>.log.1</code>, and <code>logcat</code> files) are scanned in archive order. Other files are ignored.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Check the counts</h3>
+            <p>A banner shows how many <strong>PCN</strong>, <strong>CN</strong> and <strong>MSS</strong> messages were found, plus telemetry / lifecycle records. The header shows a summary pill (devices • messages • changes) and the file name. If all counts are 0, the log has no decodable traffic for these devices.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Understand the device groups</h3>
+            <p>Devices are listed under these headings:</p>
+            <ul>
+              <li><strong>PCN RF + CN Modbus Slaves</strong>: PCNs, shown as <strong>Node &lt;address&gt;</strong>.</li>
+              <li><strong>MyStat Split External Modbus Equip</strong>: MyStat Split devices.</li>
+              <li><strong>Connect Modbus slaves (Connect Nodes)</strong>: Connect Nodes and their slave ID.</li>
+              <li><strong>Unidentified PCN / MSS Devices</strong>: the log did not say whether the node is a PCN or a MyStat Split. The messages are still decoded.</li>
+            </ul>
+            <p>Each button shows the message count, the number of changes, and a short summary such as logged slaves and baud rate.</p>
+          </li>
+        </ol>
+        <div class="guide-note"><p><strong>Note:</strong> The input card may collapse after a log loads. Click <strong>▼ Expand</strong> to show it again. To start over, click <strong>✕ Unload File</strong> on the file banner or <strong>Clear</strong>. Loading another file also replaces the current one.</p></div>
+      </section>
+
+      <section id="settings-registers" aria-labelledby="settings-title">
+        <h2 id="settings-title">PCN settings &amp; registers</h2>
+        <p>Select a PCN and open <strong>📊 Settings &amp; Registers</strong>. This view answers "what was the device told to do, and what did it read back?"</p>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Check the configuration</h3>
+            <p>The <strong>PCN Device &amp; RS485 Configuration</strong> card shows baud rate, parity, stop bits and the configured Modbus servers (slaves). Compare these with the equipment's Modbus settings. A baud or parity mismatch is a common reason for no communication.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Read the change history</h3>
+            <p><strong>Settings Changes</strong> lists entries in time order. <strong>Initial</strong> is the first configuration seen. <strong>Read Updated</strong> means a regular update reported new values. <strong>Settings Changed</strong> means new settings or writes were sent. Click an entry to show the register map at that moment. Switch between <strong>Changes</strong> and <strong>All</strong> to hide or show entries with no change.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Read the register map</h3>
+            <p><strong>Correlated Modbus Register Map</strong> shows each register with its slave ID, type, raw bytes and decoded value. Use the <strong>All</strong>, <strong>Read (110/122/112)</strong> and <strong>Write (114/123/116)</strong> pills to filter. If 32-bit values look wrong, change the grouping (for example <strong>16-bit Per Register</strong>) or the <strong>Endianness</strong> setting.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/pcn_settings_decoder/02-pcn-settings-registers.webp" data-light-src="./images/pcn_settings_decoder/02-pcn-settings-registers-light.webp" data-dark-width="1656" data-dark-height="1250" data-light-width="1656" data-light-height="1250" src="./images/pcn_settings_decoder/02-pcn-settings-registers.webp" width="1656" height="1250" loading="lazy"
+                  alt="Settings and Registers view for Node 3201: RS485 57600 bps, parity None, 1 stop bit, two Modbus servers; Settings Changes list with Initial and Read Updated entries; register map with read registers and a write register showing decoded float values and an All CRCs Verified badge">
+              </button>
+              <figcaption>Configuration at the top, change history on the left, and the register map for the selected moment on the right.</figcaption>
+            </figure>
+          </li>
+        </ol>
+        <div class="guide-tip"><p><strong>Tip:</strong> The green <strong>All CRCs Verified</strong> badge means the CRC in each reading matches the settings the CCU sent. If it shows <strong>CRC Mismatch</strong>, the device may be running different settings from the ones the CCU expects.</p></div>
+      </section>
+
+      <section id="message-inspector" aria-labelledby="inspector-title">
+        <h2 id="inspector-title">Message Inspector &amp; byte map</h2>
+        <p>Use this view when you need to see exactly what one message contained.</p>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Pick a message</h3>
+            <p>Open <strong>🔍 Message Inspector</strong>. <strong>Extracted Messages</strong> lists the selected device's messages in time order. Filter with <strong>Snapshot</strong>, <strong>Settings</strong>, <strong>Write (116)</strong>, <strong>Read (112)</strong>, <strong>Diag (72→118)</strong> or <strong>All</strong>. Each card shows the direction (<strong>CCU → FW</strong> or <strong>FW → CCU</strong>), message type and a short summary. Click a card to inspect it.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Read the summary cards</h3>
+            <p>The cards at the top show the message type, node address and key facts. For a diagnostic (72→118) message this includes RF signal (RSSI/LQI) and how many Modbus servers are connected.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Use the byte map and field table</h3>
+            <p><strong>Visual Byte Map</strong> shows every byte. Hover or click a byte to find its field. Switch between <strong>Hex + Offset</strong>, <strong>Signed Dec</strong> and <strong>Unsigned Dec</strong>. <strong>Decoded Fields</strong> lists each field with its offset, raw bytes and meaning. Narrow it with the category pills (<strong>Header</strong>, <strong>Diagnostics</strong> and so on) or the search box.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/pcn_settings_decoder/03-message-inspector.webp" data-light-src="./images/pcn_settings_decoder/03-message-inspector-light.webp" data-dark-width="1656" data-dark-height="1300" data-light-width="1656" data-light-height="1300" src="./images/pcn_settings_decoder/03-message-inspector.webp" width="1656" height="1300" loading="lazy"
+                  alt="Message Inspector with a 72 to 118 diagnostic message selected: summary cards show node 3201, RF link -58 dBm LQI 150 and 2 servers connected; the Visual Byte Map shows 64 bytes; Decoded Fields lists header and per-slave diagnostic fields such as connected, runCount and status">
+              </button>
+              <figcaption>A 72→118 diagnostic message: RF link quality and per-slave status (connected, run count, run time, error code).</figcaption>
+            </figure>
+          </li>
+        </ol>
+        <div class="guide-tip"><p><strong>Tip:</strong> In a diagnostic message, <code>connected=false</code> or a non-zero <code>err</code> for a slave points to a Modbus problem between the PCN and that equipment.</p></div>
+      </section>
+
+      <section id="connect-transactions" aria-labelledby="connect-title">
+        <h2 id="connect-title">Connect Node transactions</h2>
+        <p>For a Connect Node, the tool matches each Modbus request in the log to its response. It then decodes the registers using the request's start address.</p>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Select the Connect Node</h3>
+            <p>Click the device under <strong>Connect Modbus slaves (Connect Nodes)</strong>, for example <strong>Connect Node 3202 (slave 3)</strong>, then open <strong>📊 Settings &amp; Registers</strong>.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Review the transactions</h3>
+            <p><strong>Connect Transactions</strong> lists each request and response pair. A <strong>N changed</strong> badge means values differ from the previous read of the same operation; the changed registers are listed with old → new values. Use <strong>Message types</strong> to show only some operations, and <strong>Changed only</strong> to hide transactions with no change.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Check the register values</h3>
+            <p>Click a transaction. <strong>Connect Register Values (Selected Transaction)</strong> shows each register, its type, raw bytes, decoded value and CRC check. Changed rows are highlighted.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/pcn_settings_decoder/04-connect-transactions.webp" data-light-src="./images/pcn_settings_decoder/04-connect-transactions-light.webp" data-dark-width="1656" data-dark-height="1150" data-light-width="1656" data-light-height="1150" src="./images/pcn_settings_decoder/04-connect-transactions.webp" width="1656" height="1150" loading="lazy"
+                  alt="Connect Node 3202 view: Connect Transactions list showing read responses with 1 changed and 6 changed badges, for example Discharge Air Temp changed from 55 to 56.44; the right panel shows a READ_DIAGNOSTIC_INFO register table with RTU CRC Match on every row">
+              </button>
+              <figcaption>Left: transactions with changed values highlighted. Right: decoded registers for the selected transaction.</figcaption>
+            </figure>
+          </li>
+        </ol>
+        <div class="guide-warning"><p><strong>Important:</strong> A write request (FC16) shows the <em>requested</em> value only. It does not prove the device accepted it. Check a later read response to confirm.</p></div>
+      </section>
+
+      <section id="mss-equipment" aria-labelledby="mss-title">
+        <h2 id="mss-title">MyStat Split &amp; equipment models</h2>
+        <p>MyStat Split devices use the same message layouts as a PCN. When the log identifies a node as a MyStat Split, it is listed as <strong>MyStat Split &lt;address&gt;</strong> and its messages count as MSS.</p>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Inspect the MyStat Split device</h3>
+            <p>Click the device under <strong>MyStat Split External Modbus Equip</strong>. <strong>📊 Settings &amp; Registers</strong> works the same way as for a PCN. Register names are shown when the log provides them, for example <em>Room Temperature</em> or <em>Fan Speed Control</em>.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/pcn_settings_decoder/05-mss-register-map.webp" data-light-src="./images/pcn_settings_decoder/05-mss-register-map-light.webp" data-dark-width="1656" data-dark-height="1000" data-light-width="1656" data-light-height="1000" src="./images/pcn_settings_decoder/05-mss-register-map.webp" width="1656" height="1000" loading="lazy"
+                  alt="MyStat Split 4100 settings view: change history with Read Updated and Settings Changed entries, and a register map with Unit Command, Fan Speed Control and Room Temperature registers for read and write flows">
+              </button>
+                                <figcaption>MyStat Split 4100: read and write values for each register, with register names from the log.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Check which equipment models were paired</h3>
+            <p>Expand <strong>Paired Equipment Models</strong> below the devices card. It lists the device, equipment, slave, <strong>Model</strong>, <strong>Source Model Version</strong> and where the association came from (with the log line). Use it to confirm the right model and version were used.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/pcn_settings_decoder/06-equipment-models.webp" data-light-src="./images/pcn_settings_decoder/06-equipment-models-light.webp" data-dark-width="1656" data-dark-height="412" data-light-width="1656" data-light-height="412" src="./images/pcn_settings_decoder/06-equipment-models.webp" width="1656" height="412" loading="lazy"
+                  alt="Paired Equipment Models table listing PCN 3201 native and Connect equipment, MyStat Split 4100 external Modbus equipment and Connect Node 3202, each with slave, model name, source model version and source log line">
+              </button>
+              <figcaption>Models and versions seen in the log, with the log line that links each one to a device.</figcaption>
+            </figure>
+          </li>
+        </ol>
+        <div class="guide-note"><p><strong>Note:</strong> This list shows what the log recorded. It is history, not proof of what is paired right now.</p></div>
+      </section>
+
+      <section id="charts" aria-labelledby="charts-title">
+        <h2 id="charts-title">Telemetry charts</h2>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Open the charts</h3>
+            <p>Select a device and open <strong>📈 Regular Update &amp; Diag Charts</strong>. Summary cards show the time window, RF link range, slave connectivity, sequence run time and errors, and regular update health.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Pick a time window</h3>
+            <p>Under <strong>Time Window</strong>, choose <strong>All Data</strong>, <strong>15m</strong>, <strong>30m</strong>, <strong>1h</strong>, <strong>6h</strong>, <strong>12h</strong> or <strong>24h</strong>. Step through with <strong>◀ Prev</strong> and <strong>Next ▶</strong>, or click <strong>✎ Set Exact Time</strong>. Drag on a chart to zoom. <strong>Reset Zoom</strong> or a double-click goes back.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/pcn_settings_decoder/07-telemetry-charts.webp" data-light-src="./images/pcn_settings_decoder/07-telemetry-charts-light.webp" data-dark-width="1656" data-dark-height="1500" data-light-width="1656" data-light-height="1500" src="./images/pcn_settings_decoder/07-telemetry-charts.webp" width="1656" height="1500" loading="lazy"
+                  alt="Charts view for Node 3201: time window bar, summary cards, RF Link Quality chart of LQI and RSSI, Modbus Slave Connectivity chart where slave 2 drops offline once, Sequence Execution Time chart and Sequence Run Count, Status and Errors chart with a run counter reset">
+              </button>
+              <figcaption>RF link quality, slave connectivity and sequence charts. Here slave 2 goes offline once and the run counters reset.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Read the charts</h3>
+            <ul>
+              <li><strong>RF Link Quality</strong>: low LQI or very negative RSSI suggests a weak radio link.</li>
+              <li><strong>Modbus Slave Connectivity</strong>: drops to 0 (OFF) show when a slave stopped answering.</li>
+              <li><strong>Sequence Run Count, Status &amp; Errors</strong>: a sudden drop in run count means the counter reset (reload or restart).</li>
+              <li><strong>PCN Regular Update Cycle Health</strong>: OK, deferred write or CRC mismatch for each update.</li>
+              <li><strong>PCN / CN / MSS Register Values Over Time</strong>: click a legend pill to hide or show a line; Shift+Click shows only that one.</li>
+            </ul>
+          </li>
+        </ol>
+      </section>
+
+      <section id="lifecycle" aria-labelledby="lifecycle-title">
+        <h2 id="lifecycle-title">Sequence, OTA &amp; reboots</h2>
+        <p>This view gathers sequence downloads, firmware OTA, reboots, equipment changes and errors into one history.</p>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Open the history</h3>
+            <p>Open <strong>🔄 Sequence, OTA &amp; Reboots</strong>. The cards at the top count events, critical errors, reboots, firmware/OTA/sequence events and equipment re-pairing. Click <strong>Critical Errors</strong> to show only errors.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Filter the list</h3>
+            <p>Click a category pill such as <strong>Sequence</strong> or <strong>Equipment</strong>. Use <strong>Device / Zone</strong> to switch between the selected node and all devices. Tick <strong>Errors only</strong>, or type in the search box. Use the <strong>Window</strong> buttons to narrow the time range.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/pcn_settings_decoder/08-lifecycle-history.webp" data-light-src="./images/pcn_settings_decoder/08-lifecycle-history-light.webp" data-dark-width="1656" data-dark-height="1350" data-light-width="1656" data-light-height="1350" src="./images/pcn_settings_decoder/08-lifecycle-history.webp" width="1656" height="1350" loading="lazy"
+                  alt="Sequence, Firmware OTA, Reboots and Equipment History for Node 3201: summary cards show 11 events and 2 critical errors; table rows include sequence observed, sequence requested, a sequence error for RF Signal Dead, run counter reset warnings and equipment removed and re-paired entries">
+              </button>
+              <figcaption>Each row shows the time and log line, the device, the event type and status, and the evidence from the log. Error rows have a red edge.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Check Connect polling health</h3>
+            <p>Below the history, <strong>Connect Polling Coverage (Full Capture)</strong> shows each Connect operation's requests and responses. Watch for a match rate under 100%, timeouts, responses without a matching request, and <strong>Trailing Unanswered</strong> requests at the end of the log.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/pcn_settings_decoder/09-polling-coverage.webp" data-light-src="./images/pcn_settings_decoder/09-polling-coverage-light.webp" data-dark-width="1656" data-dark-height="601" data-light-width="1656" data-light-height="601" src="./images/pcn_settings_decoder/09-polling-coverage.webp" width="1656" height="601" loading="lazy"
+                  alt="Connect Polling Coverage table for Connect Node 3202 with four operations; READ_SEQUENCE_REG_INFO shows 25 requests, 24 responses, 96% matched and 1 timeout, the other operations are 100% matched with 0 unanswered">
+              </button>
+              <figcaption>READ_SEQUENCE_REG_INFO has one timeout (96% matched). The other operations are healthy.</figcaption>
+            </figure>
+          </li>
+        </ol>
+        <div class="guide-tip"><p><strong>Tip:</strong> A run counter reset warning says "possible reload/reset, not proof of reboot". Confirm a real reboot from the <strong>Reboots</strong> category or other CCU logs.</p></div>
+      </section>
+
+      <section id="paste-payload" aria-labelledby="paste-title">
+        <h2 id="paste-title">Decode a pasted payload</h2>
+        <p>Use this when you have a single message copied from a log line, a ticket or a colleague.</p>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Paste the bytes</h3>
+            <p>If a log is loaded, click <strong>Clear</strong> first. Paste a byte array such as <code>[71, -127, 12, 0, …]</code> or hex into the input box. It decodes straight away. Press <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to decode again.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Choose a mode if needed</h3>
+            <p><strong>Auto Detect (Logs &amp; Single Payloads)</strong> works for most input. If it guesses wrong, pick the message type from the drop-down, for example 71→109, 112 or 72→118. For Connect frames, choose <strong>Connect Modbus RTU Request (FC 03 / 04 / 16)</strong> or <strong>Connect Modbus RTU Response (request context from logs)</strong>.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/pcn_settings_decoder/10-paste-payload.webp" data-light-src="./images/pcn_settings_decoder/10-paste-payload-light.webp" data-dark-width="1680" data-dark-height="1250" data-light-width="1680" data-light-height="1250" src="./images/pcn_settings_decoder/10-paste-payload.webp" width="1680" height="1250" loading="lazy"
+                  alt="A pasted 31-byte array decoded as CM_TO_DEVICE_OVER_AIR_PCN_SETTINGS via 71: summary cards show node address 3201, PROFILE_MAP_PCN at 19200 bps, 2 active servers and wrapper 71 to 109, with the byte map and decoded fields below">
+              </button>
+              <figcaption>A pasted 71→109 settings message: node address, RS485 profile and configured servers are decoded at once.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Copy it back out</h3>
+            <p>Use <strong>Copy Active Hex</strong> or <strong>Copy Signed Array</strong> to share the exact bytes in a ticket.</p>
+          </li>
+        </ol>
+        <div class="guide-note"><p><strong>Note:</strong> A pasted message has no log around it, so the node is listed under <strong>Unidentified PCN / MSS Devices</strong>. A Connect response on its own has no start address, so register names need the request from a log.</p></div>
+      </section>
+
+      <section id="exports" aria-labelledby="exports-title">
+        <h2 id="exports-title">Exports &amp; reference</h2>
+        <div class="guide-table-wrap">
+          <table>
+            <thead><tr><th scope="col">Button</th><th scope="col">Where</th><th scope="col">What you get</th></tr></thead>
+            <tbody>
+              <tr><td><strong>📗 Export Workbook (.xlsx)</strong></td><td>Devices card</td><td>An Excel workbook for the whole session, including lifecycle and Connect polling coverage sheets.</td></tr>
+              <tr><td><strong>💾 Export All JSON</strong></td><td>Devices card, lifecycle view</td><td>The full decoded session as JSON.</td></tr>
+              <tr><td><strong>📊 Copy Register CSV</strong></td><td>Register map</td><td>The register table, ready to paste into a spreadsheet.</td></tr>
+              <tr><td><strong>📋 Copy JSON</strong>, <strong>💾 Download JSON</strong>, <strong>📗 Download Excel</strong>, <strong>📊 Copy CSV</strong></td><td>Decoded Fields</td><td>The fields of the selected message.</td></tr>
+              <tr><td><strong>📊 Export Telemetry CSV</strong></td><td>Charts view</td><td>Chart data inside the selected time window.</td></tr>
+              <tr><td><strong>📊 Export Filtered CSV</strong></td><td>Lifecycle view</td><td>Every lifecycle event that matches your filters, not only the visible page.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Click <strong>📖 Struct Reference</strong> at the top of the tool to open the protocol reference. It lists message layouts, Connect operation ranges and diagnostic formats.</p>
+      </section>
+
+      <section id="tips" aria-labelledby="tips-title">
+        <h2 id="tips-title">Tips &amp; troubleshooting</h2>
+        <div class="guide-table-wrap">
+          <table>
+            <thead><tr><th scope="col">Problem</th><th scope="col">What to do</th></tr></thead>
+            <tbody>
+              <tr><td>The banner shows 0 PCN, CN and MSS messages.</td><td>The log has no traffic for these devices. Check you picked the right CCU and time range, and that debug logging was on.</td></tr>
+              <tr><td>The archive will not open or shows an error.</td><td>ZIP64, multi-disk ZIP and password-protected 7z archives are not supported. Extract the logs and load the <code>.txt</code>/<code>.log</code> file instead.</td></tr>
+              <tr><td>A node is under <strong>Unidentified PCN / MSS Devices</strong>.</td><td>The log does not say if it is a PCN or a MyStat Split. Load a longer log that includes the device records or settings announcements. The messages are still decoded.</td></tr>
+              <tr><td>32-bit register values look wrong or huge.</td><td>Change the grouping (<strong>16-bit Per Register</strong> or <strong>Combine Every 2 Registers</strong>) or the <strong>Endianness</strong> setting in the register map.</td></tr>
+              <tr><td>Connect registers show no names.</td><td>The response was decoded without its request. Make sure the log includes the <code>sendRequestAndLockComm</code> request lines.</td></tr>
+              <tr><td>A pasted payload decodes as the wrong type.</td><td>Pick the exact message type in the mode drop-down instead of <strong>Auto Detect</strong>.</td></tr>
+              <tr><td>Times look one year off.</td><td>Logcat lines have no year, so the tool assumes 2026. Times are not converted to your time zone.</td></tr>
+              <tr><td>The input box disappeared after loading.</td><td>The input card collapsed. Click <strong>▼ Expand</strong>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="guide-footer">
+    <p>75F Toolkit · <a href="./index.html">All user guides</a> · <a href="../pcn_settings_decoder.html" target="_blank" rel="noopener">Open PCN, CN &amp; MSS Decoder ↗</a></p>
+  </footer>
+</body>
+</html>

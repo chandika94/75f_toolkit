@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>User Guide - Timezone Comparison &amp; UTC Offset Analyzer | 75F Toolkit</title>
+  <meta name="description" content="Step-by-step guide for the 75F Toolkit Timezone Comparison &amp; UTC Offset Analyzer.">
+  <link rel="stylesheet" href="./guide.css">
+  <script src="./guide.js"></script>
+  <link rel="stylesheet" href="../scripts/toolkit_navigation.css">
+  <script src="./toolkit_updates.js" defer></script>
+</head>
+<body>
+  <nav class="suite-nav-bar" aria-label="75F Toolkit user guides" data-toolkit-base="../">
+    <span class="suite-nav-label">75F Guides</span>
+    <div class="suite-nav-screens">
+      <a href="./haystack_domain_points_decoder.html" class="suite-nav-link"><span aria-hidden="true">📍</span> Points Decoder</a>
+      <a href="./haystack_domain_models_comparison.html" class="suite-nav-link"><span aria-hidden="true">📊</span> Models Comparison</a>
+      <a href="./pcn_settings_decoder.html" class="suite-nav-link"><span aria-hidden="true">🔌</span> PCN, CN &amp; MSS Decoder</a>
+      <a href="./recommended_versions.html" class="suite-nav-link"><span aria-hidden="true">🚀</span> Recommended Versions</a>
+      <details class="suite-nav-more">
+        <summary aria-label="More guides" aria-expanded="false" title="More guides">•••</summary>
+        <div class="suite-nav-menu">
+          <a href="./remote_ccu_logs_analyzer.html" class="suite-nav-link"><span aria-hidden="true">🧠</span> Remote CCU Logs Analyzer</a>
+          <a href="./smartnode_regular_update_decoder.html" class="suite-nav-link"><span aria-hidden="true">🔄</span> SmartNode Decoder</a>
+          <a href="./timezone_comparison.html" class="suite-nav-link active" aria-current="page"><span aria-hidden="true">🌐</span> TZ Comparison</a>
+          <a href="./pi_loop_simulator.html" class="suite-nav-link"><span aria-hidden="true">🎛️</span> PI Loop Simulator</a>
+        </div>
+      </details>
+      <span class="suite-nav-current"><span class="suite-nav-next" aria-hidden="true">▶️</span><a href="./timezone_comparison.html" class="suite-nav-link active" aria-current="page"><span aria-hidden="true">🌐</span> TZ Comparison</a></span>
+    </div>
+    <div class="suite-nav-actions">
+      <a href="../timezone_comparison.html" class="suite-guide-link" target="_blank" rel="noopener">75F Tools ↗</a>
+      <button type="button" class="suite-theme-btn" id="guide-theme" title="Toggle Light/Dark Theme">Theme</button>
+    </div>
+  </nav>
+  <header class="guide-header">
+    <div class="guide-title-row">
+      <span class="guide-brand" aria-hidden="true">75F</span>
+      <div>
+        <p class="guide-kicker">75F Toolkit · User Guide</p>
+        <h1>Timezone Comparison &amp; UTC Offset Analyzer</h1>
+        <p class="guide-summary">Look up the timezone, UTC offset and daylight saving (DST) rules for any city, state, country or IANA ID, and compare two timezone lists to find what is extra, missing or invalid. Built for engineers and support staff who check timezone lists, site settings or device configurations.</p>
+      </div>
+    </div>
+    <div class="guide-actions">
+      <a class="guide-btn primary" href="../timezone_comparison.html" target="_blank" rel="noopener">Open Timezone Comparison ↗</a>
+    </div>
+  </header>
+
+  <div class="guide-layout">
+    <nav class="guide-toc" aria-label="On this page">
+      <h2>On this page</h2>
+      <ol>
+        <li><a href="#overview">Overview</a></li>
+        <li><a href="#before-you-start">Before you start</a></li>
+        <li><a href="#quick-start">Quick start</a></li>
+        <li><a href="#lookup">Look up a city, state or country</a></li>
+        <li><a href="#catalog">Browse all supported timezones</a></li>
+        <li><a href="#load-lists">Load List A and List B</a></li>
+        <li><a href="#all-timezones">All Timezones &amp; UTC Offsets</a></li>
+        <li><a href="#extra-missing">Extra vs Missing</a></li>
+        <li><a href="#grouped-offset">Grouped by UTC Offset</a></li>
+        <li><a href="#match-mode">Match modes</a></li>
+        <li><a href="#dst">Reading DST information</a></li>
+        <li><a href="#export">Export to Excel or CSV</a></li>
+        <li><a href="#tips">Tips &amp; troubleshooting</a></li>
+      </ol>
+    </nav>
+
+    <main>
+      <section id="overview" aria-labelledby="overview-title">
+        <h2 id="overview-title">Overview</h2>
+        <p>Timezone lists often drift apart. A product may expect one set of timezones while a device, a database or a customer file uses another. Some entries use old alias names (for example <code>Asia/Calcutta</code> instead of <code>Asia/Kolkata</code>). Some are misspelled. This tool shows these differences in one place, together with the UTC offset and DST rules of every timezone.</p>
+        <ul class="guide-features">
+          <li><strong>Quick lookup</strong><br>Type a city, state, country or IANA ID and see its UTC offset, current local time and DST schedule.</li>
+          <li><strong>Supported timezone catalog</strong><br>Browse every timezone the browser supports, grouped by region, with DST and fixed-offset filters.</li>
+          <li><strong>List A vs List B comparison</strong><br>Each timezone is marked Matched, Extra (only in B), Missing (only in A) or Invalid.</li>
+          <li><strong>Three result views</strong><br>A full table, a side-by-side Extra vs Missing view, and a summary grouped by UTC offset.</li>
+          <li><strong>Alias-aware matching</strong><br>Switch to <strong>Canonical IANA</strong> so aliases such as <code>US/Central</code> and <code>America/Chicago</code> count as the same zone.</li>
+          <li><strong>Excel and CSV export</strong><br>Save the full comparison as a multi-sheet <code>.xlsx</code> workbook or the filtered rows as CSV.</li>
+        </ul>
+      </section>
+
+      <section id="before-you-start" aria-labelledby="before-title">
+        <h2 id="before-title">Before you start</h2>
+        <ul>
+          <li>You need a modern browser (Microsoft Edge or Google Chrome). All offsets and DST dates come from the browser's built-in timezone database.</li>
+          <li>For a comparison you need two lists: a <strong>Baseline</strong> (what you expect, List A) and a <strong>Target</strong> (what you received, List B).</li>
+          <li>Lists can be pasted or uploaded as <code>.txt</code>, <code>.csv</code>, <code>.json</code> or <code>.log</code> files. Accepted formats:
+            <ul>
+              <li>One timezone per line, or comma / semicolon / tab separated values.</li>
+              <li>CSV with a header row such as <code>timezone</code>, <code>tz</code> or <code>iana</code> (the header is skipped).</li>
+              <li>JSON arrays (<code>["America/New_York", ...]</code>), arrays of objects with a <code>timezone</code>, <code>tz</code>, <code>id</code> or similar field, or an object with a <code>timezones</code> array.</li>
+              <li>Fixed offsets such as <code>UTC+05:30</code> or <code>GMT-5</code>, and city names such as <code>milwaukee</code>, are also understood.</li>
+            </ul>
+          </li>
+          <li>The tool runs entirely in your browser. Your lists are not uploaded anywhere. The only outside links are the optional <strong>time.now</strong> reference links, which open a public website in a new tab.</li>
+        </ul>
+      </section>
+
+      <section id="quick-start" aria-labelledby="quick-start-title">
+        <h2 id="quick-start-title">Quick start</h2>
+        <p>The shortest path to a comparison result:</p>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Open the tool</h3>
+            <p>Open <a href="../timezone_comparison.html" target="_blank" rel="noopener">Timezone Comparison</a> (nav label <strong>TZ Comparison</strong>). The page shows the lookup card, the catalog card and the collapsed <strong>Load Timezone Lists (Baseline A vs Target B)</strong> card. The pill on the right of that card shows your computer's current time and timezone.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/timezone_comparison/01-start.webp" data-light-src="./images/timezone_comparison/01-start-light.webp" data-dark-width="1440" data-dark-height="900" data-light-width="1440" data-light-height="900" src="./images/timezone_comparison/01-start.webp" width="1440" height="900" loading="lazy"
+                  alt="Timezone Comparison start page with the Global City, State and Country Timezone Lookup card, the All Supported Timezone Data by Region card, and the collapsed Load Timezone Lists card with a live system clock">
+              </button>
+              <figcaption>The start page. Click <strong>Expand</strong> on the Load Timezone Lists card to show the two list boxes.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Load both lists</h3>
+            <p>Click <strong>▼ Expand</strong>. Paste your expected timezones into the <strong>List A</strong> box (or click <strong>📂 Upload File</strong>), then paste or upload the timezones to check into the <strong>List B</strong> box.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Compare</h3>
+            <p>Click <strong>⚡ Compare Timezones</strong>. With <strong>Auto-compare on change</strong> ticked (the default), uploading a file or pasting also runs the comparison automatically.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Read the summary cards</h3>
+            <p>The cards above the table show <strong>Matched (In Both)</strong>, <strong>Extra (Only in B)</strong>, <strong>Missing (Only in A)</strong> and <strong>Invalid / Unrecognized</strong> counts. Open the <strong>Extra vs Missing</strong> tab to see the differences side by side.</p>
+          </li>
+        </ol>
+        <div class="guide-tip"><p><strong>Tip:</strong> If many entries show as Extra and Missing in pairs with the same offset, switch <strong>Match Mode</strong> to <strong>Canonical IANA</strong>. They may just be alias names of the same zone. See <a href="#match-mode">Match modes</a>.</p></div>
+      </section>
+
+      <section id="lookup" aria-labelledby="lookup-title">
+        <h2 id="lookup-title">Look up a city, state or country</h2>
+        <p>Use the <strong>Global City, State &amp; Country Timezone Lookup</strong> card when you only need to know the timezone of one place. The search ignores upper/lower case and spaces, so <code>losangeles</code> finds Los Angeles.</p>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Type a place or timezone ID</h3>
+            <p>Type a city, state, country or IANA ID into the search box, for example <code>milwaukee</code>, <code>wisconsin</code>, <code>india</code> or <code>Asia/Tokyo</code>. Results appear as you type. You can also press <kbd>Enter</kbd> or click <strong>⚡ Fetch TZ Details</strong>. To look up several places at once, separate them with commas or semicolons.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Read the result card</h3>
+            <p>For a single-timezone place you get one card with the IANA timezone ID and:</p>
+            <ul>
+              <li><strong>Equivalent UTC Offset</strong> – the standard offset, plus the DST offset if the zone uses daylight saving.</li>
+              <li><strong>Current Local Time</strong> – a live clock for that zone.</li>
+              <li><strong>Canonical IANA &amp; Region</strong> – the official IANA name and its region.</li>
+              <li><strong>Daylight Saving (DST)</strong> – <em>Yes</em> with the DST offset, or <em>No (Fixed Year-Round)</em>, plus the abbreviation.</li>
+              <li>A plain-language DST summary with the most recent or upcoming start and end dates.</li>
+            </ul>
+            <p>Use <strong>📋 Copy ID</strong> to copy the timezone ID, or <strong>📄 Copy Details</strong> to copy a one-line summary. <strong>🌐 time.now reference ↗</strong> opens the zone on the public time.now website.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/timezone_comparison/02-lookup-city.webp" data-light-src="./images/timezone_comparison/02-lookup-city-light.webp" data-dark-width="1416" data-dark-height="523" data-light-width="1416" data-light-height="523" src="./images/timezone_comparison/02-lookup-city.webp" width="1416" height="523" loading="lazy"
+                  alt="Lookup for milwaukee resolved to America/Chicago with UTC-06:00 standard and UTC-05:00 DST offsets, current local time, canonical IANA region and the 2026 DST start and end dates">
+              </button>
+              <figcaption>Looking up <code>milwaukee</code> returns <code>America/Chicago</code>, UTC-06:00 / DST UTC-05:00, and its DST schedule.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Look up a state or country with several timezones</h3>
+            <p>When a place spans several timezones (for example a country), you get a table of every supported zone with offsets, DST dates, local time and name. Use <strong>📋 Copy All IDs</strong> to copy all the timezone IDs. While you type, a <strong>Suggestions</strong> bar shows matching cities (🏙️), states (🗺️) and countries (🌍); click one to look it up.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/timezone_comparison/03-lookup-country.webp" data-light-src="./images/timezone_comparison/03-lookup-country-light.webp" data-dark-width="1416" data-dark-height="942" data-light-width="1416" data-light-height="942" src="./images/timezone_comparison/03-lookup-country.webp" width="1416" height="942" loading="lazy"
+                  alt="Lookup for australia showing the Australia Country/Territory card with 7 supported timezones, their standard and DST offsets, DST start and end dates, live local times and names, with a Suggestions bar above">
+              </button>
+              <figcaption>A country lookup lists all its timezones. Zones without a DST badge (for example Brisbane and Perth) stay on one offset all year.</figcaption>
+            </figure>
+          </li>
+        </ol>
+        <div class="guide-note"><p><strong>Note:</strong> Click <strong>✕ Clear</strong> to empty the search. Click <strong>▲ Collapse</strong> on the card to hide it when you only need the comparison.</p></div>
+      </section>
+
+      <section id="catalog" aria-labelledby="catalog-title">
+        <h2 id="catalog-title">Browse all supported timezones</h2>
+        <p>The <strong>All Supported Timezone Data by Region</strong> card shows how many IANA timezones, regions and mapped places this browser supports. Use it to answer "is this timezone supported?" or "which zones in Europe use DST?".</p>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Open the region view</h3>
+            <p>Click <strong>🪟 Open Region View</strong>. A popup opens with summary cards: <strong>Supported IANA TZs</strong>, <strong>Regions Covered</strong>, <strong>DST Observing</strong>, <strong>Fixed Offset Year-Round</strong> and <strong>Mapped Cities / States / Countries</strong>.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/timezone_comparison/04-catalog-modal.webp" data-light-src="./images/timezone_comparison/04-catalog-modal-light.webp" data-dark-width="1440" data-dark-height="900" data-light-width="1440" data-light-height="900" src="./images/timezone_comparison/04-catalog-modal.webp" width="1440" height="900" loading="lazy"
+                  alt="All Supported Timezone Data by Region popup with summary cards, IANA Timezones and Cities States and Countries toggle, DST filter, search box, region chips, and the America region table with offsets, DST schedule, local time and mapped places">
+              </button>
+              <figcaption>The region view. Each region is a collapsible table with offsets, DST dates, local time and the places mapped to each zone.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Filter what you see</h3>
+            <ul>
+              <li><strong>🌐 IANA Timezones</strong> / <strong>📍 Cities, States &amp; Countries</strong> – switch between a list of timezone IDs and a list of places. In the places view, <strong>Grouping</strong> lets you choose <strong>📋 Flat by Continent</strong> or <strong>🌳 Continent / Country / State / City</strong>.</li>
+              <li><strong>DST Filter</strong> – <strong>All</strong>, <strong>☀️ DST Observing</strong> or <strong>⏱️ Fixed Offset</strong>.</li>
+              <li>The search box filters by TZ ID, region, offset, city, state or country.</li>
+              <li>The region chips (for example <strong>America</strong>, <strong>Europe</strong>, <strong>Asia</strong>) show one region at a time.</li>
+            </ul>
+          </li>
+          <li class="guide-step">
+            <h3>Act on a row</h3>
+            <p>Click 🔎 next to a timezone to load it into the Quick Lookup, or 📋 to copy its ID. <strong>📋 Copy</strong> on a region header copies all the timezone IDs in that region. Use <strong>⊞ Expand All</strong> / <strong>⊟ Collapse All</strong> to open or close every region. Close the popup with <strong>✕ Close</strong>, <kbd>Esc</kbd>, or by clicking outside it.</p>
+          </li>
+        </ol>
+        <div class="guide-tip"><p><strong>Tip:</strong> <strong>📊 Export Excel (.xlsx)</strong> in the popup saves a workbook with <em>Region Summary</em>, <em>IANA TZs by Region</em> and <em>Places by Continent</em> sheets. <strong>📄 Export CSV</strong> saves the current view (IANA or places) with the current filters.</p></div>
+      </section>
+
+      <section id="load-lists" aria-labelledby="load-lists-title">
+        <h2 id="load-lists-title">Load List A and List B</h2>
+        <p>The comparison always reads <strong>List A</strong> as the <em>Baseline / Expected TZs</em> and <strong>List B</strong> as the <em>Target / Provided TZs</em>. "Extra" and "Missing" are described from List B's point of view.</p>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Expand the input card</h3>
+            <p>On the <strong>Load Timezone Lists (Baseline A vs Target B)</strong> card, click <strong>▼ Expand</strong>.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Fill List A</h3>
+            <p>Use any of these:</p>
+            <ul>
+              <li>Paste text into the box.</li>
+              <li>Click <strong>📂 Upload File</strong>, or drag a file onto the List A pane.</li>
+              <li>Click <strong>🌍 Runtime IANA</strong> to fill List A with every standard IANA timezone your browser supports. This is useful for checking whether a target list contains unsupported IDs.</li>
+            </ul>
+          </li>
+          <li class="guide-step">
+            <h3>Fill List B</h3>
+            <p>Paste text, click <strong>📂 Upload File</strong>, or drop a file on the List B pane.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Check the load status</h3>
+            <p>Under each box a green line shows how many unique timezones were read, the total entries, and any duplicates (<em>dup</em>) or <em>invalid</em> entries. The card header shows the file names (or <em>Pasted List</em> / <em>System Runtime IANA</em>) and a badge with the overall result, for example <em>Compared 17 TZ(s) • +5 extra, -5 missing</em>.</p>
+            <figure>
+              <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/timezone_comparison/05-lists-loaded.webp" data-light-src="./images/timezone_comparison/05-lists-loaded-light.webp" data-dark-width="1416" data-dark-height="492" data-light-width="1416" data-light-height="492" src="./images/timezone_comparison/05-lists-loaded.webp" width="1416" height="492" loading="lazy"
+                  alt="Load Timezone Lists card with list_a_baseline.csv in List A showing 11 unique TZs and list_b_target.json in List B showing 12 unique TZs from 13 entries with 1 duplicate and 1 invalid, plus Compare Timezones, Swap A and B and Auto-compare controls">
+              </button>
+              <figcaption>A CSV baseline in List A and a JSON target in List B. List B has one duplicate and one invalid entry.</figcaption>
+            </figure>
+          </li>
+          <li class="guide-step">
+            <h3>Compare, swap or clear</h3>
+            <ul>
+              <li><strong>⚡ Compare Timezones</strong> runs the comparison and collapses the input card.</li>
+              <li><strong>⇄ Swap A &amp; B</strong> exchanges the two lists. Extra and Missing swap places.</li>
+              <li>🗑️ clears that list.</li>
+              <li><strong>Auto-compare on change</strong> re-runs the comparison shortly after you edit either box. Untick it if you want to edit large lists first and compare manually.</li>
+            </ul>
+          </li>
+        </ol>
+        <div class="guide-note"><p><strong>Note:</strong> Results only appear when both lists contain at least one entry. Until then the header badge says <em>Waiting for List A</em> or <em>Waiting for List B</em>.</p></div>
+      </section>
+
+      <section id="all-timezones" aria-labelledby="all-timezones-title">
+        <h2 id="all-timezones-title">All Timezones &amp; UTC Offsets</h2>
+        <p>The first tab lists every unique timezone found in either list, one row per timezone.</p>
+        <figure>
+          <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/timezone_comparison/06-all-timezones.webp" data-light-src="./images/timezone_comparison/06-all-timezones-light.webp" data-dark-width="1416" data-dark-height="881" data-light-width="1416" data-light-height="881" src="./images/timezone_comparison/06-all-timezones.webp" width="1416" height="881" loading="lazy"
+              alt="All Timezones and UTC Offsets tab in Exact Name mode with summary cards showing 17 total, 6 matched, 5 extra, 5 missing and 1 invalid, filter toolbar, export buttons, and table rows for extra timezones US/Central, America/Sao_Paulo, Europe/Paris and Asia/Dubai">
+              </button>
+          <figcaption>The full table. Rows are sorted by status (Extra, Missing, Invalid, Matched) and then by offset.</figcaption>
+        </figure>
+        <h3>What the columns mean</h3>
+        <div class="guide-table-wrap">
+          <table>
+            <thead><tr><th scope="col">Column</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Status</strong></td><td><em>✓ MATCHED</em> (in both lists), <em>+ EXTRA (IN B)</em> (only in List B), <em>- MISSING (ONLY IN A)</em> (only in List A), or <em>⚠ INVALID</em> (not a recognised timezone).</td></tr>
+              <tr><td><strong>Timezone ID</strong></td><td>The timezone as written in your list, its region, and a <strong>time.now</strong> reference link. City names in a list are shown as <code>IANA ID (from "name")</code>.</td></tr>
+              <tr><td><strong>Equivalent UTC Offset</strong></td><td>The standard offset, the DST offset (purple badge) if any, and the DST start/end dates.</td></tr>
+              <tr><td><strong>Current Offset (date)</strong></td><td>The offset in effect today and whether the zone is <em>Fixed</em>, <em>Std Active</em> (standard time now) or <em>DST Active</em>.</td></tr>
+              <tr><td><strong>Local Current Time</strong></td><td>A live clock for the zone.</td></tr>
+              <tr><td><strong>Timezone Name / Abbrev</strong></td><td>The long name and abbreviation from the browser, for example <em>Central Standard Time</em>, <em>CST</em>.</td></tr>
+              <tr><td><strong>Canonical IANA</strong></td><td>The official IANA name. An orange note shows <em>Canonical: …</em> when it differs from what you entered, or <em>Alias: A ↔ B</em> when the two lists used different names for a matched zone.</td></tr>
+              <tr><td><strong>List A / B Presence</strong></td><td><em>✓</em> if present, <em>—</em> if absent, or <em>2x</em> (and so on) if the entry appears more than once in that list.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>Filter and sort the table</h3>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Filter by status</h3>
+            <p>Click a summary card or a chip: <strong>All</strong>, <strong>Extra &amp; Missing</strong>, <strong>Matched</strong>, <strong>+ Extra</strong>, <strong>- Missing</strong> or <strong>Invalid</strong>. Each chip shows its count.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Narrow down further</h3>
+            <p>Type into <strong>Search TZ name, UTC offset, region…</strong>, pick an offset from <strong>UTC Offset: All</strong>, or choose <strong>Fixed</strong>, <strong>Std Active</strong> or <strong>DST Active</strong> from the <strong>Current Offset</strong> list. Click <strong>↺ Reset Filters</strong> to clear everything.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Sort and page</h3>
+            <p>Click the <strong>Status</strong>, <strong>Timezone ID</strong>, <strong>Equivalent UTC Offset</strong>, <strong>Timezone Name / Abbrev</strong> or <strong>Canonical IANA</strong> header to sort; click again to reverse. Use <strong>Per page</strong> (25, 50, 100 or All) and <strong>↕️ Full Height</strong> to see more rows at once.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section id="extra-missing" aria-labelledby="extra-missing-title">
+        <h2 id="extra-missing-title">Extra vs Missing</h2>
+        <p>The <strong>Extra vs Missing</strong> tab puts the two kinds of difference next to each other. The tab badge shows <em>extra / missing</em> counts.</p>
+        <figure>
+          <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/timezone_comparison/07-extra-missing.webp" data-light-src="./images/timezone_comparison/07-extra-missing-light.webp" data-dark-width="1416" data-dark-height="592" data-light-width="1416" data-light-height="592" src="./images/timezone_comparison/07-extra-missing.webp" width="1416" height="592" loading="lazy"
+              alt="Extra vs Missing tab showing five Extra in List B timezones including US/Central and Asia/Calcutta next to five Missing from List B timezones including America/Chicago and Asia/Kolkata, each with offsets, local time and display name">
+              </button>
+          <figcaption>Left: zones only in List B. Right: zones only in List A. Note the alias pairs (US/Central ↔ America/Chicago, Asia/Calcutta ↔ Asia/Kolkata).</figcaption>
+        </figure>
+        <ul>
+          <li><strong>➕ Extra in List B</strong> – timezones the target has but the baseline does not. Decide whether they should be removed from the target or added to the baseline.</li>
+          <li><strong>➖ Missing from List B (In List A Only)</strong> – timezones the baseline expects but the target lacks. These usually need to be added to the target.</li>
+          <li><strong>📋 Copy TZs</strong> copies the IDs, one per line. <strong>📋 Copy w/ Offsets</strong> copies tab-separated rows with the offsets and name, ready to paste into a spreadsheet or ticket.</li>
+        </ul>
+        <div class="guide-tip"><p><strong>Tip:</strong> If an Extra and a Missing entry have the same offsets and name, they are probably aliases. Switch to <strong>Canonical IANA</strong> to confirm.</p></div>
+      </section>
+
+      <section id="grouped-offset" aria-labelledby="grouped-offset-title">
+        <h2 id="grouped-offset-title">Grouped by UTC Offset</h2>
+        <p>The <strong>Grouped by UTC Offset</strong> tab gives one row per standard UTC offset. For each offset it shows <strong>Total</strong>, <strong>Matched</strong>, <strong>+ Extra (B)</strong> and <strong>- Missing (A)</strong> counts, and lists the extra and missing timezone IDs. Invalid entries are grouped in an <em>Invalid</em> row.</p>
+        <figure>
+          <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/timezone_comparison/08-grouped-offset.webp" data-light-src="./images/timezone_comparison/08-grouped-offset-light.webp" data-dark-width="1416" data-dark-height="781" data-light-width="1416" data-light-height="781" src="./images/timezone_comparison/08-grouped-offset.webp" width="1416" height="781" loading="lazy"
+              alt="Grouped by UTC Offset tab with 13 offset groups from UTC-10:00 upward, showing total, matched, extra and missing counts and the extra and missing timezone IDs for each offset, plus an Export All Sheets button">
+              </button>
+          <figcaption>UTC-06:00, UTC+01:00 and UTC+05:30 each have one extra and one missing zone, a quick sign of name differences rather than real coverage gaps.</figcaption>
+        </figure>
+        <p>Use this view to answer "is every offset still covered?". An offset with only <em>Missing</em> entries (for example UTC-10:00 here) means the target list has no zone at all for that offset.</p>
+      </section>
+
+      <section id="match-mode" aria-labelledby="match-mode-title">
+        <h2 id="match-mode-title">Match modes</h2>
+        <p>The <strong>Match Mode</strong> switch at the top right of the results decides when two entries count as the same timezone. Your choice is remembered next time you open the tool.</p>
+        <div class="guide-table-wrap">
+          <table>
+            <thead><tr><th scope="col">Mode</th><th scope="col">How it matches</th><th scope="col">Use it when</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Exact Name</strong> (default)</td><td>The text must be identical. <code>Asia/Calcutta</code> and <code>Asia/Kolkata</code> are different.</td><td>The target system needs the exact same strings as the baseline.</td></tr>
+              <tr><td><strong>Canonical IANA</strong></td><td>Each valid entry is converted to its canonical IANA ID first, so aliases match.</td><td>You only care whether the same real-world zones are covered.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <figure>
+          <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+                <img data-dark-src="./images/timezone_comparison/09-canonical-mode.webp" data-light-src="./images/timezone_comparison/09-canonical-mode-light.webp" data-dark-width="1416" data-dark-height="881" data-light-width="1416" data-light-height="881" src="./images/timezone_comparison/09-canonical-mode.webp" width="1416" height="881" loading="lazy"
+              alt="All Timezones tab in Canonical IANA mode filtered to Matched, showing 8 matched timezones including America/Chicago with the note Alias: America/Chicago ↔ US/Central and America/New_York present twice in List B">
+              </button>
+          <figcaption>In Canonical IANA mode the alias pairs now match (8 matched instead of 6). The orange <em>Alias</em> note shows the two names used.</figcaption>
+        </figure>
+        <div class="guide-note"><p><strong>Note:</strong> Canonical names come from the browser. Different browsers or versions may report a different canonical spelling for some zones (for example <code>Asia/Calcutta</code> vs <code>Asia/Kolkata</code>), but aliases of the same zone still match each other.</p></div>
+      </section>
+
+      <section id="dst" aria-labelledby="dst-title">
+        <h2 id="dst-title">Reading DST information</h2>
+        <ul>
+          <li><strong>Standard offset</strong> (blue badge) is the offset outside daylight saving. <strong>DST offset</strong> (purple badge) appears only for zones that use daylight saving.</li>
+          <li>The short lines under the offsets show <em>Start</em> and <em>End</em> dates for the current year, with the clock change, for example <em>2:00 AM CST → 3:00 AM CDT (UTC-05:00)</em>.</li>
+          <li>Click <strong>DST Schedule (year) Details</strong> (shown as <strong>Current DST Cycle (…) Details</strong> while DST is in effect) to see a plain-language explanation of the rule and the full dates.</li>
+          <li>The <strong>Current Offset</strong> column tells you which offset applies today: <em>DST Active</em>, <em>Std Active</em> or <em>Fixed</em> (no DST).</li>
+          <li>Zones with no DST badge stay on one offset all year. The lookup card says <em>No Daylight Saving Time observed — fixed at … year-round</em>.</li>
+        </ul>
+        <div class="guide-tip"><p><strong>Tip:</strong> Live clocks update every second. If the page stays open across a day or year change, or your computer's clock or timezone changes, the tool refreshes the offsets and DST dates automatically.</p></div>
+      </section>
+
+      <section id="export" aria-labelledby="export-title">
+        <h2 id="export-title">Export to Excel or CSV</h2>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <h3>Export the whole comparison to Excel</h3>
+            <p>Click <strong>📊 Export Excel (.xlsx)</strong> on the All Timezones tab, or <strong>📊 Export All Sheets (.xlsx)</strong> on the Grouped by UTC Offset tab. Both download <code>timezone_comparison_YYYY-MM-DD.xlsx</code> with four sheets:</p>
+            <ul>
+              <li><em>TZ Comparison Summary</em> – every timezone with status, offsets, DST start/end, current offset, local time, name, canonical ID, region, counts in A and B, and alias notes.</li>
+              <li><em>Extra in Target (B)</em> and <em>Missing from Target (A)</em> – the two difference lists.</li>
+              <li><em>Grouped by UTC Offset</em> – the offset summary.</li>
+            </ul>
+            <p>The Excel export always includes all rows, regardless of the table filters.</p>
+          </li>
+          <li class="guide-step">
+            <h3>Export the filtered rows to CSV</h3>
+            <p>Set the filters you want, then click <strong>📄 Export CSV</strong>. The file <code>timezone_comparison_YYYY-MM-DD.csv</code> contains only the rows that match the current filters.</p>
+          </li>
+        </ol>
+        <div class="guide-warning"><p><strong>Watch out:</strong> The <em>Local Current Time</em> and <em>Current Offset</em> columns are a snapshot taken when you export. They will be out of date if the file is opened later.</p></div>
+      </section>
+
+      <section id="tips" aria-labelledby="tips-title">
+        <h2 id="tips-title">Tips &amp; troubleshooting</h2>
+        <div class="guide-table-wrap">
+          <table>
+            <thead><tr><th scope="col">Problem</th><th scope="col">What to do</th></tr></thead>
+            <tbody>
+              <tr><td>No results appear after loading a list.</td><td>Both List A and List B must contain data. Check the header badge for <em>Waiting for List A</em> / <em>Waiting for List B</em>, then click <strong>⚡ Compare Timezones</strong>.</td></tr>
+              <tr><td>Many entries are Extra and Missing in pairs with the same offset.</td><td>They are probably aliases (old and new names). Switch <strong>Match Mode</strong> to <strong>Canonical IANA</strong>.</td></tr>
+              <tr><td>An entry shows <em>⚠ INVALID</em>.</td><td>The browser does not recognise it as a timezone, city or offset. Check the spelling (for example <code>America/New_Yrok</code> is invalid; <code>America/New_York</code> is correct). Use the lookup or the region view to find the correct ID.</td></tr>
+              <tr><td>A CSV header such as <code>timezone</code> shows up as a timezone.</td><td>Only a recognised header on the first line is skipped (<code>timezone</code>, <code>tz</code>, <code>iana</code>, <code>zone</code>, <code>id</code>, <code>name</code> and similar). Remove or rename other header lines.</td></tr>
+              <tr><td>A CSV row with extra columns picked the wrong value.</td><td>For multi-column lines the tool keeps values that look like timezones (containing <code>/</code> or a short code such as <code>UTC</code>). Keep the timezone ID in its own column.</td></tr>
+              <tr><td>The pane status shows <em>dup</em> entries.</td><td>The same timezone appears more than once in that list. It is counted once; the <strong>List A / B Presence</strong> column shows <em>2x</em> etc. Clean up the source list if duplicates are not expected.</td></tr>
+              <tr><td>The table changes while I am still typing in a list.</td><td>Untick <strong>Auto-compare on change</strong> and click <strong>⚡ Compare Timezones</strong> when you are ready.</td></tr>
+              <tr><td>Extra and Missing look reversed.</td><td>List A is the baseline (expected) and List B is the target. Click <strong>⇄ Swap A &amp; B</strong> if you loaded them the other way round.</td></tr>
+              <tr><td>The lookup says <em>Not Found</em>.</td><td>Type at least three characters and pick from the <strong>Suggestions</strong> bar, try a different spelling, or search the region view.</td></tr>
+              <tr><td>The table shows only some rows.</td><td>Check the status chip, search box and offset filters, then click <strong>↺ Reset Filters</strong>. Also check <strong>Per page</strong> and the page buttons under the table.</td></tr>
+              <tr><td>A time.now link does not open.</td><td>It needs internet access. All other features work offline.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="guide-footer">
+    <p>75F Toolkit · <a href="./index.html">All user guides</a> · <a href="../timezone_comparison.html" target="_blank" rel="noopener">Open Timezone Comparison ↗</a></p>
+  </footer>
+</body>
+</html>
