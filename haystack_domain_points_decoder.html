@@ -1500,7 +1500,7 @@
           </select>
           <button class="btn btn-sm" id="btn-toggle-wrap-tabs" onclick="toggleModelTabsWrap()" title="Toggle wrapping of model tabs">⇕ Wrap Tabs</button>
           <button class="btn btn-sm collapsed" id="btn-open-versions-catalog" onclick="openVersionsCatalogModal()" title="View versions.json &amp; all models catalog">📑 Models Catalog</button>
-          <button class="btn btn-sm btn-success" id="btn-export-catalog-xlsx" onclick="exportCatalogExcel()" title="Download Models Catalog summary + 1 sheet per model with all decoded points">📥 Export Catalog (.xlsx)</button>
+          <button class="btn btn-sm btn-success" id="btn-export-catalog-xlsx" onclick="exportCatalogExcel()" title="Download Models Catalog, all model points in one sheet, and 1 sheet per model">📥 Export Catalog (.xlsx)</button>
           <button class="btn btn-sm btn-primary" id="btn-export-all-bacnet-xlsx" onclick="exportConsolidatedBacnetExcel()" title="Download consolidated All BACnet Objects sheet + 1 sheet per profile">📡 Export All BACnet (.xlsx)</button>
         </div>
       </div>
@@ -1517,7 +1517,7 @@
           <span class="badge badge-teal mono" id="meta-namespace-badge">bms75f</span>
         </div>
         <div class="header-actions">
-          <button class="btn btn-sm btn-success" id="btn-export-xlsx">📥 Export Excel (.xlsx)</button>
+          <button class="btn btn-sm btn-success" id="btn-export-xlsx" title="Export decoded points and related sheets; includes all model points when multiple models are loaded">📥 Export Excel (.xlsx)</button>
           <button class="btn btn-sm" id="btn-export-csv">📄 Export CSV</button>
           <button class="btn btn-sm" id="btn-export-decoded-json">🧬 Copy Decoded JSON</button>
         </div>
@@ -2744,7 +2744,7 @@ function openVersionsCatalogModal() {
 
   body.innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
-      <span style="font-size:0.8rem; color:var(--text-secondary);">Download full workbook with Models Catalog summary + individual sheets for every model:</span>
+      <span style="font-size:0.8rem; color:var(--text-secondary);">Download full workbook with Models Catalog summary, all model points, and individual sheets for every model:</span>
       <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
         <button type="button" class="btn btn-sm btn-success" onclick="exportCatalogExcel()">📥 Download Models Catalog (.xlsx)</button>
         <button type="button" class="btn btn-sm btn-primary" onclick="exportConsolidatedBacnetExcel()">📡 Download All BACnet (.xlsx)</button>
@@ -4162,6 +4162,25 @@ function getModelTagsSheetData() {
   return { headers, rows };
 }
 
+function buildAllModelPointsSheet(modelsList) {
+  const pointHeaders = buildPointsExportData([]).headers;
+  const sheet = {
+    name: 'All Model Points',
+    headers: [pointHeaders[0], 'Model domainName', 'Model Name', 'Model Type', 'Model Version', 'Model File', 'Model ID', ...pointHeaders.slice(1)],
+    rows: []
+  };
+  modelsList.forEach(m => {
+    const pts = (m.decoded && m.decoded.points) || [];
+    buildPointsExportData(pts).rows.forEach(row => {
+      sheet.rows.push([
+        row[0], m.domainName || '-', m.name || m.domainName || '-', m.modelType || '-',
+        formatVersion(m.version), m.fileName || '-', m.id || '-', ...row.slice(1)
+      ]);
+    });
+  });
+  return sheet;
+}
+
 function buildCatalogWorkbookData() {
   const modelsList = appState.archiveModels.length > 0
     ? appState.archiveModels
@@ -4223,7 +4242,8 @@ function buildCatalogWorkbookData() {
   });
 
   const sheets = [
-    { name: 'Models Catalog', headers: summaryHeaders, rows: summaryRows }
+    { name: 'Models Catalog', headers: summaryHeaders, rows: summaryRows },
+    buildAllModelPointsSheet(modelsList)
   ];
 
   modelsList.forEach(m => {
@@ -4241,7 +4261,7 @@ function buildCatalogWorkbookData() {
 
 function exportCatalogExcel() {
   const sheets = buildCatalogWorkbookData();
-  if (sheets.length <= 1 && sheets[0].rows.length === 0) {
+  if (sheets[0].rows.length === 0) {
     return showToast('No models loaded to export', 'warn');
   }
   const baseName = (appState.archiveName || appState.models[0]?.domainName || 'haystack_models')
@@ -4253,7 +4273,7 @@ function exportCatalogExcel() {
     new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
     `${baseName}_models_catalog.xlsx`
   );
-  showToast(`Exported Models Catalog (${sheets.length - 1} model sheets) to Excel`, 'success');
+  showToast(`Exported Models Catalog and ${sheets[1].rows.length} points across ${sheets.length - 2} model sheets to Excel`, 'success');
 }
 
 function buildConsolidatedBacnetWorkbookData() {
@@ -4392,17 +4412,21 @@ function exportPointsExcel() {
   const bacnetSheet = getBacnetSheetData();
   const modelTagsSheet = getModelTagsSheetData();
 
-  const buf = buildMultiSheetXlsxFile([
+  const sheets = [
     { name: 'Decoded Points', headers: pointsSheet.headers, rows: pointsSheet.rows },
     { name: 'Dependencies & Device Links', headers: depsSheet.headers, rows: depsSheet.rows },
     { name: 'BACnet Object Map', headers: bacnetSheet.headers, rows: bacnetSheet.rows },
     { name: 'Model-Equip Tags', headers: modelTagsSheet.headers, rows: modelTagsSheet.rows }
-  ]);
+  ];
+  if (appState.archiveModels.length > 1) {
+    sheets.push(buildAllModelPointsSheet(appState.archiveModels));
+  }
+  const buf = buildMultiSheetXlsxFile(sheets);
   downloadBlob(
     new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
     `${modelName}_decoded_points.xlsx`
   );
-  showToast(`Exported 4 sheets (${pointsSheet.rows.length} points) to Excel`, 'success');
+  showToast(`Exported ${sheets.length} sheets (${pointsSheet.rows.length} filtered points) to Excel`, 'success');
 }
 
 function toCsvCell(val) {
