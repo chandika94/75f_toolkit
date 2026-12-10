@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>User Guide - JSON Data Explorer | 75F Toolkit</title>
+  <meta name="description" content="Guide to exploring, filtering, sorting and exporting JSON data with the 75F Toolkit.">
+  <link rel="stylesheet" href="./guide.css">
+  <script src="./guide.js"></script>
+  <link rel="stylesheet" href="../scripts/toolkit_navigation.css">
+  <script src="./toolkit_updates.js" defer></script>
+</head>
+<body>
+  <nav class="suite-nav-bar" aria-label="75F Toolkit user guides" data-toolkit-base="../">
+    <span class="suite-nav-label">75F Guides</span>
+    <div class="suite-nav-screens">
+      <a href="./haystack_domain_points_decoder.html" class="suite-nav-link"><span aria-hidden="true">📍</span> Points Decoder</a>
+      <a href="./haystack_domain_models_comparison.html" class="suite-nav-link"><span aria-hidden="true">📊</span> Models Comparison</a>
+      <a href="./pcn_settings_decoder.html" class="suite-nav-link"><span aria-hidden="true">🔌</span> PCN, CN &amp; MSS Decoder</a>
+      <a href="./recommended_versions.html" class="suite-nav-link"><span aria-hidden="true">🚀</span> Recommended Versions</a>
+      <details class="suite-nav-more">
+        <summary aria-label="More guides" aria-expanded="false" title="More guides">•••</summary>
+        <div class="suite-nav-menu">
+          <a href="./remote_ccu_logs_analyzer.html" class="suite-nav-link"><span aria-hidden="true">🧠</span> Remote CCU Logs Analyzer</a>
+          <a href="./smartnode_regular_update_decoder.html" class="suite-nav-link"><span aria-hidden="true">🔄</span> SmartNode Decoder</a>
+          <a href="./timezone_comparison.html" class="suite-nav-link"><span aria-hidden="true">🌐</span> TZ Comparison</a>
+          <a href="./pi_loop_simulator.html" class="suite-nav-link"><span aria-hidden="true">🎛️</span> PI Loop Simulator</a>
+          <a href="./json_data_explorer.html" class="suite-nav-link active" aria-current="page"><span aria-hidden="true">🔎</span> JSON Data Explorer</a>
+        </div>
+      </details>
+      <span class="suite-nav-current"><span class="suite-nav-next" aria-hidden="true">▶️</span><a href="./json_data_explorer.html" class="suite-nav-link active" aria-current="page"><span aria-hidden="true">🔎</span> JSON Data Explorer</a></span>
+    </div>
+    <div class="suite-nav-actions">
+      <a href="../json_data_explorer.html" class="suite-guide-link" target="_blank" rel="noopener">75F Tools ↗</a>
+      <button type="button" class="suite-theme-btn" id="guide-theme" title="Toggle Light/Dark Theme">Theme</button>
+    </div>
+  </nav>
+  <header class="guide-header">
+    <div class="guide-title-row">
+      <span class="guide-brand" aria-hidden="true">75F</span>
+      <div>
+        <p class="guide-kicker">75F Toolkit · User Guide</p>
+        <h1>JSON Data Explorer</h1>
+        <p class="guide-summary">Browse large JSON datasets as searchable, sortable tables, including nested object fields.</p>
+      </div>
+    </div>
+    <div class="guide-actions">
+      <a class="guide-btn primary" href="../json_data_explorer.html" target="_blank" rel="noopener">Open JSON Data Explorer ↗</a>
+    </div>
+  </header>
+  <div class="guide-layout">
+    <nav class="guide-toc" aria-label="On this page">
+      <h2>On this page</h2>
+      <ol>
+        <li><a href="#overview">Overview</a></li>
+        <li><a href="#load">Load JSON</a></li>
+        <li><a href="#table">Explore the table</a></li>
+        <li><a href="#export">Filter and export</a></li>
+      </ol>
+    </nav>
+    <main>
+      <section id="overview" aria-labelledby="overview-title">
+        <h2 id="overview-title">Overview</h2>
+        <p>The explorer reads JSON locally and turns records into a table. Nested objects and arrays become columns, including array positions such as <code>displayData.changeLabels[0].fieldLabel</code>. The supplied Clough Elementary file is automatically opened from its top-level <code>data</code> array.</p>
+        <ul class="guide-features">
+          <li><strong>Dynamic columns</strong><br>Supports different JSON structures and nested objects without a fixed schema.</li>
+          <li><strong>Large-file friendly</strong><br>Use pagination to browse 25 to 250 rows at a time, or choose All to display every matching row.</li>
+          <li><strong>Local processing</strong><br>JSON contents stay in the browser and are not uploaded.</li>
+        </ul>
+      </section>
+      <section id="load" aria-labelledby="load-title">
+        <h2 id="load-title">Load JSON</h2>
+        <ol class="guide-steps">
+          <li><strong>Choose a JSON file</strong> with the file picker, or paste valid JSON into the text area and click <strong>Parse JSON</strong>.</li>
+          <li>Arrays of records are detected automatically. For objects, the explorer prefers a <code>data</code>, <code>records</code>, <code>results</code>, <code>items</code>, <code>rows</code> or <code>entries</code> array. Otherwise it uses the only array property, detects a nested keyed collection, offers sections for multiple collections, or displays the root object as one record.</li>
+          <li>The table and its controls appear after a successful load. The loaded record and column counts and selected JSON path appear above it. The paste area collapses automatically; click <strong>Expand</strong> to edit pasted JSON. The file, parse and clear buttons remain available. Clearing the data hides the table again.</li>
+        </ol>
+      </section>
+      <section id="table" aria-labelledby="table-title">
+        <h2 id="table-title">Explore the table</h2>
+        <p>Nested fields use paths such as <code>site.siteName</code> or <code>displayData.changeLabels[0].afterLabel</code>; array indices distinguish entries without multiplying records. Keys containing punctuation use quoted bracket notation. Click a column heading to sort ascending; click it again to reverse the order. The search box looks across every column, including hidden columns, and the input under each heading filters that field. Filters can be combined.</p>
+        <p>For a root object with at least three object-valued entries sharing a field, the explorer shows one row per key and includes the key in a <code>$key</code> column (renamed if necessary to avoid a collision). Use <strong>Object view</strong> to switch back to the original single-object layout. Switching views clears search, column filters, sorting and pagination; column visibility is kept separately for each view.</p>
+        <p>For root arrays and directly nested keyed collections, use <strong>Section</strong> to switch between the <strong>Overview</strong>, each collection as a table, and the <strong>Original flattened object</strong>. A keyed collection is an object with at least three object-valued entries sharing a field. It shows one row per key, with the key in a collision-safe <code>$key</code> column, and the remaining root fields as <strong>Dataset details</strong> above the table. The overview also shows those remaining fields. A preferred or sole array remains the initial table with its existing columns; otherwise a single keyed collection is selected, or the overview if there are multiple choices.</p>
+        <p>Use <strong>View → Document</strong> to browse any JSON with a full navigation tree and field-and-value cards. A single-object wrapper opens in this view automatically at its innermost wrapped object when no other record view applies. Expand the tree and select a key, or use <strong>Back</strong> and the breadcrumb to move between levels. Expand an object in the field view to inspect its fields without leaving the current section, or open it as a new section. Selecting an array opens its records in the table below. Use <strong>Show more</strong> to load additional fields or tree entries. Document search checks paths and values across the entire JSON, displays the first 100 matches, and lets you select a result; refine the search if more matches exist. Object fields and search results show original values; selected arrays use the table's timezone and export settings. Switch back to <strong>Table</strong> for the existing record and original flattened views.</p>
+        <p>Next to the view selector, <strong>Expand all</strong> opens every object and array branch in <strong>Full navigation tree</strong> and every inline object in the current section, including entries not yet loaded by <strong>Show more</strong>; <strong>Collapse all</strong> closes them. The full tree uses connecting lines and arrows to indicate parent-child relationships. On wider screens it occupies one quarter of the document layout, leaving three quarters for content; on narrow screens the panes stack. Keys stay on one line in both panes; scroll horizontally to see long keys or deeply nested branches. Nested groups in the right pane are indented at each level, while their values can wrap. Expansion runs in batches and can be interrupted by collapsing, selecting another section, changing views or loading another document. It can use substantial memory for large documents. These controls are separate from the selected array table's page-level details controls.</p>
+        <p>In collection sections other than the initial array, select <strong>View details</strong> on a row and expand nested objects and arrays to browse their contents. Direct scalar fields are shown initially; nested columns remain searchable and can be shown through <strong>Columns</strong>. If a collection has no direct scalar fields, its first column is shown. Metadata timestamps follow the selected timezone. Record filters and exports apply to the selected collection, not its metadata. Switching sections clears search, column filters, sorting and pagination, while keeping column visibility separate for each section.</p>
+        <p>In sections with expandable details, <strong>Expand all</strong> opens every record and nested branch on the current page; <strong>Collapse all</strong> closes them. The details column widens for expanded content; scroll the table horizontally when needed. Long values wrap, and large detail trees scroll vertically. Expansion is processed in batches and can be interrupted by collapsing or changing the view. Changing pages, filters or sorting rebuilds the table with details collapsed. Expanding very large records can still consume significant browser memory.</p>
+        <p>The explorer accepts JSON objects, arrays, strings, numbers, booleans and <code>null</code>, including mixed or empty collections. Null displays as <code>null</code>; missing and empty-string cells are blank. JavaScript numbers can lose precision, and unsafe integers or overflow produce a warning. Duplicate object keys retain the last value. Browser memory and data shape limit the size that can be processed.</p>
+        <p>Use <strong>Columns</strong> to show or hide individual columns, or use <strong>Show all</strong> and <strong>Hide all</strong>. Column choices for uploaded files are stored locally against a fingerprint of their contents and restored for the same file, even if renamed; changed contents and pasted JSON start with all columns visible. Hidden columns are still searched and included in CSV, but excluded from Excel. Filters and sorting remain active when their columns are hidden, and the table displays a reminder.</p>
+        <p>Cell text does not wrap by default. Click <strong>Wrap text</strong> to enable or disable wrapping.</p>
+        <p>When loaded data contains valid ISO Zulu or detected epoch timestamps, use the <strong>Timezone</strong> selector to display them in the browser's local timezone, UTC, or a supported IANA timezone. Open it to search by name or offset; the selected choice appears first when it matches the search, followed by Original and the remaining zones ordered by current UTC offset and name. Its labels show <strong>(UTC offset) - timezone</strong> using the current offset; daylight saving is applied for each timestamp's date, which can differ from today's offset. Hover over a converted value to see its original. The preference is saved when browser storage is available. Search and column filters match both original and displayed timestamp values; timestamp sorting follows the original instant.</p>
+        <p>When the data contains timezone-related fields such as <code>tz</code>, <code>timeZone</code>, <code>time zone</code> or <code>utcOffset</code>, open <strong>Data timezones</strong> to see each distinct value and how many records contain it. Repeated values in one record count once; values from root dataset metadata are labeled separately. The summary covers all records in the selected section regardless of filters and displays values as supplied without changing the display timezone.</p>
+        <p>In date/time-related columns, a leading <code>t:</code> is hidden for display. Valid Zulu timestamps following the prefix use the selected timezone; the original value remains available in the cell tooltip and CSV export.</p>
+        <p>Fields named for time or date with plausible Unix epoch values get a separate <strong>(UTC)</strong> column. Numeric and numeric-string seconds (up to millisecond precision) and integer milliseconds are detected for dates from 2000 through 2099. The original value remains alongside its UTC equivalent, and the companion column follows the selected display timezone. Values outside this range or in other units are not converted.</p>
+        <p>Use the page-size menu and Previous/Next controls to browse a large result set. Select <strong>All</strong> to display every matching row at once; very large tables can slow the browser. The result count always shows filtered records out of the total.</p>
+      </section>
+      <section id="export" aria-labelledby="export-title">
+        <h2 id="export-title">Filter and export</h2>
+        <p>Apply the global search and/or per-column filters, then export the matching records in the selected section. Excel creates a single <strong>JSON Data</strong> worksheet containing the current page and visible columns in their displayed order. Select <strong>All</strong> rows to include every match, and show nested columns to include them in Excel. The expandable details control is not exported. Headers use the toolkit's dark background and white text; column widths fit exported content and row heights accommodate explicit line breaks, within Excel's size limits. It removes the date/time <code>t:</code> prefix, and its Zulu timestamps and epoch companion columns use the selected display timezone, identified in the affected column headers; raw epoch values remain unchanged. CSV exports all filtered rows and columns, including hidden columns, and retains original values, including UTC companion values. CSV export is available offline; Excel export downloads the xlsx-js-style library from a CDN on first use and therefore requires internet access.</p>
+        <div class="guide-tip"><p><strong>Tip:</strong> If an Excel export cannot load, use CSV or check your internet connection and try the Excel button again. CSV and Excel are not lossless JSON formats: null, missing and empty-string values export as blank cells, and numbers are subject to JavaScript precision limits.</p></div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

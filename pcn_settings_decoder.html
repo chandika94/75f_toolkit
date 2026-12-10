@@ -2014,6 +2014,7 @@
           <a href="./smartnode_regular_update_decoder.html" class="suite-nav-link"><span aria-hidden="true">🔄</span> SmartNode Decoder</a>
           <a href="./timezone_comparison.html" class="suite-nav-link"><span aria-hidden="true">🌐</span> TZ Comparison</a>
           <a href="./pi_loop_simulator.html" class="suite-nav-link"><span aria-hidden="true">🎛️</span> PI Loop Simulator</a>
+          <a href="./json_data_explorer.html" class="suite-nav-link"><span aria-hidden="true">🔎</span> JSON Data Explorer</a>
         </div>
       </details>
     </div>
@@ -23602,6 +23603,53 @@ function initializeToolkitUpdates(history, orderedToolTitles) {
 }
 initializeToolkitUpdates([
   {
+    "id": "json-data-explorer-20261210",
+    "timestamp": "2026-12-10T23:27:16+05:30",
+    "title": "JSON Data Explorer",
+    "files": [
+      "json_data_explorer.html"
+    ],
+    "changes": [
+      "Explore JSON locally with dynamic nested columns, automatic row-per-key views, and collection sections with expanding detail widths and page-level expand and collapse controls, plus filtering, sorting, and pagination with an All rows option.",
+      "Present nested keyed collections as one row per key with expandable details, and show surrounding dataset metadata above the table.",
+      "Browse deeply nested JSON in Document view with a connected hierarchy tree, compact expandable field groups, breadcrumbs, document-wide search, and tables for arrays.",
+      "Hide the records panel until JSON loads; support all JSON value types, show nulls explicitly, expose root metadata and sibling collections, and warn about unsafe numeric values.",
+      "Show or hide columns with per-file saved preferences, toggle text wrapping, and use compact controls that match the toolkit.",
+      "Display Zulu and prefixed timestamps in a searchable, offset-sorted timezone selector; detect plausible epoch values and add timezone-aware companion columns. Summarize timezone values found in the data with record counts.",
+      "Export the displayed page and visible columns to Excel in the selected timezone with toolkit-styled headers, content-sized columns and row heights, or export all filtered rows and columns to CSV with original values."
+    ]
+  },
+  {
+    "id": "1c868da",
+    "timestamp": "2026-12-10T17:18:20+05:30",
+    "title": "Combined model points in Excel exports",
+    "files": [
+      "haystack_domain_points_decoder.html"
+    ],
+    "changes": [
+      "Add an unfiltered All Model Points worksheet to the models catalog and multi-model Excel export, with model identity alongside each point."
+    ]
+  },
+  {
+    "id": "f666f55",
+    "timestamp": "2026-12-09T17:08:30+05:30",
+    "title": "Themed guides and unified toolkit navigation",
+    "files": [
+      "haystack_domain_points_decoder.html",
+      "haystack_domain_models_comparison.html",
+      "remote_ccu_logs_analyzer.html",
+      "smartnode_regular_update_decoder.html",
+      "pcn_settings_decoder.html",
+      "timezone_comparison.html",
+      "recommended_versions.html",
+      "pi_loop_simulator.html"
+    ],
+    "changes": [
+      "Add shared sticky navigation, guide controls and theme support across the toolkit pages.",
+      "Bundle shared navigation and Release Notes behavior into each standalone toolkit page."
+    ]
+  },
+  {
     "id": "toolkit-user-guides-20261209",
     "timestamp": "2026-12-09T07:18:21+05:30",
     "title": "User guides for every toolkit tool",
@@ -23831,6 +23879,10 @@ initializeToolkitUpdates([
   [
     "pi_loop_simulator.html",
     "75F Toolkit - PI Loop Simulator"
+  ],
+  [
+    "json_data_explorer.html",
+    "75F Toolkit - JSON Data Explorer"
   ]
 ]);
 })();

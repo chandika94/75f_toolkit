@@ -6,7 +6,8 @@ const tools = [
   ['remote_ccu_logs_analyzer.html', 'Remote CCU Logs Analyzer', '🧠'],
   ['smartnode_regular_update_decoder.html', 'SmartNode Decoder', '🔄'],
   ['timezone_comparison.html', 'TZ Comparison', '🌐'],
-  ['pi_loop_simulator.html', 'PI Loop Simulator', '🎛️']
+  ['pi_loop_simulator.html', 'PI Loop Simulator', '🎛️'],
+  ['json_data_explorer.html', 'JSON Data Explorer', '🔎']
 ];
 
 function buildNavigation(file, themeButton, guide = false) {

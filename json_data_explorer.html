@@ -1,0 +1,2462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>75F Toolkit - JSON Data Explorer</title>
+  <meta name="description" content="Browse, filter, sort and export large JSON datasets with nested objects.">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f172a; --panel: #1e293b; --panel-soft: #263449; --border: #334155;
+      --text: #f8fafc; --muted: #94a3b8; --blue: #3b82f6; --green: #10b981;
+      --red: #f87171; --input: #111c30;
+      --bg-primary: var(--bg); --bg-secondary: var(--panel); --bg-card: var(--panel);
+      --bg-tertiary: var(--panel-soft); --border-color: var(--border);
+      --text-primary: var(--text); --text-secondary: var(--muted); --text-muted: var(--muted);
+      --accent-blue: var(--blue);
+    }
+    [data-theme="light"] {
+      color-scheme: light;
+      --bg: #f1f5f9; --panel: #fff; --panel-soft: #f8fafc; --border: #cbd5e1;
+      --text: #0f172a; --muted: #475569; --blue: #2563eb; --green: #059669;
+      --red: #dc2626; --input: #fff;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 1rem 1.25rem 2rem; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, sans-serif; }
+    .container { width: 100%; margin: auto; display: grid; gap: 1rem; }
+    .suite-nav-bar { margin: -1rem -1.25rem 0; }
+    .panel { padding: 1rem; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; }
+    h1 { margin: 0; font-size: 17px; line-height: 1.25; }
+    h2 { margin: 0 0 .65rem; font-size: 1rem; }
+    p { margin: .25rem 0; color: var(--muted); }
+    .intro, .toolbar, .row, .actions, .status-line, .panel-heading { display: flex; align-items: center; gap: .65rem; flex-wrap: wrap; }
+    .intro { justify-content: space-between; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-logo { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; background: linear-gradient(135deg, #2563eb, #06b6d4); color: white; font-size: 15px; font-weight: 800; flex-shrink: 0; }
+    .intro p { font-size: 12px; }
+    .panel-heading { justify-content: flex-start; }
+    .panel-heading h2 { margin: 0; }
+    .load-status { display: flex; align-items: center; gap: .65rem; flex: 1 1 300px; flex-wrap: wrap; min-width: 0; }
+    .load-status #summary { color: var(--muted); }
+    .input-body { margin-top: .8rem; }
+    .input-actions button, .input-actions .file-label, #toggle-input { padding: .35rem .65rem; font-size: .775rem; }
+    .input-actions .file-label { margin-bottom: 0; }
+    [hidden] { display: none !important; }
+    .row { align-items: stretch; }
+    .row > * { flex: 1; min-width: min(100%, 300px); }
+    label { display: block; margin-bottom: .35rem; color: var(--muted); font-size: .82rem; font-weight: 600; }
+    textarea, input, select {
+      width: 100%; padding: .6rem .7rem; border: 1px solid var(--border); border-radius: 6px;
+      background: var(--input); color: var(--text); font: inherit;
+    }
+    textarea { min-height: 120px; resize: vertical; font: 12px/1.5 ui-monospace, monospace; }
+    button, .file-label {
+      display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
+      padding: .55rem .8rem; border: 1px solid var(--border); border-radius: 6px;
+      background: var(--panel-soft); color: var(--text); font: inherit; font-weight: 600;
+      cursor: pointer; white-space: nowrap;
+    }
+    button:hover, .file-label:hover { border-color: var(--blue); }
+    button.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+    button.success { background: var(--green); border-color: var(--green); color: #fff; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    input[type="file"] { display: none; }
+    #status { color: var(--muted); overflow-wrap: anywhere; }
+    #status.error { color: var(--red); }
+    .table-controls { display: grid; gap: .75rem; min-width: 0; }
+    .toolbar { justify-content: space-between; align-items: flex-start; }
+    .search-area { flex: 1 1 250px; min-width: min(100%, 250px); max-width: 520px; }
+    .search-line { display: flex; align-items: center; gap: .65rem; flex-wrap: wrap; }
+    .search-line .search { flex: 1 1 85px; min-width: min(100%, 85px); width: auto; padding: .4rem .6rem; font-size: .775rem; line-height: 1.5; }
+    .search-line #result-count { white-space: nowrap; color: var(--muted); }
+    .toolbar-note { flex: 0 0 100%; margin: -.3rem 0 0; }
+    #hidden-state:empty { display: none; }
+    .timezone-control { display: flex; align-items: center; gap: .5rem; color: var(--text); white-space: nowrap; font-size: .82rem; font-weight: 600; }
+    .view-control { display: flex; align-items: center; gap: .4rem; margin: 0; color: var(--text); white-space: nowrap; }
+    .view-control select { width: auto; padding: .4rem; font-size: .775rem; }
+    .view-control { min-width: 0; }
+    .view-control select { max-width: min(60vw, 350px); }
+    .record-details { white-space: normal; min-width: 100px; }
+    .record-details summary { cursor: pointer; color: var(--blue); }
+    .detail-tree { width: max-content; max-height: 45vh; overflow-y: auto; padding: .4rem; }
+    .detail-tree details { margin-left: .8rem; }
+    .detail-tree summary, .detail-tree div { max-width: min(80vw, 900px); overflow-wrap: anywhere; }
+    .detail-tree div { margin-left: .8rem; white-space: pre-wrap; }
+    .detail-tree strong { color: var(--text); }
+    .dataset-details { padding: .65rem; border: 1px solid var(--border); border-radius: 6px; background: var(--panel-soft); }
+    .dataset-details summary { cursor: pointer; font-weight: 600; }
+    .dataset-fields { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin: .6rem 0 0; }
+    .dataset-fields div { min-width: 0; max-width: 100%; }
+    .dataset-fields dt { color: var(--muted); font-size: .75rem; }
+    .dataset-fields dd { margin: 0; overflow-wrap: anywhere; }
+    .document-panel { display: grid; gap: .75rem; min-width: 0; }
+    .document-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); gap: .75rem; }
+    .document-nav, .document-content { min-width: 0; padding: .75rem; border: 1px solid var(--border); border-radius: 7px; }
+    .document-content { overflow-x: auto; }
+    .document-content p { overflow-wrap: anywhere; }
+    .document-nav { max-height: 65vh; overflow: auto; }
+    .document-nav h2 { margin: 0 0 .4rem; }
+    .document-nav summary { cursor: pointer; }
+    .document-nav button, .document-fields button, .document-breadcrumb button, .document-results button { padding: .2rem .4rem; white-space: normal; text-align: left; overflow-wrap: anywhere; }
+    #document-tree { width: max-content; min-width: 100%; }
+    #document-tree button { white-space: nowrap; overflow-wrap: normal; }
+    #document-tree details { position: relative; margin-left: .9rem; padding-left: .8rem; border-left: 1px solid var(--muted); }
+    #document-tree details::before { content: ''; position: absolute; left: 0; top: 1.1rem; width: .8rem; border-top: 1px solid var(--muted); }
+    #document-tree details > summary { display: flex; align-items: flex-start; gap: .25rem; padding: .2rem 0; list-style: none; }
+    #document-tree details > summary::-webkit-details-marker { display: none; }
+    #document-tree details > summary::before { content: '▸'; flex: none; color: var(--muted); line-height: 1.8; }
+    #document-tree details[open] > summary::before { content: '▾'; }
+    #document-tree details > summary button { flex-shrink: 0; }
+    .document-fields { display: grid; width: 100%; min-width: 0; grid-template-columns: minmax(80px, max-content) minmax(120px, 1fr); margin: .5rem 0 0; }
+    .document-fields .document-fields { min-width: 240px; }
+    .document-fields dt, .document-fields dd { min-width: 0; margin: 0; padding: .45rem; background: var(--panel-soft); border-bottom: 1px solid var(--border); overflow-wrap: anywhere; white-space: pre-wrap; }
+    .document-fields dd.document-value { max-width: 900px; }
+    .document-fields dt { color: var(--muted); font-weight: 600; white-space: nowrap; overflow-wrap: normal; }
+    .document-fields details > summary { cursor: pointer; color: var(--blue); }
+    .document-fields details > .document-fields { width: calc(100% - 1.25rem); margin-left: 1.25rem; }
+    .document-fields > .document-object-label, .document-fields > .document-object-content, .document-fields > .document-array-label, .document-fields > .document-array-content { grid-column: 1 / -1; }
+    .document-fields > .document-object-label, .document-fields > .document-array-label { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+    .document-fields > .document-object-content { border-left: 2px solid var(--border); }
+    .document-array-title, .document-object-title { align-self: start; width: max-content; padding: .2rem .4rem; border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-weight: 600; }
+    .document-fields > .document-array-content { display: flex; align-items: center; gap: .4rem; width: max-content; min-width: 100%; white-space: nowrap; }
+    .document-array-content > button { flex-shrink: 0; white-space: nowrap; }
+    .document-object-content > details { display: flow-root; width: max-content; min-width: 100%; white-space: nowrap; }
+    .document-object-content details > summary { display: flex; float: left; align-items: center; gap: .4rem; width: max-content; white-space: nowrap; list-style: none; }
+    .document-object-content details > summary::-webkit-details-marker { display: none; }
+    .document-object-content details > summary::before { content: '▸'; order: 1; }
+    .document-object-content details[open] > summary::before { content: '▾'; }
+    .document-object-count { order: 2; }
+    .document-fields details > button { margin-left: .4rem; vertical-align: middle; white-space: nowrap; }
+    .document-fields details > .document-fields { clear: both; }
+    .document-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; overflow-wrap: anywhere; }
+    .document-results { max-height: 35vh; overflow: auto; }
+    .document-results button { display: block; width: 100%; margin: .2rem 0; }
+    .view-switch { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: .5rem; }
+    .view-switch label { display: flex; align-items: center; gap: .5rem; margin: 0; }
+    .view-switch select { width: auto; padding: .4rem; }
+    .view-switch .actions { gap: .4rem; }
+    .view-switch .actions button { padding: .4rem .6rem; font-size: .775rem; }
+    .toolbar > .actions { gap: .4rem; }
+    .toolbar > .actions > button, .toolbar > .actions > .column-picker > summary, .toolbar > .actions > .detected-timezones > summary { padding: .4rem .6rem; font-size: .775rem; }
+    .timezone-picker { position: relative; width: min(70vw, 350px); }
+    .timezone-picker summary { display: flex; align-items: center; justify-content: space-between; gap: .4rem; padding: .4rem; border: 1px solid var(--border); border-radius: 6px; background: var(--input); font-size: .775rem; cursor: pointer; list-style: none; }
+    .timezone-picker summary::-webkit-details-marker { display: none; }
+    .timezone-picker summary::after { content: '▾'; flex: none; }
+    #timezone-selected { overflow: hidden; text-overflow: ellipsis; }
+    .timezone-menu { position: absolute; right: 0; z-index: 20; width: 100%; padding: .5rem; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); box-shadow: 0 8px 24px #0005; }
+    .timezone-menu input { padding: .4rem; font-size: .775rem; }
+    .timezone-list { max-height: 300px; overflow: auto; margin-top: .35rem; }
+    .timezone-list button { display: block; width: 100%; padding: .4rem; border: 0; background: transparent; text-align: left; font-size: .775rem; font-weight: 400; white-space: normal; }
+    .timezone-list button[aria-pressed="true"] { color: var(--blue); font-weight: 600; }
+    .timezone-list p { margin: .4rem; white-space: normal; font-weight: 400; }
+    .column-picker { position: relative; }
+    .column-picker summary { list-style: none; }
+    .column-picker summary::-webkit-details-marker { display: none; }
+    .column-menu { position: absolute; right: 0; z-index: 20; width: min(350px, 85vw); max-height: 360px; overflow: auto; padding: .75rem; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px #0005; }
+    .column-menu .actions { margin-bottom: .5rem; }
+    .column-list label { display: flex; align-items: flex-start; gap: .5rem; padding: .3rem; margin: 0; color: var(--text); overflow-wrap: anywhere; font-weight: 400; }
+    .column-list input { width: auto; margin: .25rem 0 0; }
+    .detected-timezones { position: relative; }
+    .detected-timezones summary { list-style: none; }
+    .detected-timezones summary::-webkit-details-marker { display: none; }
+    .detected-timezones .timezone-summary-menu { position: absolute; right: 0; z-index: 20; width: min(350px, 85vw); max-height: 360px; overflow: auto; padding: .75rem; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px #0005; }
+    .timezone-summary-menu p { margin: 0 0 .4rem; }
+    .timezone-summary-menu ul { margin: 0; padding: 0; list-style: none; }
+    .timezone-summary-menu li { padding: .3rem 0; overflow-wrap: anywhere; }
+    .timezone-summary-menu li span { color: var(--muted); }
+    .table-wrap { overflow: auto; min-width: 0; max-height: 68vh; border: 1px solid var(--border); border-radius: 7px; }
+    table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .82rem; }
+    th, td { min-width: 150px; padding: .5rem .65rem; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { position: sticky; top: 0; z-index: 2; background: var(--panel-soft); }
+    th:last-child, td:last-child { border-right: 0; }
+    .sort-button { width: 100%; justify-content: flex-start; padding: 0; border: 0; background: transparent; text-align: left; }
+    .sort-button:hover { color: var(--blue); border: 0; }
+    .column-filter { min-width: 130px; padding: .35rem; font-size: .75rem; font-weight: 400; }
+    th .column-filter { margin-top: .45rem; }
+    td { white-space: nowrap; }
+    .wrap-cells td { max-width: 420px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .wrap-cells td.record-details { max-width: none; white-space: normal; }
+    .empty { padding: 2rem; color: var(--muted); text-align: center; }
+    .pagination { display: flex; align-items: center; justify-content: space-between; gap: .65rem; flex-wrap: wrap; }
+    .pagination select { width: auto; }
+    .pagination .page-actions { display: flex; align-items: center; gap: .4rem; }
+    .pagination > label { display: flex; align-items: center; gap: .4rem; margin: 0; }
+    .hint { font-size: .82rem; }
+    @media (max-width: 650px) {
+      body { padding: .75rem; }
+      .container > .suite-nav-bar { min-width: 0; max-width: 100vw; width: calc(100% + 1.5rem); margin: -.75rem -.75rem 0; }
+      .pagination { align-items: flex-start; }
+      .document-layout { grid-template-columns: minmax(0, 1fr); }
+      .document-nav { max-height: 30vh; }
+      .detected-timezones .timezone-summary-menu { position: fixed; left: .75rem; right: .75rem; width: auto; max-height: 50vh; }
+    }
+  </style>
+<style id="toolkit-navigation-style">
+/* Shared by standalone tools (embedded at build time) and user guides. */
+.suite-nav-bar {
+  position: sticky;
+  top: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 48px;
+  padding: 8px 20px;
+  background: var(--bg-card, var(--bg-secondary, #1e293b));
+  color: var(--text-primary);
+  border: 0;
+  border-bottom: 1px solid var(--border-color);
+  border-radius: 0;
+  box-shadow: none;
+  font: 12px/18px "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  text-align: left;
+  box-sizing: border-box;
+}
+.suite-nav-bar * { box-sizing: border-box; }
+.suite-nav-bar .suite-nav-label {
+  flex: 0 0 auto;
+  padding: 0 8px 0 4px;
+  margin: 0 4px 0 0;
+  border-right: 1px solid var(--border-color);
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.suite-nav-screens, .suite-nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.suite-nav-screens { flex-wrap: wrap; }
+.suite-nav-actions { margin-left: auto; flex-shrink: 0; }
+.suite-nav-current { display: inline-flex; align-items: center; gap: 6px; }
+.suite-nav-next { font-size: 12px; line-height: 1; }
+.suite-nav-bar .suite-nav-link,
+.suite-nav-bar .suite-guide-link,
+.suite-nav-bar .suite-theme-btn,
+.suite-nav-bar #toolkit-updates-trigger,
+.suite-nav-more > summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+  min-height: 30px;
+  margin: 0;
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-weight: 500;
+  line-height: 18px;
+  text-decoration: none;
+  text-transform: none;
+  letter-spacing: normal;
+  white-space: nowrap;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background-color .15s, border-color .15s;
+}
+.suite-nav-bar .suite-guide-link,
+.suite-nav-bar .suite-theme-btn,
+.suite-nav-bar #toolkit-updates-trigger {
+  color: var(--text-primary);
+  border-color: var(--border-color);
+  background: var(--bg-card, var(--bg-secondary));
+}
+.suite-nav-bar .suite-nav-link:hover,
+.suite-nav-more > summary:hover {
+  color: var(--text-primary);
+  background: var(--bg-tertiary, var(--bg-secondary));
+  border-color: var(--border-color);
+}
+.suite-nav-bar .suite-nav-link.active {
+  background: #2563eb;
+  color: #fff;
+  border-color: #2563eb;
+  font-weight: 600;
+}
+.suite-nav-bar .suite-guide-link:hover,
+.suite-nav-bar .suite-theme-btn:hover,
+.suite-nav-bar #toolkit-updates-trigger:hover { border-color: var(--accent-blue, #3b82f6); }
+.suite-nav-bar :focus-visible { outline: 2px solid var(--accent-blue, #3b82f6); outline-offset: 2px; }
+.suite-nav-more { position: relative; flex: 0 0 auto; margin: 0; padding: 0; border: 0; }
+.suite-nav-more > summary { list-style: none; }
+.suite-nav-more > summary::-webkit-details-marker { display: none; }
+.suite-nav-more .suite-nav-menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 100;
+  width: max-content;
+  min-width: 220px;
+  max-width: calc(100vw - 40px);
+  padding: 6px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-card, var(--bg-secondary));
+  box-shadow: 0 8px 24px #0004;
+  text-align: left;
+}
+.suite-nav-menu .suite-nav-link {
+  display: flex;
+  width: 100%;
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+}
+@media (max-width: 1250px) {
+  .suite-nav-screens { flex: 1 1 calc(100% - 110px); }
+}
+@media print {
+  .suite-nav-bar { display: none; }
+}
+
+.suite-nav-bar { margin: -1rem -1.25rem 0; }
+</style>
+</head>
+<body>
+  <div class="container">
+    <nav class="suite-nav-bar" aria-label="75F Developer Tools" data-toolkit-base="./">
+    <span class="suite-nav-label">75F Tools</span>
+    <div class="suite-nav-screens">
+      <a href="./haystack_domain_points_decoder.html" class="suite-nav-link"><span aria-hidden="true">📍</span> Points Decoder</a>
+      <a href="./haystack_domain_models_comparison.html" class="suite-nav-link"><span aria-hidden="true">📊</span> Models Comparison</a>
+      <a href="./pcn_settings_decoder.html" class="suite-nav-link"><span aria-hidden="true">🔌</span> PCN, CN &amp; MSS Decoder</a>
+      <a href="./recommended_versions.html" class="suite-nav-link"><span aria-hidden="true">🚀</span> Recommended Versions</a>
+      <details class="suite-nav-more">
+        <summary aria-label="More tools" aria-expanded="false" title="More tools">•••</summary>
+        <div class="suite-nav-menu">
+          <a href="./remote_ccu_logs_analyzer.html" class="suite-nav-link"><span aria-hidden="true">🧠</span> Remote CCU Logs Analyzer</a>
+          <a href="./smartnode_regular_update_decoder.html" class="suite-nav-link"><span aria-hidden="true">🔄</span> SmartNode Decoder</a>
+          <a href="./timezone_comparison.html" class="suite-nav-link"><span aria-hidden="true">🌐</span> TZ Comparison</a>
+          <a href="./pi_loop_simulator.html" class="suite-nav-link"><span aria-hidden="true">🎛️</span> PI Loop Simulator</a>
+          <a href="./json_data_explorer.html" class="suite-nav-link active" aria-current="page"><span aria-hidden="true">🔎</span> JSON Data Explorer</a>
+        </div>
+      </details>
+      <span class="suite-nav-current"><span class="suite-nav-next" aria-hidden="true">▶️</span><a href="./json_data_explorer.html" class="suite-nav-link active" aria-current="page"><span aria-hidden="true">🔎</span> JSON Data Explorer</a></span>
+    </div>
+    <div class="suite-nav-actions">
+      <a href="./guides/json_data_explorer.html" class="suite-guide-link" target="_blank" rel="noopener" title="Open the user guide in a new tab"><span aria-hidden="true">📘</span> User Guide</a>
+      <button type="button" class="suite-theme-btn" id="theme-toggle" title="Toggle Light/Dark Theme">Theme</button>
+    </div>
+  </nav>
+
+    <header class="panel intro">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">75F</div>
+        <div>
+          <h1>JSON Data Explorer</h1>
+          <p>Explore large JSON files with nested fields, filtering and exports.</p>
+        </div>
+      </div>
+    </header>
+
+    <section class="panel" aria-labelledby="input-title">
+      <div class="panel-heading">
+        <h2 id="input-title">📂 Load JSON</h2>
+        <div class="load-status">
+          <span id="status" role="status" aria-live="polite">Processed locally in your browser.</span>
+          <span id="summary" class="hint"></span>
+        </div>
+        <div class="actions input-actions">
+          <label class="file-label" for="file-input">📂 Choose JSON file</label>
+          <input id="file-input" type="file" accept=".json,application/json">
+          <button class="primary" id="load-paste" type="button">Parse JSON</button>
+          <button id="clear" type="button">Clear</button>
+        </div>
+        <button id="toggle-input" type="button" aria-expanded="true" aria-controls="input-body">▲ Collapse</button>
+      </div>
+      <div id="input-body" class="input-body">
+        <div>
+          <textarea id="json-input" aria-label="Paste JSON" spellcheck="false" placeholder="Enter any valid JSON value."></textarea>
+        </div>
+      </div>
+    </section>
+
+    <div class="view-switch" id="view-switch" hidden>
+      <div class="actions" id="document-global-controls" hidden>
+        <button id="document-expand-all" type="button" title="Expand the document tree and current section">Expand all</button>
+        <button id="document-collapse-all" type="button" title="Collapse the document tree and current section">Collapse all</button>
+      </div>
+      <label>View <select id="display-mode" aria-label="Display view"><option value="table">Table</option><option value="document">Document</option></select></label>
+    </div>
+    <section class="panel document-panel" id="document-panel" aria-label="JSON document" hidden>
+      <div>
+        <label for="document-search">Search entire document (field, path or value)</label>
+        <input id="document-search" type="search" placeholder="Search document…" autocomplete="off">
+        <p id="document-search-status" class="hint" role="status" aria-live="polite"></p>
+        <div class="document-results" id="document-results"></div>
+      </div>
+      <div class="document-layout">
+        <nav class="document-nav" aria-label="Document navigation">
+          <h2>Full navigation tree</h2>
+          <p class="hint" id="document-tree-status" role="status" aria-live="polite"></p>
+          <div id="document-tree"></div>
+        </nav>
+        <div class="document-content">
+          <button id="document-back" type="button">← Back</button>
+          <div class="document-breadcrumb" id="document-breadcrumb" aria-label="Selected JSON path"></div>
+          <p id="document-description" class="hint"></p>
+          <dl class="document-fields" id="document-fields"></dl>
+        </div>
+      </div>
+    </section>
+    <section class="panel table-controls" id="records-panel" aria-label="JSON records" hidden>
+      <div class="toolbar">
+        <div class="search-area">
+          <div class="search-line">
+            <input class="search" id="global-search" type="search" placeholder="Search all fields, including hidden columns…" aria-label="Search all fields" disabled>
+            <span id="result-count" class="hint" aria-live="polite">No data loaded.</span>
+          </div>
+        </div>
+        <div class="actions">
+          <label class="view-control" id="object-view-control" hidden>Object view
+            <select id="object-view" aria-label="Object view">
+              <option value="keyed">One row per key</option>
+              <option value="original">Original object</option>
+            </select>
+          </label>
+          <label class="view-control" id="section-control" hidden>Section
+            <select id="section-select" aria-label="JSON section"></select>
+          </label>
+          <button id="expand-details" type="button" title="Expand all details on this page" hidden>Expand all</button>
+          <button id="collapse-details" type="button" title="Collapse all details on this page" hidden>Collapse all</button>
+          <div class="timezone-control" id="timezone-control" hidden>Timezone
+            <details class="timezone-picker" id="timezone-picker">
+              <summary aria-label="Timestamp display timezone"><span id="timezone-selected">Original (UTC / Zulu)</span></summary>
+              <div class="timezone-menu">
+                <input id="timezone-search" type="search" placeholder="Search timezone or offset…" aria-label="Search timezones" autocomplete="off">
+                <div id="timezone-list" class="timezone-list" aria-label="Timezone choices"></div>
+              </div>
+            </details>
+          </div>
+          <details class="detected-timezones" id="detected-timezones" hidden>
+            <summary class="file-label">Data timezones <span id="detected-timezone-count"></span></summary>
+            <div class="timezone-summary-menu">
+              <p class="hint">Values from all loaded records and dataset metadata; not affected by filters.</p>
+              <ul id="detected-timezone-list"></ul>
+            </div>
+          </details>
+          <details class="column-picker" id="column-picker">
+            <summary class="file-label">⚙ Columns <span id="column-count">0 / 0</span></summary>
+            <div class="column-menu">
+              <div class="actions">
+                <button id="show-all-columns" type="button">Show all</button>
+                <button id="hide-all-columns" type="button">Hide all</button>
+              </div>
+              <div id="column-list" class="column-list"></div>
+            </div>
+          </details>
+          <button id="toggle-wrap" type="button" aria-pressed="false">Wrap text: Off</button>
+          <button id="clear-filters" type="button" title="Clear filters and sorting" disabled>Clear filters</button>
+          <button class="success" id="export-xlsx" type="button" disabled>📥 Export Excel (.xlsx)</button>
+          <button id="export-csv" type="button" disabled>Export CSV</button>
+        </div>
+        <p class="hint toolbar-note">Showing all rows can slow large datasets.</p>
+      </div>
+      <details class="dataset-details" id="dataset-details" open hidden>
+        <summary>Dataset details</summary>
+        <dl class="dataset-fields" id="dataset-fields"></dl>
+      </details>
+      <span id="hidden-state" class="hint"></span>
+      <div class="table-wrap">
+        <table id="data-table" aria-label="JSON records table">
+          <thead></thead>
+          <tbody><tr><td class="empty">Load JSON to see records.</td></tr></tbody>
+        </table>
+      </div>
+      <div class="pagination">
+        <label for="page-size">Rows per page
+          <select id="page-size" disabled>
+            <option>25</option><option selected>50</option><option>100</option><option>250</option><option value="all">All</option>
+          </select>
+        </label>
+        <div class="page-actions">
+          <button id="previous-page" type="button" disabled>← Previous</button>
+          <span id="page-label" class="hint">Page 0 of 0</span>
+          <button id="next-page" type="button" disabled>Next →</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      const excelScriptUrl = 'https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js';
+      const preferredArrayKeys = ['data', 'records', 'results', 'items', 'rows', 'entries'];
+      const state = { records: [], rows: [], columns: [], hiddenColumns: new Set(), filtered: [], page: 0, pageSize: 50, sort: null, filters: new Map(), fileName: 'json_data', timezone: 'original', columnPreferenceKey: null, basePreferenceKey: null, keyedObject: null, sectionObject: null, sectionKeys: [], primarySection: null, activeView: 'original', detailRecords: null, datasetMetadata: null, viewHidden: new Map() };
+      const elements = Object.fromEntries([
+        'file-input', 'json-input', 'load-paste', 'clear', 'status', 'summary', 'global-search',
+        'export-xlsx', 'export-csv', 'clear-filters', 'result-count', 'data-table', 'page-size',
+        'previous-page', 'next-page', 'page-label', 'theme-toggle', 'toggle-input', 'input-body',
+        'column-picker', 'column-list', 'column-count', 'show-all-columns', 'hide-all-columns', 'hidden-state',
+        'timezone-control', 'timezone-picker', 'timezone-selected', 'timezone-search', 'timezone-list',
+        'detected-timezones', 'detected-timezone-count', 'detected-timezone-list', 'toggle-wrap',
+        'object-view-control', 'object-view', 'section-control', 'section-select', 'records-panel',
+        'expand-details', 'collapse-details', 'dataset-details', 'dataset-fields',
+        'view-switch', 'display-mode', 'document-panel', 'document-search', 'document-search-status',
+        'document-results', 'document-tree', 'document-breadcrumb', 'document-description', 'document-fields',
+        'document-expand-all', 'document-collapse-all', 'document-tree-status',
+        'document-back', 'document-global-controls'
+      ].map(id => [id, document.getElementById(id)]));
+      const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+      const timezoneKey = '75f_json_explorer_timezone';
+      const columnKeyPrefix = '75f_json_explorer_columns_v1_';
+      const localTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+      let loadGeneration = 0;
+      let detailGeneration = 0;
+      let detailRoots = [];
+      const detailLoaders = new WeakMap();
+      let timestampFormatter = null;
+      const timestampCache = new Map();
+      let timezoneOptions = [];
+      let documentRoot;
+      let documentPath = [];
+      let documentSearchGeneration = 0;
+      let documentTreeGeneration = 0;
+      const documentTreeChildren = new WeakMap();
+      const documentTreeMore = new WeakMap();
+      const documentFieldChildren = new WeakMap();
+      const documentFieldMore = new WeakMap();
+      let savedTableMode = 'original';
+      let tableInitialized = false;
+
+      function parseZulu(value) {
+        if (typeof value !== 'string') return null;
+        const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})(\.\d+)?Z$/i.exec(value);
+        if (!match) return null;
+        const time = Date.parse(`${match[1]}T${match[2]}Z`);
+        if (!Number.isFinite(time) || new Date(time).toISOString().slice(0, 19) !== `${match[1]}T${match[2]}`) return null;
+        return { time, fraction: match[3] || '' };
+      }
+
+      function formatTimestamp(value, formatter) {
+        if (!formatter) return stringifyCell(value);
+        const parsed = parseZulu(value);
+        if (!parsed) return stringifyCell(value);
+        const parts = Object.fromEntries(formatter.formatToParts(parsed.time).map(part => [part.type, part.value]));
+        return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second}${parsed.fraction} ${parts.timeZoneName}`;
+      }
+
+      function timestampValue(value, column) {
+        return typeof value === 'string' && value.startsWith('t:') && isTimeColumn(column)
+          ? value.slice(2) : value;
+      }
+
+      function displayCell(value, column) {
+        if (value === null) return 'null';
+        const normalized = timestampValue(value, column);
+        if (!timestampFormatter || typeof normalized !== 'string' || !/Z$/i.test(normalized)) return stringifyCell(normalized);
+        if (!timestampCache.has(normalized)) timestampCache.set(normalized, formatTimestamp(normalized, timestampFormatter));
+        return timestampCache.get(normalized);
+      }
+
+      function setTimezone(timezone) {
+        const zone = timezone === 'local' ? localTimezone : timezone;
+        timestampFormatter = zone === 'original' ? null : new Intl.DateTimeFormat('en-GB', {
+          timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit',
+          hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+          timeZoneName: 'longOffset'
+        });
+        state.timezone = timezone;
+        timestampCache.clear();
+      }
+
+      function initializeTimezones() {
+        const now = Date.now();
+        const currentOffset = zone => {
+          const parts = new Intl.DateTimeFormat('en', { timeZone: zone, timeZoneName: 'longOffset' }).formatToParts(now);
+          const offset = parts.find(part => part.type === 'timeZoneName').value;
+          const match = /^GMT([+-])(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(offset);
+          const seconds = match ? (match[1] === '-' ? -1 : 1) * (Number(match[2]) * 3600 + Number(match[3]) * 60 + Number(match[4] || 0)) : 0;
+          return { label: offset === 'GMT' ? 'UTC+00:00' : offset.replace('GMT', 'UTC'), seconds };
+        };
+        const zones = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
+        if (!zones.includes('Asia/Kolkata')) {
+          try {
+            new Intl.DateTimeFormat('en', { timeZone: 'Asia/Kolkata' });
+            zones.push('Asia/Kolkata');
+            zones.sort();
+          } catch (error) {
+            if (!(error instanceof RangeError)) throw error;
+          }
+        }
+        timezoneOptions = [
+          { value: 'original', label: 'Original (UTC / Zulu)' },
+          ...[{ value: 'local', name: `${localTimezone} (Browser local)`, zone: localTimezone },
+            { value: 'UTC', name: 'UTC', zone: 'UTC' },
+            ...zones.filter(zone => zone !== 'UTC').map(zone => ({ value: zone, name: zone, zone }))
+          ].map(option => {
+            const offset = currentOffset(option.zone);
+            return { ...option, label: `(${offset.label}) - ${option.name}`, offset: offset.seconds };
+          }).sort((a, b) => a.offset - b.offset || a.name.localeCompare(b.name))
+        ];
+        let saved = 'original';
+        try { saved = localStorage.getItem(timezoneKey) || 'original'; }
+        catch { setStatus('Could not read the saved timezone preference; using original timestamps.', true); }
+        if (!timezoneOptions.some(option => option.value === saved)) saved = 'original';
+        setTimezone(saved);
+        updateTimezoneLabel(timezoneOptions.find(option => option.value === saved).label);
+        renderTimezones();
+      }
+
+      function updateTimezoneLabel(label) {
+        elements['timezone-selected'].textContent = label;
+        elements['timezone-picker'].querySelector('summary').setAttribute('aria-label', `Timestamp display timezone: ${label}`);
+      }
+
+      function renderTimezones() {
+        const query = elements['timezone-search'].value.trim().toLocaleLowerCase();
+        const matching = timezoneOptions.filter(option => option.label.toLocaleLowerCase().includes(query));
+        const selectedIndex = matching.findIndex(option => option.value === state.timezone);
+        if (selectedIndex > 0) matching.unshift(...matching.splice(selectedIndex, 1));
+        elements['timezone-list'].replaceChildren();
+        for (const option of matching) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = option.label;
+          button.setAttribute('aria-pressed', String(option.value === state.timezone));
+          button.addEventListener('click', () => {
+            setTimezone(option.value);
+            updateTimezoneLabel(option.label);
+            elements['timezone-picker'].open = false;
+            state.page = 0;
+            render();
+            try { localStorage.setItem(timezoneKey, state.timezone); }
+            catch { setStatus('Timezone changed, but the preference could not be saved in this browser.', true); }
+            elements['timezone-picker'].querySelector('summary').focus();
+          });
+          elements['timezone-list'].append(button);
+        }
+        if (!matching.length) {
+          const message = document.createElement('p');
+          message.textContent = 'No matching timezones.';
+          elements['timezone-list'].append(message);
+        }
+      }
+
+      function isObject(value) {
+        return value !== null && typeof value === 'object' && !Array.isArray(value);
+      }
+
+      function findRecordArray(value) {
+        if (Array.isArray(value)) return { records: value, path: '$' };
+        if (!isObject(value)) return { records: [value], path: '$' };
+        for (const key of preferredArrayKeys) {
+          if (Array.isArray(value[key])) return { records: value[key], path: `$.${key}` };
+        }
+        const arrays = Object.entries(value).filter(([, child]) => Array.isArray(child));
+        if (arrays.length === 1) return { records: arrays[0][1], path: rootPropertyPath(arrays[0][0]) };
+        return { records: [value], path: '$' };
+      }
+
+      function rootPropertyPath(key) {
+        return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(key) ? `$.${key}` : `$[${JSON.stringify(key)}]`;
+      }
+
+      function isKeyedRecordObject(value) {
+        if (!isObject(value)) return false;
+        const entries = Object.values(value);
+        if (entries.length < 3 || !entries.every(isObject)) return false;
+        const common = Object.keys(entries[0]).filter(key => entries.every(entry => Object.hasOwn(entry, key)));
+        return common.length > 0;
+      }
+
+      function flattenKeyedRecords(value) {
+        const entries = Object.entries(value);
+        const rows = entries.map(([, record]) => flattenRecord(record));
+        const names = new Set(rows.flatMap(row => Object.keys(row)));
+        let keyColumn = '$key', suffix = 2;
+        while (names.has(keyColumn)) keyColumn = `$key (${suffix++})`;
+        return rows.map((row, index) => Object.assign(Object.create(null), { [keyColumn]: entries[index][0] }, row));
+      }
+
+      function flattenRecord(value) {
+        const row = Object.create(null);
+        const stack = [{ item: value, prefix: '' }];
+        while (stack.length) {
+          const { item, prefix } = stack.pop();
+          if (Array.isArray(item)) {
+            if (!item.length) row[prefix || '$'] = '[]';
+            else for (let i = item.length - 1; i >= 0; i--) {
+              stack.push({ item: item[i], prefix: `${prefix}[${i}]` });
+            }
+          } else if (isObject(item)) {
+            const keys = Object.keys(item);
+            if (!keys.length) row[prefix || '$'] = '{}';
+            else for (let i = keys.length - 1; i >= 0; i--) {
+              const key = keys[i];
+              const segment = key !== '$' && /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(key)
+                ? (prefix ? `.${key}` : key)
+                : `[${JSON.stringify(key)}]`;
+              stack.push({ item: item[key], prefix: prefix + segment });
+            }
+          } else {
+            row[prefix || '$'] = item;
+          }
+        }
+        return row;
+      }
+
+      function isTimeColumn(column) {
+        if (typeof column !== 'string') return false;
+        const path = column.replace(/(?:\[\d+\])+$/, '');
+        const match = /(?:^|\.)([A-Za-z_$][A-Za-z0-9_$]*)$|\[("(?:\\.|[^"\\])*")\]$/.exec(path);
+        if (!match) return false;
+        const name = match[1] || JSON.parse(match[2]);
+        const tokens = name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+        if (tokens.some(token => /^(id|count|duration|interval|timeout)$/.test(token))) return false;
+        return tokens.some(token => /^(timestamp|datetime|date|time|epoch|unix)$/.test(token))
+          || (tokens.length === 2 && /^(created|updated|modified|deleted|started|ended|received|sent|occurred)$/.test(tokens[0]) && /^(at|on)$/.test(tokens[1]));
+      }
+
+      function isTimezoneColumn(column) {
+        const segments = [...column.matchAll(/(?:^|\.)([A-Za-z_$][A-Za-z0-9_$]*)|\[("(?:\\.|[^"\\])*")\]/g)]
+          .map(match => match[1] || JSON.parse(match[2]));
+        const isTimezoneName = name => {
+          const tokens = name.replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+            .replace(/([A-Z])([A-Z][a-z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+          return tokens.some((token, i) => /^(tz|timezone|timezones)$/.test(token)
+            || (token === 'time' && /^zones?$/.test(tokens[i + 1] || '')))
+            || tokens.some((token, i) => /^(utc|gmt)$/.test(token) && tokens[i + 1] === 'offset');
+        };
+        const leaf = segments[segments.length - 1];
+        if (!leaf) return false;
+        if (isTimezoneName(leaf)) return true;
+        return /^(name|id|iana|value|zone|offset)$/i.test(leaf)
+          && segments.slice(0, -1).some(isTimezoneName);
+      }
+
+      function summarizeTimezones(rows, metadata) {
+        const values = new Map();
+        const timezoneColumns = new Map();
+        const add = (row, isMetadata) => {
+          const seen = new Set();
+          for (const [column, value] of Object.entries(row)) {
+            if (!timezoneColumns.has(column)) timezoneColumns.set(column, isTimezoneColumn(column));
+            if (!timezoneColumns.get(column) || (typeof value !== 'string' && typeof value !== 'number')) continue;
+            const text = String(value).trim();
+            if (!text || text === '[]' || text === '{}') continue;
+            seen.add(text);
+          }
+          for (const text of seen) {
+            const entry = values.get(text) || { value: text, count: 0, metadata: false };
+            if (isMetadata) entry.metadata = true;
+            else entry.count++;
+            values.set(text, entry);
+          }
+        };
+        for (const row of rows) add(row, false);
+        if (metadata) add(metadata, true);
+        return [...values.values()].sort((a, b) => collator.compare(a.value, b.value));
+      }
+
+      function renderDetectedTimezones(values) {
+        const details = elements['detected-timezones'];
+        const list = elements['detected-timezone-list'];
+        details.open = false;
+        details.hidden = values.length === 0;
+        elements['detected-timezone-count'].textContent = `(${values.length.toLocaleString()})`;
+        list.replaceChildren();
+        for (const entry of values) {
+          const item = document.createElement('li');
+          const value = document.createElement('strong');
+          const count = document.createElement('span');
+          value.textContent = entry.value;
+          count.textContent = ` - ${[
+            entry.count ? `${entry.count.toLocaleString()} ${entry.count === 1 ? 'record' : 'records'}` : '',
+            entry.metadata ? 'dataset metadata' : ''
+          ].filter(Boolean).join(' · ')}`;
+          item.append(value, count);
+          list.append(item);
+        }
+      }
+
+      function epochToZulu(value) {
+        if (typeof value !== 'number' && typeof value !== 'string') return null;
+        const text = String(value);
+        if (!/^\d+(?:\.\d{1,3})?$/.test(text)) return null;
+        const number = Number(text);
+        const milliseconds = number >= 946684800 && number < 4102444800
+          ? Math.round(number * 1000)
+          : Number.isInteger(number) && number >= 946684800000 && number < 4102444800000
+            ? number : NaN;
+        return Number.isFinite(milliseconds) && milliseconds < 4102444800000
+          ? new Date(milliseconds).toISOString() : null;
+      }
+
+      function addEpochColumns(rows, columns) {
+        const candidates = new Set(columns.filter(isTimeColumn));
+        if (!candidates.size) return columns;
+        const detected = new Set();
+        for (const row of rows) {
+          for (const column of candidates) {
+            if (!detected.has(column) && epochToZulu(row[column]) !== null) detected.add(column);
+          }
+          if (detected.size === candidates.size) break;
+        }
+        const names = new Set(columns);
+        const derived = new Map();
+        for (const column of columns) {
+          if (!detected.has(column)) continue;
+          let name = `${column} (UTC)`, suffix = 2;
+          while (names.has(name)) name = `${column} (UTC ${suffix++})`;
+          names.add(name);
+          derived.set(column, name);
+        }
+        for (const row of rows) {
+          for (const [source, target] of derived) {
+            const value = epochToZulu(row[source]);
+            if (value !== null) row[target] = value;
+          }
+        }
+        return columns.flatMap(column => derived.has(column) ? [column, derived.get(column)] : [column]);
+      }
+
+      function stringifyCell(value) {
+        if (value === null || value === undefined) return '';
+        return typeof value === 'string' ? value : String(value);
+      }
+
+      function filterAndSortRows(rows, columns, searchText, filters, sort, display = stringifyCell) {
+        const search = searchText.trim().toLocaleLowerCase();
+        const activeFilters = [...filters.entries()].filter(([, value]) => value.trim());
+        const matches = (value, column, query) => stringifyCell(value).toLocaleLowerCase().includes(query)
+          || display(value, column).toLocaleLowerCase().includes(query);
+        const result = rows.filter(row => {
+          if (search && !columns.some(column => matches(row[column], column, search))) return false;
+          return activeFilters.every(([column, filter]) => matches(row[column], column, filter.toLocaleLowerCase()));
+        });
+        if (sort) {
+          const { column, direction } = sort;
+          result.sort((a, b) => {
+            const left = a[column], right = b[column];
+            if (left == null && right == null) return 0;
+            if (left == null) return 1;
+            if (right == null) return -1;
+            const leftTime = parseZulu(timestampValue(left, column)), rightTime = parseZulu(timestampValue(right, column));
+            const fractionLength = leftTime && rightTime ? Math.max(leftTime.fraction.length, rightTime.fraction.length) : 0;
+            const result = leftTime && rightTime
+              ? leftTime.time - rightTime.time || leftTime.fraction.padEnd(fractionLength, '0').localeCompare(rightTime.fraction.padEnd(fractionLength, '0'))
+              : typeof left === 'number' && typeof right === 'number'
+              ? left - right
+              : typeof left === 'boolean' && typeof right === 'boolean'
+                ? Number(left) - Number(right)
+                : collator.compare(stringifyCell(timestampValue(left, column)), stringifyCell(timestampValue(right, column)));
+            return result * direction;
+          });
+        }
+        return result;
+      }
+
+      function getFilteredRows() {
+        return filterAndSortRows(state.rows, state.columns, elements['global-search'].value, state.filters, state.sort, displayCell);
+      }
+
+      function setStatus(message, isError = false) {
+        elements.status.textContent = message;
+        elements.status.classList.toggle('error', isError);
+      }
+
+      async function filePreferenceKey(text) {
+        if (!globalThis.crypto?.subtle) throw new Error('Secure file fingerprinting is unavailable in this browser context.');
+        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+        return columnKeyPrefix + Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+      }
+
+      function saveColumns() {
+        if (!state.columnPreferenceKey) return;
+        try {
+          localStorage.setItem(state.columnPreferenceKey, JSON.stringify([...state.hiddenColumns]));
+        } catch (error) {
+          setStatus(`Column visibility changed, but could not be saved in browser storage: ${error.message}`, true);
+        }
+      }
+
+      function restoreColumns(key, columns, defaults = new Set()) {
+        if (!key) return new Set(defaults);
+        const saved = localStorage.getItem(key);
+        if (saved === null) return new Set(defaults);
+        const hidden = JSON.parse(saved);
+        if (!Array.isArray(hidden) || hidden.some(value => typeof value !== 'string')) {
+          throw new Error('Invalid saved column preference.');
+        }
+        const available = new Set(columns);
+        return new Set(hidden.filter(column => available.has(column)));
+      }
+
+      function setInputExpanded(expanded) {
+        elements['input-body'].hidden = !expanded;
+        elements['toggle-input'].setAttribute('aria-expanded', String(expanded));
+        elements['toggle-input'].textContent = expanded ? '▲ Collapse' : '▼ Expand';
+      }
+
+      function renderColumnPicker() {
+        const list = elements['column-list'];
+        list.replaceChildren();
+        for (const column of state.columns) {
+          const label = document.createElement('label');
+          const checkbox = document.createElement('input');
+          checkbox.type = 'checkbox';
+          checkbox.checked = !state.hiddenColumns.has(column);
+          checkbox.addEventListener('change', () => {
+            if (checkbox.checked) state.hiddenColumns.delete(column);
+            else state.hiddenColumns.add(column);
+            saveColumns();
+            render();
+          });
+          const text = document.createElement('span');
+          text.textContent = column;
+          label.append(checkbox, text);
+          list.append(label);
+        }
+      }
+
+      function currentPageRows() {
+        const pageSize = state.pageSize === 'all' ? Math.max(1, state.filtered.length) : state.pageSize;
+        const start = state.page * pageSize;
+        return state.filtered.slice(start, start + pageSize);
+      }
+
+      function registerDetail(details, load) {
+        let children = null;
+        const populate = (create = true) => {
+          if (!create && children === null) return [];
+          if (children === null) children = load();
+          return children;
+        };
+        detailLoaders.set(details, populate);
+        details.addEventListener('toggle', () => {
+          if (details.open) populate();
+        });
+      }
+
+      function appendDetailTree(container, value) {
+        const branches = [];
+        const entries = Array.isArray(value) ? value.map((item, index) => [index, item])
+          : isObject(value) ? Object.entries(value) : [['Value', value]];
+        for (const [key, child] of entries) {
+          if (child !== null && typeof child === 'object') {
+            const branch = document.createElement('details');
+            const summary = document.createElement('summary');
+            const count = Array.isArray(child) ? child.length : Object.keys(child).length;
+            summary.textContent = `${key}: ${Array.isArray(child) ? 'Array' : 'Object'} (${count})`;
+            branch.append(summary);
+            registerDetail(branch, () => appendDetailTree(branch, child));
+            branches.push(branch);
+            container.append(branch);
+          } else {
+            const line = document.createElement('div');
+            const label = document.createElement('strong');
+            label.textContent = `${key}: `;
+            const text = document.createElement('span');
+            text.textContent = typeof child === 'number' && !Number.isFinite(child) ? String(child) : JSON.stringify(child);
+            line.append(label, text);
+            container.append(line);
+          }
+        }
+        return branches;
+      }
+
+      function setAllDetails(expanded) {
+        const generation = ++detailGeneration;
+        const pending = detailRoots.slice();
+        const process = () => {
+          if (generation !== detailGeneration) return;
+          let processed = 0;
+          while (pending.length && processed++ < 100) {
+            const details = pending.pop();
+            if (expanded) {
+              const children = detailLoaders.get(details)();
+              details.open = true;
+              for (const child of children) pending.push(child);
+            } else {
+              details.open = false;
+              const children = detailLoaders.get(details)(false);
+              for (const child of children) pending.push(child);
+            }
+          }
+          if (pending.length) setTimeout(process, 0);
+        };
+        process();
+      }
+
+      function render() {
+        detailGeneration++;
+        detailRoots = [];
+        state.filtered = getFilteredRows();
+        const visibleColumns = state.columns.filter(column => !state.hiddenColumns.has(column));
+        const pageSize = state.pageSize === 'all' ? Math.max(1, state.filtered.length) : state.pageSize;
+        const pageCount = Math.ceil(state.filtered.length / pageSize);
+        state.page = Math.min(state.page, Math.max(0, pageCount - 1));
+        const shown = currentPageRows();
+        const datasetFields = elements['dataset-fields'];
+        datasetFields.replaceChildren();
+        elements['dataset-details'].hidden = !state.datasetMetadata;
+        if (state.datasetMetadata) {
+          for (const [column, value] of Object.entries(state.datasetMetadata)) {
+            const field = document.createElement('div');
+            const label = document.createElement('dt');
+            const text = document.createElement('dd');
+            label.textContent = column;
+            text.textContent = displayCell(value, column);
+            text.title = stringifyCell(value);
+            field.append(label, text);
+            datasetFields.append(field);
+          }
+        }
+        const thead = elements['data-table'].querySelector('thead');
+        const tbody = elements['data-table'].querySelector('tbody');
+        thead.replaceChildren();
+        tbody.replaceChildren();
+
+        if (!visibleColumns.length) {
+          const tr = document.createElement('tr');
+          const td = document.createElement('td');
+          td.className = 'empty';
+          td.textContent = state.columns.length ? 'All columns are hidden. Use Columns to show them.'
+            : 'No records in this section.';
+          tr.append(td); tbody.append(tr);
+        } else {
+          const labels = document.createElement('tr');
+          if (state.detailRecords) {
+            const th = document.createElement('th');
+            th.textContent = 'Details';
+            labels.append(th);
+          }
+          for (const column of visibleColumns) {
+            const th = document.createElement('th');
+            const sortButton = document.createElement('button');
+            sortButton.type = 'button';
+            sortButton.className = 'sort-button';
+            sortButton.textContent = `${column}${state.sort?.column === column ? (state.sort.direction === 1 ? ' ▲' : ' ▼') : ' ↕'}`;
+            sortButton.setAttribute('aria-label', `Sort by ${column}`);
+            sortButton.addEventListener('click', () => {
+              const direction = state.sort?.column === column ? -state.sort.direction : 1;
+              state.sort = { column, direction };
+              state.page = 0;
+              render();
+            });
+            const input = document.createElement('input');
+            input.type = 'search';
+            input.className = 'column-filter';
+            input.placeholder = `Filter ${column}`;
+            input.setAttribute('aria-label', `Filter ${column}`);
+            input.value = state.filters.get(column) || '';
+            input.addEventListener('input', () => {
+              if (input.value) state.filters.set(column, input.value);
+              else state.filters.delete(column);
+              state.page = 0;
+              render();
+              const replacement = [...elements['data-table'].querySelectorAll('.column-filter')].find(item => item.getAttribute('aria-label') === `Filter ${column}`);
+              replacement?.focus();
+              replacement?.setSelectionRange(replacement.value.length, replacement.value.length);
+            });
+            th.append(sortButton, input); labels.append(th);
+          }
+          thead.append(labels);
+          for (const row of shown) {
+            const tr = document.createElement('tr');
+            if (state.detailRecords) {
+              const td = document.createElement('td');
+              td.className = 'record-details';
+              const details = document.createElement('details');
+              const summary = document.createElement('summary');
+              summary.textContent = 'View details';
+              const tree = document.createElement('div');
+              tree.className = 'detail-tree';
+              details.append(summary, tree);
+              registerDetail(details, () => appendDetailTree(tree, state.detailRecords.get(row)));
+              detailRoots.push(details);
+              td.append(details);
+              tr.append(td);
+            }
+            for (const column of visibleColumns) {
+              const td = document.createElement('td');
+              td.textContent = displayCell(row[column], column);
+              td.title = td.textContent === stringifyCell(row[column]) ? td.textContent : `Original: ${row[column]}`;
+              tr.append(td);
+            }
+            tbody.append(tr);
+          }
+          if (!shown.length) {
+            const tr = document.createElement('tr');
+            const td = document.createElement('td');
+            td.colSpan = visibleColumns.length + (state.detailRecords ? 1 : 0);
+            td.className = 'empty';
+            td.textContent = 'No rows match the current filters.';
+            tr.append(td); tbody.append(tr);
+          }
+        }
+
+        elements['result-count'].textContent = `${state.filtered.length.toLocaleString()} matching of ${state.rows.length.toLocaleString()} records`;
+        elements['column-count'].textContent = `${visibleColumns.length} / ${state.columns.length}`;
+        const hiddenFilters = [...state.filters.keys()].filter(column => state.hiddenColumns.has(column)).length;
+        const hiddenSort = state.sort && state.hiddenColumns.has(state.sort.column) ? state.sort.column : '';
+        elements['hidden-state'].textContent = [
+          hiddenFilters ? `${hiddenFilters} hidden column filter(s) active` : '',
+          hiddenSort ? `Sorted by hidden column: ${hiddenSort}` : ''
+        ].filter(Boolean).join(' · ');
+        elements['show-all-columns'].disabled = !state.hiddenColumns.size;
+        elements['hide-all-columns'].disabled = !visibleColumns.length;
+        for (const id of ['expand-details', 'collapse-details']) {
+          elements[id].hidden = !state.detailRecords;
+          elements[id].disabled = !detailRoots.length;
+        }
+        elements['page-label'].textContent = `Page ${pageCount ? state.page + 1 : 0} of ${pageCount}`;
+        elements['previous-page'].disabled = state.page <= 0;
+        elements['next-page'].disabled = state.page >= pageCount - 1;
+        elements['export-xlsx'].disabled = !state.filtered.length || !visibleColumns.length;
+        elements['export-csv'].disabled = !state.filtered.length;
+        elements['clear-filters'].disabled = !state.rows.length || (!state.filters.size && !elements['global-search'].value && !state.sort);
+      }
+
+      function applyRecordView(selected, rows, preferenceWarning = '') {
+        state.records = selected.records;
+        state.rows = rows;
+        state.datasetMetadata = selected.showMetadata ? selected.metadata : null;
+        state.detailRecords = selected.details ? new WeakMap(rows.map((row, index) => [row, selected.records[index]])) : null;
+        renderDetectedTimezones(summarizeTimezones(state.rows, selected.metadata || null));
+        state.columns = [...new Set(state.rows.flatMap(row => Object.keys(row)))];
+        state.columns = addEpochColumns(state.rows, state.columns);
+        const hasTimestamp = row => Object.entries(row).some(([column, value]) => parseZulu(timestampValue(value, column)));
+        elements['timezone-control'].hidden = !state.rows.some(hasTimestamp) && !(state.datasetMetadata && hasTimestamp(state.datasetMetadata));
+        if (elements['timezone-control'].hidden) elements['timezone-picker'].open = false;
+        state.page = 0;
+        state.sort = null;
+        state.filters.clear();
+        state.hiddenColumns.clear();
+        const mode = state.activeView;
+        const preferenceMode = mode === state.primarySection ? 'original'
+          : mode === 'original' && state.primarySection ? 'original_object' : mode;
+        state.columnPreferenceKey = state.basePreferenceKey && preferenceMode !== 'original'
+          ? `${state.basePreferenceKey}_${preferenceMode}` : state.basePreferenceKey;
+        const defaults = new Set();
+        if (selected.details) {
+          const direct = new Set();
+          if (selected.keyColumn) direct.add(selected.keyColumn);
+          for (const record of selected.records) {
+            if (!isObject(record)) {
+              if (!Array.isArray(record)) direct.add('$');
+              continue;
+            }
+            const scalars = Object.fromEntries(Object.entries(record).filter(([, value]) => value === null || typeof value !== 'object'));
+            if (Object.keys(scalars).length) for (const key of Object.keys(flattenRecord(scalars))) direct.add(key);
+          }
+          for (const column of state.columns) {
+            if (!direct.has(column) && ![...direct].some(key => column.startsWith(`${key} (UTC`) && /^(?: \d+)?\)$/.test(column.slice(key.length + 5)))) defaults.add(column);
+          }
+          if (defaults.size === state.columns.length && state.columns.length) defaults.delete(state.columns[0]);
+        }
+        try {
+          state.hiddenColumns = state.viewHidden.has(mode)
+            ? new Set(state.viewHidden.get(mode))
+            : restoreColumns(state.columnPreferenceKey, state.columns, defaults);
+        } catch (error) {
+          preferenceWarning = `Could not restore saved column visibility: ${error.message}`;
+        }
+        elements['global-search'].value = '';
+        elements['global-search'].disabled = false;
+        elements['page-size'].disabled = false;
+        elements['clear-filters'].disabled = false;
+        elements.summary.textContent = `${state.records.length.toLocaleString()} records · ${state.columns.length.toLocaleString()} columns · ${selected.path}`;
+        if (preferenceWarning) setStatus(preferenceWarning, true);
+        renderColumnPicker();
+        render();
+      }
+
+      function applySectionView(mode, warning = '') {
+        state.activeView = mode;
+        const root = state.sectionObject;
+        const overview = Object.fromEntries(Object.entries(root).filter(([key]) => !state.sectionKeys.includes(key)));
+        if (mode === 'original') {
+          applyRecordView({ records: [root], path: '$' }, [flattenRecord(root)], warning);
+        } else if (mode === 'overview') {
+          applyRecordView({ records: [overview], path: '$ (overview)' }, [flattenRecord(overview)], warning);
+        } else {
+          const key = state.sectionKeys[Number(mode.slice(8))];
+          const value = root[key];
+          const keyed = isKeyedRecordObject(value);
+          const records = keyed ? Object.values(value) : value;
+          const path = rootPropertyPath(key);
+          const primary = mode === state.primarySection;
+          const metadata = primary
+            ? Object.fromEntries(Object.entries(root).filter(([otherKey]) => otherKey !== key)) : overview;
+          const rows = keyed ? flattenKeyedRecords(value) : records.map(flattenRecord);
+          const metadataRow = Object.keys(overview).length ? flattenRecord(overview) : null;
+          applyRecordView({
+            records, path: keyed ? `${path} (keyed records)` : path, details: keyed || !primary,
+            keyColumn: keyed ? Object.keys(rows[0])[0] : null,
+            metadata: keyed ? metadataRow : flattenRecord(metadata), showMetadata: keyed && Boolean(metadataRow)
+          }, rows, warning);
+        }
+      }
+
+      function documentPathText(path) {
+        let result = '$';
+        for (const key of path) {
+          result += typeof key === 'number' ? `[${key}]`
+            : /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(key) && key !== '$' ? `.${key}` : `[${JSON.stringify(key)}]`;
+        }
+        return result;
+      }
+
+      function documentValue(path) {
+        let value = documentRoot;
+        for (const key of path) value = value[key];
+        return value;
+      }
+
+      function containerKeys(value) {
+        return Array.isArray(value) ? null : Object.keys(value);
+      }
+
+      function appendDocumentItems(container, value, path, start = 0, tree = false, keys = containerKeys(value)) {
+        const childrenMap = tree ? documentTreeChildren : documentFieldChildren;
+        const moreMap = tree ? documentTreeMore : documentFieldMore;
+        if (!childrenMap.has(container)) childrenMap.set(container, []);
+        moreMap.delete(container);
+        const length = Array.isArray(value) ? value.length : keys.length;
+        const end = Math.min(start + 100, length);
+        for (let index = start; index < end; index++) {
+          const key = keys ? keys[index] : index;
+          const child = value[key];
+          const childPath = [...path, key];
+          const composite = child !== null && typeof child === 'object';
+          if (tree && !composite) continue;
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = String(key);
+          button.addEventListener('click', event => {
+            if (tree) { event.preventDefault(); event.stopPropagation(); }
+            selectDocumentPath(childPath);
+          });
+          if (tree) {
+            const branch = document.createElement('details');
+            const summary = document.createElement('summary');
+            button.title = `${Array.isArray(child) ? 'Array' : 'Object'}: ${String(key)}`;
+            summary.append(button);
+            branch.append(summary);
+            registerDetail(branch, () => {
+              appendDocumentItems(branch, child, childPath, 0, true);
+              return [];
+            });
+            container.append(branch);
+            documentTreeChildren.get(container).push(branch);
+          } else {
+            const label = document.createElement('dt');
+            const content = document.createElement('dd');
+            label.textContent = String(key);
+            if (isObject(child)) {
+              label.className = 'document-object-label';
+              content.className = 'document-object-content';
+              const details = document.createElement('details');
+              const summary = document.createElement('summary');
+              const title = document.createElement('span');
+              title.className = 'document-object-title';
+              title.textContent = String(key);
+              const count = document.createElement('span');
+              count.className = 'document-object-count';
+              count.textContent = `Object (${Object.keys(child).length.toLocaleString()} fields)`;
+              summary.append(title, count);
+              const nested = document.createElement('dl');
+              nested.className = 'document-fields';
+              button.textContent = 'Open section';
+              details.append(summary, button, nested);
+              registerDetail(details, () => {
+                appendDocumentItems(nested, child, childPath);
+                return [];
+              });
+              childrenMap.get(container).push({ branch: details, container: nested });
+              content.append(details);
+            } else if (composite) {
+              label.className = 'document-array-label';
+              content.className = 'document-array-content';
+              const title = document.createElement('span');
+              title.className = 'document-array-title';
+              title.textContent = String(key);
+              title.setAttribute('aria-hidden', 'true');
+              button.textContent = `${Array.isArray(child) ? 'Array' : 'Object'} (${Array.isArray(child) ? child.length : Object.keys(child).length}) - Open`;
+              content.append(title, button);
+            } else {
+              content.className = 'document-value';
+              content.textContent = child === null ? 'null' : String(child);
+            }
+            container.append(label, content);
+          }
+        }
+        if (end < length) {
+          const more = document.createElement('button');
+          more.type = 'button';
+          more.textContent = `Show more (${(length - end).toLocaleString()} remaining)`;
+          const label = tree ? null : document.createElement('dt');
+          const content = tree ? null : document.createElement('dd');
+          const loadMore = () => {
+            if (tree) more.remove();
+            else { label.remove(); content.remove(); }
+            appendDocumentItems(container, value, path, end, tree, keys);
+          };
+          more.addEventListener('click', loadMore);
+          moreMap.set(container, loadMore);
+          if (tree) container.append(more);
+          else {
+            content.append(more);
+            container.append(label, content);
+          }
+        }
+      }
+
+      function selectDocumentPath(path) {
+        documentTreeGeneration++;
+        elements['document-tree-status'].textContent = '';
+        if (state.activeView.startsWith('document:')) state.viewHidden.set(state.activeView, new Set(state.hiddenColumns));
+        documentPath = path;
+        elements['document-back'].disabled = path.length === 0;
+        const value = documentValue(path);
+        const breadcrumb = elements['document-breadcrumb'];
+        breadcrumb.replaceChildren();
+        for (let index = 0; index <= path.length; index++) {
+          if (index) {
+            const separator = document.createElement('span');
+            separator.textContent = '/';
+            breadcrumb.append(separator);
+          }
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = index === 0 ? '$' : String(path[index - 1]);
+          button.addEventListener('click', () => selectDocumentPath(path.slice(0, index)));
+          breadcrumb.append(button);
+        }
+        const fields = elements['document-fields'];
+        fields.replaceChildren();
+        documentFieldChildren.delete(fields);
+        documentFieldMore.delete(fields);
+        const pathText = documentPathText(path);
+        if (Array.isArray(value)) {
+          elements['document-description'].textContent = `${pathText} - Array (${value.length.toLocaleString()} items). The table below shows this array.`;
+          elements['records-panel'].hidden = false;
+          elements['object-view-control'].hidden = true;
+          elements['section-control'].hidden = true;
+          state.activeView = `document:${JSON.stringify(path)}`;
+          applyRecordView({ records: value, path: pathText, details: true }, value.map(flattenRecord));
+        } else {
+          elements['records-panel'].hidden = true;
+          detailGeneration++;
+          state.activeView = 'document:object';
+          elements.summary.textContent = pathText;
+          if (isObject(value)) {
+            elements['document-description'].textContent = `${pathText} - Object (${Object.keys(value).length.toLocaleString()} fields)`;
+            appendDocumentItems(fields, value, path);
+          } else {
+            elements['document-description'].textContent = `${pathText} - ${value === null ? 'null' : typeof value}`;
+            const label = document.createElement('dt');
+            const content = document.createElement('dd');
+            label.textContent = 'Value';
+            content.textContent = value === null ? 'null' : String(value);
+            fields.append(label, content);
+          }
+        }
+      }
+
+      function initializeDocumentTree() {
+        documentTreeGeneration++;
+        elements['document-tree-status'].textContent = '';
+        const tree = elements['document-tree'];
+        tree.replaceChildren();
+        documentTreeChildren.delete(tree);
+        documentTreeMore.delete(tree);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = '$ (root)';
+        button.addEventListener('click', () => selectDocumentPath([]));
+        tree.append(button);
+        if (documentRoot !== null && typeof documentRoot === 'object') {
+          appendDocumentItems(tree, documentRoot, [], 0, true);
+        }
+      }
+
+      function setDocumentTreeExpanded(expanded) {
+        const generation = ++documentTreeGeneration;
+        const pending = [
+          { container: elements['document-fields'], index: 0, tree: false },
+          { container: elements['document-tree'], index: 0, tree: true }
+        ];
+        const status = elements['document-tree-status'];
+        const process = () => {
+          if (generation !== documentTreeGeneration) return;
+          let processed = 0;
+          while (pending.length && processed++ < 25) {
+            const frame = pending[pending.length - 1];
+            const childrenMap = frame.tree ? documentTreeChildren : documentFieldChildren;
+            const moreMap = frame.tree ? documentTreeMore : documentFieldMore;
+            const children = childrenMap.get(frame.container) || [];
+            if (frame.index < children.length) {
+              const entry = children[frame.index++];
+              const branch = frame.tree ? entry : entry.branch;
+              const childContainer = frame.tree ? branch : entry.container;
+              if (expanded) detailLoaders.get(branch)();
+              branch.open = expanded;
+              if (childrenMap.has(childContainer)) pending.push({ container: childContainer, index: 0, tree: frame.tree });
+            } else if (expanded && moreMap.has(frame.container)) {
+              moreMap.get(frame.container)();
+            } else {
+              pending.pop();
+            }
+          }
+          if (pending.length) {
+            status.textContent = expanded ? 'Expanding document tree...' : 'Collapsing document tree...';
+            setTimeout(process, 0);
+          } else {
+            status.textContent = expanded ? 'Document tree expanded.' : 'Document tree collapsed.';
+          }
+        };
+        process();
+      }
+
+      function searchDocument() {
+        const generation = ++documentSearchGeneration;
+        const query = elements['document-search'].value.trim().toLocaleLowerCase();
+        const results = elements['document-results'];
+        results.replaceChildren();
+        elements['document-search-status'].textContent = '';
+        if (!query) return;
+        const stack = [{ value: documentRoot, path: [] }];
+        let found = 0;
+        const process = () => {
+          if (generation !== documentSearchGeneration) return;
+          let processed = 0;
+          while (stack.length && processed++ < 500 && found < 100) {
+            const frame = stack.pop();
+            if (frame.keys !== undefined) {
+              if (frame.index < frame.length) {
+                const key = frame.keys ? frame.keys[frame.index] : frame.index;
+                frame.index++;
+                stack.push(frame, { value: frame.value[key], path: [...frame.path, key] });
+              }
+              continue;
+            }
+            const value = frame.value;
+            const composite = value !== null && typeof value === 'object';
+            const path = documentPathText(frame.path);
+            const text = composite ? '' : value === null ? 'null' : String(value);
+            if (path.toLocaleLowerCase().includes(query) || text.toLocaleLowerCase().includes(query)) {
+              const button = document.createElement('button');
+              button.type = 'button';
+              button.textContent = `${path}${composite ? (Array.isArray(value) ? ' - Array' : ' - Object') : ` - ${text.slice(0, 120)}`}`;
+              button.addEventListener('click', () => selectDocumentPath(frame.path));
+              results.append(button);
+              found++;
+            }
+            if (composite) {
+              const keys = containerKeys(value);
+              stack.push({ value, path: frame.path, keys, index: 0, length: keys ? keys.length : value.length });
+            }
+          }
+          if (found >= 100 && stack.length) {
+            elements['document-search-status'].textContent = 'Showing the first 100 matches. Refine the search to find others.';
+          } else if (stack.length) {
+            elements['document-search-status'].textContent = `Searching... ${found} matches so far.`;
+            setTimeout(process, 0);
+          } else {
+            elements['document-search-status'].textContent = `${found.toLocaleString()} matches.`;
+          }
+        };
+        process();
+      }
+
+      function restoreTableView() {
+        state.activeView = savedTableMode;
+        elements['object-view-control'].hidden = !state.keyedObject;
+        elements['section-control'].hidden = !state.sectionObject;
+        if (state.sectionObject) {
+          elements['section-select'].value = savedTableMode;
+          applySectionView(savedTableMode);
+        } else if (state.keyedObject) {
+          elements['object-view'].value = savedTableMode;
+          const keyed = savedTableMode === 'keyed';
+          const records = keyed ? Object.values(state.keyedObject) : [state.keyedObject];
+          applyRecordView({ records, path: keyed ? '$ (keyed records)' : '$' }, keyed ? flattenKeyedRecords(state.keyedObject) : records.map(flattenRecord));
+        } else {
+          const selected = findRecordArray(documentRoot);
+          applyRecordView(selected, selected.records.map(flattenRecord));
+        }
+        tableInitialized = true;
+        elements['records-panel'].hidden = false;
+      }
+
+      function switchDisplayMode(mode) {
+        elements['display-mode'].value = mode;
+        elements['document-panel'].hidden = mode !== 'document';
+        elements['document-global-controls'].hidden = mode !== 'document';
+        if (mode === 'document') {
+          if (!state.activeView.startsWith('document:')) {
+            savedTableMode = state.activeView;
+            if (tableInitialized) state.viewHidden.set(state.activeView, new Set(state.hiddenColumns));
+          }
+          selectDocumentPath(documentPath);
+          if (elements['document-search'].value.trim()) searchDocument();
+        } else {
+          if (state.activeView.startsWith('document:')) state.viewHidden.set(state.activeView, new Set(state.hiddenColumns));
+          documentSearchGeneration++;
+          documentTreeGeneration++;
+          elements['document-tree-status'].textContent = '';
+          restoreTableView();
+        }
+      }
+
+      function hasUnsafeNumbers(value) {
+        const stack = [value];
+        while (stack.length) {
+          const item = stack.pop();
+          if (typeof item === 'number' && (!Number.isFinite(item) || (Number.isInteger(item) && !Number.isSafeInteger(item)))) return true;
+          if (item !== null && typeof item === 'object') {
+            for (const child of Object.values(item)) stack.push(child);
+          }
+        }
+        return false;
+      }
+
+      function loadJson(text, fileName = 'json_data', preferenceKey = null, preferenceWarning = '') {
+        let parsed;
+        try {
+          parsed = JSON.parse(text);
+        } catch (error) {
+          setStatus(`Invalid JSON: ${error.message}`, true);
+          return false;
+        }
+        const selected = findRecordArray(parsed);
+        const keyed = selected.path === '$' && selected.records.length === 1 && selected.records[0] === parsed && isKeyedRecordObject(parsed);
+        const arrayKeys = isObject(parsed) ? Object.keys(parsed).filter(key => Array.isArray(parsed[key])) : [];
+        const keyedKeys = isObject(parsed) && !keyed ? Object.keys(parsed).filter(key => isKeyedRecordObject(parsed[key])) : [];
+        const sectionKeys = [...arrayKeys, ...keyedKeys];
+        state.keyedObject = keyed ? parsed : null;
+        state.sectionObject = sectionKeys.length ? parsed : null;
+        state.sectionKeys = state.sectionObject ? sectionKeys : [];
+        const primaryIndex = sectionKeys.findIndex(key => parsed[key] === selected.records);
+        state.primarySection = primaryIndex >= 0 ? `section:${primaryIndex}` : null;
+        state.activeView = keyed ? 'keyed' : state.sectionObject
+          ? state.primarySection || (keyedKeys.length === 1 && !arrayKeys.length ? `section:${arrayKeys.length}` : 'overview') : 'original';
+        state.basePreferenceKey = preferenceKey;
+        state.viewHidden.clear();
+        elements['object-view-control'].hidden = !keyed;
+        elements['object-view'].value = keyed ? 'keyed' : 'original';
+        elements['section-control'].hidden = !state.sectionObject;
+        elements['section-select'].replaceChildren();
+        if (state.sectionObject) {
+          for (const [value, label] of [['overview', 'Overview'], ...sectionKeys.map((key, index) => [`section:${index}`, `${key} (${(Array.isArray(parsed[key]) ? parsed[key].length : Object.keys(parsed[key]).length).toLocaleString()})`]), ['original', 'Original flattened object']]) {
+            const option = document.createElement('option');
+            option.value = value;
+            option.textContent = label;
+            elements['section-select'].append(option);
+          }
+          elements['section-select'].value = state.activeView;
+        }
+        state.fileName = fileName.replace(/\.json$/i, '') || 'json_data';
+        const numberWarning = hasUnsafeNumbers(parsed) ? ' Some numbers exceed JavaScript’s safe numeric range and may be rounded or shown as Infinity; consult the original JSON for exact values.' : '';
+        setStatus(`Loaded ${fileName}. Data is processed locally and is not uploaded.${numberWarning}${preferenceWarning ? ` ${preferenceWarning}` : ''}`, Boolean(preferenceWarning || numberWarning));
+        documentSearchGeneration++;
+        documentRoot = parsed;
+        documentPath = [];
+        tableInitialized = false;
+        elements['document-search'].value = '';
+        elements['document-results'].replaceChildren();
+        elements['document-search-status'].textContent = '';
+        initializeDocumentTree();
+        let wrapper = parsed;
+        while (isObject(wrapper)) {
+          const keys = Object.keys(wrapper);
+          if (keys.length !== 1 || !isObject(wrapper[keys[0]])) break;
+          documentPath.push(keys[0]);
+          wrapper = wrapper[keys[0]];
+        }
+        const autoDocument = !state.sectionObject && !keyed && documentPath.length >= 1;
+        if (!autoDocument) documentPath = [];
+        if (autoDocument) {
+          switchDisplayMode('document');
+        } else if (state.sectionObject) {
+          applySectionView(state.activeView, preferenceWarning);
+        } else if (keyed) {
+          applyRecordView({ records: Object.values(parsed), path: '$ (keyed records)' }, flattenKeyedRecords(parsed), preferenceWarning);
+        } else {
+          const metadata = selected.path === '$' ? null : flattenRecord(Object.fromEntries(
+            Object.entries(parsed).filter(([, value]) => value !== selected.records)
+          ));
+          applyRecordView({ ...selected, metadata }, selected.records.map(flattenRecord));
+        }
+        if (!autoDocument) {
+          tableInitialized = true;
+          elements['display-mode'].value = 'table';
+          elements['document-panel'].hidden = true;
+          elements['document-global-controls'].hidden = true;
+          elements['records-panel'].hidden = false;
+        }
+        elements['view-switch'].hidden = false;
+        if (numberWarning && !elements.status.textContent.includes(numberWarning.trim())) {
+          setStatus(elements.status.textContent + numberWarning, true);
+        }
+        setInputExpanded(false);
+        return true;
+      }
+
+      function csvEscape(value) {
+        let text = stringifyCell(value);
+        if (typeof value === 'string' && /^[\s\u0000-\u001f]*[=+\-@]/.test(value)) text = `'${text}`;
+        return `"${text.replace(/"/g, '""')}"`;
+      }
+
+      function exportCsv() {
+        const rows = [state.columns, ...state.filtered.map(row => state.columns.map(column => stringifyCell(row[column])))];
+        const content = '\ufeff' + rows.map(row => row.map(csvEscape).join(',')).join('\r\n');
+        download(new Blob([content], { type: 'text/csv;charset=utf-8' }), `${state.fileName}_filtered.csv`);
+      }
+
+      function download(blob, fileName) {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      async function loadExcelLibrary() {
+        if (window.XLSX) return window.XLSX;
+        if (!window.excelLibraryPromise) {
+          window.excelLibraryPromise = new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = excelScriptUrl;
+            script.onload = () => window.XLSX ? resolve(window.XLSX) : reject(new Error('Excel library did not initialize.'));
+            script.onerror = () => reject(new Error('Could not load the Excel library. Check your internet connection, or export CSV instead.'));
+            document.head.append(script);
+          }).catch(error => {
+            window.excelLibraryPromise = null;
+            throw error;
+          });
+        }
+        return window.excelLibraryPromise;
+      }
+
+      function sizeExcelSheet(sheet, snapshot) {
+        const widths = snapshot[0].map(() => 12);
+        const heights = [];
+        for (let rowIndex = 0; rowIndex < snapshot.length; rowIndex++) {
+          let lines = 1;
+          snapshot[rowIndex].forEach((value, columnIndex) => {
+            const cellLines = stringifyCell(value).split(/\r\n|\r|\n/);
+            lines = Math.max(lines, cellLines.length);
+            for (const line of cellLines) {
+              const length = Array.from(line).reduce((total, char) => total + (char.codePointAt(0) > 0xff ? 2 : 1), 0);
+              widths[columnIndex] = Math.min(255, Math.max(widths[columnIndex], length + 4));
+            }
+          });
+          heights.push({ hpt: Math.min(409, Math.max(rowIndex === 0 ? 26 : 20, lines * 16 + 4)) });
+        }
+        sheet['!cols'] = widths.map(wch => ({ wch }));
+        sheet['!rows'] = heights;
+      }
+
+      async function exportExcel() {
+        const button = elements['export-xlsx'];
+        button.disabled = true;
+        button.textContent = 'Preparing Excel…';
+        try {
+          const columns = state.columns.filter(column => !state.hiddenColumns.has(column));
+          const rows = currentPageRows();
+          const fileName = state.fileName;
+          if (!columns.length || !rows.length) {
+            throw new Error('There are no visible rows and columns to export.');
+          }
+          if (rows.length + 1 > 1048576) {
+            throw new Error('Excel supports at most 1,048,575 data rows per sheet. Reduce the page size or narrow the filters.');
+          }
+          if (columns.length > 16384) {
+            throw new Error('Excel supports at most 16,384 columns per sheet. Hide some columns before exporting.');
+          }
+          const timestampColumns = new Set();
+          for (const row of rows) {
+            for (const column of columns) {
+              if (!timestampColumns.has(column) && parseZulu(timestampValue(row[column], column))) timestampColumns.add(column);
+            }
+            if (timestampColumns.size === columns.length) break;
+          }
+          const zone = state.timezone === 'original' ? 'UTC / Zulu'
+            : state.timezone === 'local' ? `${localTimezone} (Browser local)` : state.timezone;
+          const reserved = new Set(columns);
+          const headers = columns.map(column => {
+            if (!timestampColumns.has(column)) return column;
+            const base = `${column} [display: ${zone}]`;
+            let header = base, suffix = 2;
+            while (reserved.has(header)) header = `${base} (${suffix++})`;
+            reserved.add(header);
+            return header;
+          });
+          const snapshot = [
+            headers,
+            ...rows.map(row => columns.map(column => {
+              const value = row[column];
+              const normalized = timestampValue(value, column);
+              return parseZulu(normalized) ? displayCell(value, column)
+                : typeof normalized === 'number' && !Number.isFinite(normalized) ? String(normalized) : normalized ?? '';
+            }))
+          ];
+          const XLSX = await loadExcelLibrary();
+          const sheet = XLSX.utils.aoa_to_sheet(snapshot);
+          sizeExcelSheet(sheet, snapshot);
+          const headerStyle = {
+            font: { name: 'Calibri', sz: 11, bold: true, color: { rgb: 'FFFFFFFF' } },
+            fill: { patternType: 'solid', fgColor: { rgb: 'FF1E293B' } },
+            alignment: { horizontal: 'center', vertical: 'center' }
+          };
+          for (let column = 0; column < headers.length; column++) {
+            sheet[XLSX.utils.encode_cell({ r: 0, c: column })].s = headerStyle;
+          }
+          const workbook = XLSX.utils.book_new();
+          XLSX.utils.book_append_sheet(workbook, sheet, 'JSON Data');
+          XLSX.writeFile(workbook, `${fileName}_filtered.xlsx`);
+          setStatus(`Exported ${rows.length.toLocaleString()} displayed records to Excel.`);
+        } catch (error) {
+          setStatus(error.message, true);
+        } finally {
+          button.textContent = '📥 Export Excel (.xlsx)';
+          render();
+        }
+      }
+
+      elements['file-input'].addEventListener('change', async event => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        event.target.value = '';
+        const generation = ++loadGeneration;
+        setStatus(`Reading ${file.name}…`);
+        let text;
+        try {
+          text = await file.text();
+        } catch (error) {
+          if (generation === loadGeneration) setStatus(`Could not read the file: ${error.message}`, true);
+          return;
+        }
+        let key = null, warning = '';
+        try { key = await filePreferenceKey(text); }
+        catch (error) { warning = `Column preferences cannot be saved or restored: ${error.message}`; }
+        if (generation === loadGeneration) loadJson(text, file.name, key, warning);
+      });
+      elements['load-paste'].addEventListener('click', () => {
+        loadGeneration++;
+        if (!elements['json-input'].value.trim()) {
+          setInputExpanded(true);
+          setStatus('Paste JSON into the text area before selecting Parse JSON, or choose a JSON file.', true);
+          elements['json-input'].focus();
+          return;
+        }
+        loadJson(elements['json-input'].value);
+      });
+      elements['global-search'].addEventListener('input', () => { state.page = 0; render(); });
+      elements['display-mode'].addEventListener('change', () => switchDisplayMode(elements['display-mode'].value));
+      elements['document-search'].addEventListener('input', searchDocument);
+      elements['document-back'].addEventListener('click', () => {
+        if (documentPath.length) selectDocumentPath(documentPath.slice(0, -1));
+      });
+      elements['document-expand-all'].addEventListener('click', () => setDocumentTreeExpanded(true));
+      elements['document-collapse-all'].addEventListener('click', () => setDocumentTreeExpanded(false));
+      elements['object-view'].addEventListener('change', () => {
+        if (!state.keyedObject) return;
+        const mode = elements['object-view'].value;
+        const previousMode = mode === 'keyed' ? 'original' : 'keyed';
+        state.viewHidden.set(previousMode, new Set(state.hiddenColumns));
+        state.activeView = mode;
+        const keyed = mode === 'keyed';
+        const records = keyed ? Object.values(state.keyedObject) : [state.keyedObject];
+        applyRecordView({ records, path: keyed ? '$ (keyed records)' : '$' },
+          keyed ? flattenKeyedRecords(state.keyedObject) : records.map(flattenRecord));
+      });
+      elements['section-select'].addEventListener('change', () => {
+        if (!state.sectionObject) return;
+        state.viewHidden.set(state.activeView, new Set(state.hiddenColumns));
+        applySectionView(elements['section-select'].value);
+      });
+      elements['page-size'].addEventListener('change', () => {
+        state.pageSize = elements['page-size'].value === 'all' ? 'all' : Number(elements['page-size'].value);
+        state.page = 0;
+        render();
+      });
+      elements['timezone-picker'].addEventListener('toggle', () => {
+        if (!elements['timezone-picker'].open) return;
+        elements['timezone-search'].value = '';
+        renderTimezones();
+        elements['timezone-search'].focus();
+      });
+      elements['timezone-search'].addEventListener('input', renderTimezones);
+      for (const picker of [elements['timezone-picker'], elements['column-picker'], elements['detected-timezones']]) {
+        picker.addEventListener('keydown', event => {
+          if (event.key !== 'Escape' || !picker.open) return;
+          picker.open = false;
+          picker.querySelector('summary').focus();
+        });
+      }
+      document.addEventListener('click', event => {
+        for (const picker of [elements['timezone-picker'], elements['column-picker'], elements['detected-timezones']]) {
+          if (!picker.contains(event.target)) picker.open = false;
+        }
+      }, true);
+      elements['previous-page'].addEventListener('click', () => { state.page--; render(); });
+      elements['next-page'].addEventListener('click', () => { state.page++; render(); });
+      elements['expand-details'].addEventListener('click', () => setAllDetails(true));
+      elements['collapse-details'].addEventListener('click', () => setAllDetails(false));
+      elements['clear-filters'].addEventListener('click', () => {
+        state.filters.clear(); state.sort = null; state.page = 0;
+        elements['global-search'].value = '';
+        render();
+      });
+      elements['toggle-input'].addEventListener('click', () => setInputExpanded(elements['input-body'].hidden));
+      elements['show-all-columns'].addEventListener('click', () => {
+        state.hiddenColumns.clear();
+        saveColumns();
+        renderColumnPicker();
+        render();
+      });
+      elements['hide-all-columns'].addEventListener('click', () => {
+        state.hiddenColumns = new Set(state.columns);
+        saveColumns();
+        renderColumnPicker();
+        render();
+      });
+      elements['export-csv'].addEventListener('click', exportCsv);
+      elements['export-xlsx'].addEventListener('click', exportExcel);
+      elements['toggle-wrap'].addEventListener('click', () => {
+        const wrapped = elements['toggle-wrap'].getAttribute('aria-pressed') !== 'true';
+        elements['data-table'].classList.toggle('wrap-cells', wrapped);
+        elements['toggle-wrap'].setAttribute('aria-pressed', String(wrapped));
+        elements['toggle-wrap'].textContent = `Wrap text: ${wrapped ? 'On' : 'Off'}`;
+      });
+      elements.clear.addEventListener('click', () => {
+        loadGeneration++;
+        documentSearchGeneration++;
+        documentTreeGeneration++;
+        elements['document-tree-status'].textContent = '';
+        documentRoot = undefined;
+        documentPath = [];
+        tableInitialized = false;
+        state.records = []; state.rows = []; state.columns = []; state.filtered = [];
+        state.keyedObject = null; state.sectionObject = null; state.sectionKeys = []; state.primarySection = null; state.activeView = 'original'; state.detailRecords = null; state.datasetMetadata = null; state.basePreferenceKey = null; state.viewHidden.clear();
+        elements['object-view-control'].hidden = true;
+        elements['section-control'].hidden = true;
+        elements['records-panel'].hidden = true;
+        elements['view-switch'].hidden = true;
+        elements['document-panel'].hidden = true;
+        elements['document-global-controls'].hidden = true;
+        elements['document-search'].value = '';
+        elements['document-results'].replaceChildren();
+        elements['document-tree'].replaceChildren();
+        elements['document-fields'].replaceChildren();
+        renderDetectedTimezones([]);
+        elements['timezone-control'].hidden = true;
+        elements['timezone-picker'].open = false;
+        state.columnPreferenceKey = null;
+        state.filters.clear(); state.hiddenColumns.clear(); state.sort = null; state.page = 0;
+        elements['json-input'].value = '';
+        elements['file-input'].value = '';
+        elements['global-search'].value = '';
+        elements['global-search'].disabled = true;
+        elements['page-size'].disabled = true;
+        elements.summary.textContent = '';
+        elements['result-count'].textContent = 'No data loaded.';
+        elements['page-label'].textContent = 'Page 0 of 0';
+        elements['data-table'].querySelector('thead').replaceChildren();
+        setStatus('Processed locally in your browser.');
+        renderColumnPicker();
+        setInputExpanded(true);
+        render();
+      });
+
+      elements['theme-toggle'].addEventListener('click', () => {
+        const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+        document.documentElement.dataset.theme = next;
+        try { localStorage.setItem('75f_theme', next); } catch { /* Theme remains available for this page. */ }
+      });
+      try {
+        const savedTheme = localStorage.getItem('75f_theme');
+        if (savedTheme === 'light') document.documentElement.dataset.theme = 'light';
+      } catch { /* Use the default theme when browser storage is unavailable. */ }
+
+      initializeTimezones();
+      window.JSONExplorerCore = { findRecordArray, flattenRecord, stringifyCell, filterAndSortRows, parseZulu, formatTimestamp, isTimeColumn, epochToZulu, addEpochColumns, isTimezoneColumn, summarizeTimezones, isKeyedRecordObject, flattenKeyedRecords };
+    })();
+  </script>
+<!-- TOOLKIT UPDATES: generated by scripts/build_toolkit_updates.js -->
+<script id="toolkit-updates-script">
+(() => {
+function initializeToolkitNavigation() {
+  if (typeof document === 'undefined') return;
+  const more = document.querySelector('.suite-nav-more');
+  if (!more) return;
+  const summary = more.querySelector('summary');
+  const menu = more.querySelector('.suite-nav-menu');
+  const positionMenu = () => {
+    if (!more.open) return;
+    menu.style.left = '0px';
+    const bounds = menu.getBoundingClientRect();
+    menu.style.left = `${Math.max(20 - bounds.left, Math.min(0, document.documentElement.clientWidth - 20 - bounds.right))}px`;
+  };
+  more.addEventListener('pointerenter', event => {
+    if (event.pointerType !== 'touch') more.open = true;
+  });
+  more.addEventListener('pointerleave', () => {
+    if (!more.contains(document.activeElement)) more.open = false;
+  });
+  more.addEventListener('toggle', () => {
+    summary.setAttribute('aria-expanded', String(more.open));
+    positionMenu();
+  });
+  window.addEventListener('resize', positionMenu);
+  more.addEventListener('focusout', event => {
+    if (!more.contains(event.relatedTarget)) more.open = false;
+  });
+  more.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      more.open = false;
+      summary.focus();
+      event.preventDefault();
+    }
+  });
+  document.addEventListener('click', event => {
+    if (!more.contains(event.target)) more.open = false;
+  });
+}
+initializeToolkitNavigation();
+function initializeToolkitUpdates(history, orderedToolTitles) {
+  if (typeof document === 'undefined') return;
+  const nav = document.querySelector('.suite-nav-bar');
+  if (!nav || document.getElementById('toolkit-updates-trigger')) return;
+  const storageKey = '75f_toolkit_updates_seen';
+  const releaseIds = new Set(history.map(entry => entry.id));
+  const currentFile = window.location.pathname.split('/').pop();
+  const parser = new DOMParser();
+  const affectedFiles = new Set(history.flatMap(entry => entry.files));
+  const titles = new Map(orderedToolTitles
+    .filter(([file]) => affectedFiles.has(file))
+    .map(([file, markup]) => {
+      const title = parser.parseFromString(`<title>${markup}</title>`, 'text/html').title;
+      if (!title) throw new Error(`Empty HTML title for ${file}`);
+      return [file, title];
+    }));
+  let seen = new Set();
+  let storageWarning = '';
+  const create = (tag, text, className) => {
+    const element = document.createElement(tag);
+    if (text !== undefined) element.textContent = text;
+    if (className) element.className = className;
+    return element;
+  };
+  const style = create('style');
+  style.textContent = `
+    #toolkit-updates-dialog button, #toolkit-updates-filter {
+      font: inherit; font-size: .82rem; color: var(--text-primary, #f8fafc);
+      background: var(--bg-secondary, #1e293b); border: 1px solid var(--border-color, #64748b);
+      border-radius: .5rem; padding: .5rem .7rem; cursor: pointer;
+    }
+    #toolkit-updates-trigger:focus-visible, #toolkit-updates-dialog :focus-visible, .suite-nav-bar .suite-guide-link:focus-visible {
+      outline: 2px solid var(--accent-blue, #3b82f6); outline-offset: 3px;
+    }
+    #toolkit-updates-trigger .tku-new, #toolkit-updates-dialog .tku-new {
+      display: inline-block; border-radius: 1rem; padding: .1rem .45rem;
+      font-size: .72rem; color: #fff; background: #1d4ed8;
+    }
+    #toolkit-updates-trigger .tku-new { padding: 0 .4rem; font-size: 10px; line-height: 16px; }
+    #toolkit-updates-trigger .tku-new[hidden] { display: none; }
+    #toolkit-updates-dialog {
+      position: fixed; inset: 0; width: min(72rem, calc(100% - 2rem));
+      height: min(60rem, calc(100dvh - 2rem)); max-width: none; max-height: none;
+      margin: auto; padding: 1.2rem; overflow: auto;
+      border: 1px solid var(--border-color, #64748b); border-radius: .8rem;
+      background: var(--bg-card, var(--bg-secondary, #1e293b)); color: var(--text-primary, #f8fafc);
+      box-sizing: border-box; text-align: left; font-family: inherit;
+      box-shadow: 0 20px 70px #0008;
+    }
+    #toolkit-updates-dialog[open] { display: flex; flex-direction: column; }
+    #toolkit-updates-dialog > :not(#toolkit-updates-list) { flex-shrink: 0; }
+    #toolkit-updates-dialog::backdrop { background: #0009; }
+    #toolkit-updates-dialog .tku-header {
+      display: flex; align-items: center; justify-content: space-between; gap: .8rem; flex-wrap: wrap;
+    }
+    #toolkit-updates-dialog .tku-controls {
+      display: flex; align-items: center; gap: .6rem;
+    }
+    #toolkit-updates-dialog .tku-count {
+      flex: 0 1 auto; min-width: 0; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    #toolkit-updates-dialog h2 { font-size: 1.2rem; margin: 0; color: inherit; }
+    #toolkit-updates-dialog h3 { font-size: .95rem; margin: .35rem 0; color: inherit; }
+    #toolkit-updates-dialog .tku-description, #toolkit-updates-dialog time,
+    #toolkit-updates-dialog .tku-count { font-size: .8rem; color: var(--text-secondary, #cbd5e1); }
+    #toolkit-updates-dialog .tku-description { margin: .7rem 0; }
+    #toolkit-updates-dialog .tku-storage { color: var(--accent-amber, #fbbf24); font-size: .8rem; }
+    #toolkit-updates-dialog .tku-controls label {
+      flex: 0 1 auto; display: flex; align-items: center; gap: .5rem; min-width: 0; white-space: nowrap;
+    }
+    #toolkit-updates-filter { flex: 0 1 22rem; width: 22rem; min-width: 0; }
+    #toolkit-updates-filter, #toolkit-updates-mark-seen { box-sizing: border-box; min-height: 36px; }
+    #toolkit-updates-mark-seen { white-space: nowrap; margin-left: auto; flex: none; }
+    #toolkit-updates-close { min-height: 44px; }
+    #toolkit-updates-dialog button:disabled { opacity: .6; cursor: default; }
+    #toolkit-updates-list {
+      flex: 1 1 auto; min-height: min(8rem, 25dvh); overflow-y: auto; margin-top: .8rem; padding: 0 .4rem;
+    }
+    #toolkit-updates-dialog article { padding: .9rem 0; border-top: 1px solid var(--border-color, #64748b); }
+    #toolkit-updates-dialog .tku-files { display: flex; flex-wrap: wrap; gap: .4rem; margin: .5rem 0; }
+    #toolkit-updates-dialog .tku-files a { color: var(--accent-blue, #60a5fa); overflow-wrap: anywhere; font-size: .78rem; }
+    #toolkit-updates-dialog ul { padding-left: 1.25rem; margin: .5rem 0; font-size: .85rem; }
+    #toolkit-updates-dialog li { margin: .3rem 0; }
+    @media (max-width: 600px) {
+      #toolkit-updates-dialog { width: calc(100% - 1rem); height: calc(100dvh - 1rem); padding: .85rem; }
+      #toolkit-updates-dialog .tku-controls { flex-wrap: wrap; }
+      #toolkit-updates-dialog .tku-controls label { flex: 1 1 0; }
+      #toolkit-updates-filter { flex: 1 1 auto; width: auto; }
+      #toolkit-updates-dialog .tku-count { order: 3; flex-basis: 100%; white-space: normal; }
+    }
+  `;
+  document.head.appendChild(style);
+  const trigger = create('button', 'Release Notes');
+  trigger.id = 'toolkit-updates-trigger';
+  trigger.type = 'button';
+  trigger.setAttribute('aria-haspopup', 'dialog');
+  trigger.setAttribute('aria-controls', 'toolkit-updates-dialog');
+  const badge = create('span', '', 'tku-new');
+  badge.setAttribute('aria-hidden', 'true');
+  trigger.appendChild(badge);
+  (nav.querySelector('.suite-nav-actions') || nav).insertBefore(trigger, nav.querySelector('.suite-theme-btn'));
+
+  const dialog = create('dialog');
+  dialog.id = 'toolkit-updates-dialog';
+  dialog.setAttribute('aria-labelledby', 'toolkit-updates-title');
+  dialog.setAttribute('aria-describedby', 'toolkit-updates-description');
+  const header = create('div', undefined, 'tku-header');
+  const heading = create('h2', '75F Toolkit Release Notes');
+  heading.id = 'toolkit-updates-title';
+  const close = create('button', 'Close');
+  close.id = 'toolkit-updates-close';
+  close.type = 'button';
+  close.autofocus = true;
+  header.append(heading, close);
+  const description = create('p',
+    'Maintained release notes, newest first. Times are shown in your local timezone. This offline copy includes history bundled when it was published.',
+    'tku-description');
+  description.id = 'toolkit-updates-description';
+  const warning = create('p', '', 'tku-storage');
+  warning.setAttribute('role', 'status');
+  const controls = create('div', undefined, 'tku-controls');
+  const filterLabel = create('label', 'Select Tool');
+  filterLabel.htmlFor = 'toolkit-updates-filter';
+  const filter = create('select');
+  filter.id = 'toolkit-updates-filter';
+  const allOption = create('option', 'All toolkit tools');
+  allOption.value = '';
+  filter.appendChild(allOption);
+  for (const [file, title] of titles) {
+    const label = `${title}${file === currentFile ? ' (this page)' : ''}`;
+    const option = create('option', label);
+    option.value = file;
+    option.title = file;
+    option.setAttribute('aria-label', `${label} — ${file}`);
+    filter.appendChild(option);
+  }
+  filterLabel.appendChild(filter);
+  const markSeen = create('button', 'Mark all as seen');
+  markSeen.id = 'toolkit-updates-mark-seen';
+  markSeen.type = 'button';
+  const count = create('p', '', 'tku-count');
+  count.setAttribute('role', 'status');
+  controls.append(filterLabel, count, markSeen);
+  const list = create('div');
+  list.id = 'toolkit-updates-list';
+  dialog.append(header, description, warning, controls, list);
+  document.body.appendChild(dialog);
+
+  function reportStorageError(error) {
+    storageWarning = 'Seen status could not be saved or restored. Release notes are still available; browser storage may be blocked or invalid.';
+    console.warn('75F Toolkit update history: seen-state storage is unavailable or invalid.', error);
+  }
+  function loadSeen() {
+    try {
+      const saved = window.localStorage.getItem(storageKey);
+      const ids = saved === null ? [] : JSON.parse(saved);
+      if (!Array.isArray(ids) || ids.some(id => typeof id !== 'string')) throw new Error('Invalid seen-update IDs');
+      seen = new Set(ids.filter(id => releaseIds.has(id)));
+      storageWarning = '';
+    } catch (error) {
+      seen = new Set();
+      reportStorageError(error);
+    }
+  }
+  const dateFormatter = new Intl.DateTimeFormat(undefined, {
+    year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit',
+    minute: '2-digit', second: '2-digit', timeZoneName: 'shortOffset'
+  });
+  function render() {
+    const unread = history.filter(entry => !seen.has(entry.id)).length;
+    badge.textContent = `${unread} new`;
+    badge.hidden = unread === 0;
+    trigger.setAttribute('aria-label', `Release Notes, ${unread} unseen update${unread === 1 ? '' : 's'}`);
+    markSeen.disabled = unread === 0;
+    warning.textContent = storageWarning;
+    warning.hidden = !storageWarning;
+    const entries = history.filter(entry => !filter.value || entry.files.includes(filter.value));
+    count.textContent = `${entries.length} update${entries.length === 1 ? '' : 's'}${filter.value ? ` for ${titles.get(filter.value)}` : ' across the toolkit'}`;
+    list.replaceChildren();
+    for (const entry of entries) {
+      const article = create('article');
+      article.dataset.updateId = entry.id;
+      const time = create('time', dateFormatter.format(new Date(entry.timestamp)));
+      time.dateTime = entry.timestamp;
+      time.title = `Recorded timestamp: ${entry.timestamp}`;
+      const title = create('h3', entry.title);
+      article.append(time, title);
+      if (!seen.has(entry.id)) article.appendChild(create('span', 'New', 'tku-new'));
+      const links = create('div', undefined, 'tku-files');
+      links.setAttribute('aria-label', 'Affected tools');
+      for (const file of entry.files) {
+        const link = create('a', titles.get(file));
+        link.href = `${nav.dataset.toolkitBase || './'}${file}`;
+        link.title = file;
+        link.setAttribute('aria-label', `${titles.get(file)} — ${file}`);
+        if (file === currentFile) link.setAttribute('aria-current', 'page');
+        links.appendChild(link);
+      }
+      const changes = create('ul');
+      for (const change of entry.changes) changes.appendChild(create('li', change));
+      article.append(links, changes);
+      list.appendChild(article);
+    }
+    if (!entries.length) list.appendChild(create('p', 'No release notes for this HTML file in this copy.'));
+  }
+  trigger.addEventListener('click', () => {
+    loadSeen();
+    render();
+    dialog.showModal();
+  });
+  close.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => trigger.focus());
+  dialog.addEventListener('click', event => {
+    if (event.target !== dialog) return;
+    const bounds = dialog.getBoundingClientRect();
+    if (event.clientX < bounds.left || event.clientX > bounds.right ||
+      event.clientY < bounds.top || event.clientY > bounds.bottom) dialog.close();
+  });
+  filter.addEventListener('change', render);
+  markSeen.addEventListener('click', () => {
+    try {
+      const ids = history.map(entry => entry.id);
+      window.localStorage.setItem(storageKey, JSON.stringify(ids));
+      seen = new Set(ids);
+      storageWarning = '';
+    } catch (error) {
+      reportStorageError(error);
+    }
+    render();
+  });
+  window.addEventListener('storage', event => {
+    if (event.key === storageKey || event.key === null) {
+      loadSeen();
+      render();
+    }
+  });
+  loadSeen();
+  render();
+}
+initializeToolkitUpdates([
+  {
+    "id": "json-data-explorer-20261210",
+    "timestamp": "2026-12-10T23:27:16+05:30",
+    "title": "JSON Data Explorer",
+    "files": [
+      "json_data_explorer.html"
+    ],
+    "changes": [
+      "Explore JSON locally with dynamic nested columns, automatic row-per-key views, and collection sections with expanding detail widths and page-level expand and collapse controls, plus filtering, sorting, and pagination with an All rows option.",
+      "Present nested keyed collections as one row per key with expandable details, and show surrounding dataset metadata above the table.",
+      "Browse deeply nested JSON in Document view with a connected hierarchy tree, compact expandable field groups, breadcrumbs, document-wide search, and tables for arrays.",
+      "Hide the records panel until JSON loads; support all JSON value types, show nulls explicitly, expose root metadata and sibling collections, and warn about unsafe numeric values.",
+      "Show or hide columns with per-file saved preferences, toggle text wrapping, and use compact controls that match the toolkit.",
+      "Display Zulu and prefixed timestamps in a searchable, offset-sorted timezone selector; detect plausible epoch values and add timezone-aware companion columns. Summarize timezone values found in the data with record counts.",
+      "Export the displayed page and visible columns to Excel in the selected timezone with toolkit-styled headers, content-sized columns and row heights, or export all filtered rows and columns to CSV with original values."
+    ]
+  },
+  {
+    "id": "1c868da",
+    "timestamp": "2026-12-10T17:18:20+05:30",
+    "title": "Combined model points in Excel exports",
+    "files": [
+      "haystack_domain_points_decoder.html"
+    ],
+    "changes": [
+      "Add an unfiltered All Model Points worksheet to the models catalog and multi-model Excel export, with model identity alongside each point."
+    ]
+  },
+  {
+    "id": "f666f55",
+    "timestamp": "2026-12-09T17:08:30+05:30",
+    "title": "Themed guides and unified toolkit navigation",
+    "files": [
+      "haystack_domain_points_decoder.html",
+      "haystack_domain_models_comparison.html",
+      "remote_ccu_logs_analyzer.html",
+      "smartnode_regular_update_decoder.html",
+      "pcn_settings_decoder.html",
+      "timezone_comparison.html",
+      "recommended_versions.html",
+      "pi_loop_simulator.html"
+    ],
+    "changes": [
+      "Add shared sticky navigation, guide controls and theme support across the toolkit pages.",
+      "Bundle shared navigation and Release Notes behavior into each standalone toolkit page."
+    ]
+  },
+  {
+    "id": "toolkit-user-guides-20261209",
+    "timestamp": "2026-12-09T07:18:21+05:30",
+    "title": "User guides for every toolkit tool",
+    "files": [
+      "haystack_domain_points_decoder.html",
+      "haystack_domain_models_comparison.html",
+      "remote_ccu_logs_analyzer.html",
+      "smartnode_regular_update_decoder.html",
+      "pcn_settings_decoder.html",
+      "timezone_comparison.html",
+      "recommended_versions.html",
+      "pi_loop_simulator.html"
+    ],
+    "changes": [
+      "Add a User Guide button to every tool that opens a step-by-step guide with screenshots in a new tab.",
+      "Add a user guides index page and matching sticky tool/guide navigation with four pinned screens, an active fifth screen, a left-aligned overflow menu and right-aligned controls.",
+      "Match screenshots to the selected light or dark theme and zoom images at original size in a dismissible in-page viewer."
+    ]
+  },
+  {
+    "id": "a406811",
+    "timestamp": "2026-12-08T22:44:44+05:30",
+    "title": "Release Notes across toolkit tools",
+    "files": [
+      "haystack_domain_points_decoder.html",
+      "haystack_domain_models_comparison.html",
+      "remote_ccu_logs_analyzer.html",
+      "smartnode_regular_update_decoder.html",
+      "pcn_settings_decoder.html",
+      "timezone_comparison.html",
+      "recommended_versions.html",
+      "pi_loop_simulator.html"
+    ],
+    "changes": [
+      "Add an offline Release Notes window to every toolkit page with timestamps and simplified Git history, excluding navigation-only changes.",
+      "Show each HTML page's title in the tool filter and affected-tool links, keeping original filenames as link targets and tooltips.",
+      "Filter history by tool and mark updates as seen. Embed the history and window in each HTML file so standalone copies work offline."
+    ]
+  },
+  {
+    "id": "b7fb11d",
+    "timestamp": "2026-12-08T21:04:21+05:30",
+    "title": "MyStat Split decoding and equipment model details",
+    "files": [
+      "pcn_settings_decoder.html"
+    ],
+    "changes": [
+      "Identify MSS devices from explicit log evidence, show paired equipment models and versions, and map dynamic external-equipment register layouts.",
+      "Support local ZIP/7z uploads with embedded archive extraction, visible filenames, source isolation and separate protocol counts."
+    ]
+  },
+  {
+    "id": "53a1416",
+    "timestamp": "2026-12-07T20:31:16+05:30",
+    "title": "Device lifecycle and Connect communication health",
+    "files": [
+      "pcn_settings_decoder.html"
+    ],
+    "changes": [
+      "Track sequence and firmware OTA activity, reboot evidence, equipment changes and independent Connect polling coverage.",
+      "Expose explicit communication-lock timeouts and responses without captured matching requests. Improve scan counts and replacement uploads."
+    ]
+  },
+  {
+    "id": "1e131f9",
+    "timestamp": "2026-12-07T13:18:13+05:30",
+    "title": "Distinguish PCN module writes from Connect Nodes",
+    "files": [
+      "pcn_settings_decoder.html"
+    ],
+    "changes": [
+      "Use explicit logged reference chains to distinguish PCN Connect Module writes from direct Connect Node traffic.",
+      "Compare register values with previous valid transactions and add a Changed only filter."
+    ]
+  },
+  {
+    "id": "a4eac28",
+    "timestamp": "2026-12-07T03:50:33+05:30",
+    "title": "PI Loop Simulator",
+    "files": [
+      "pi_loop_simulator.html"
+    ],
+    "changes": [
+      "Introduce the standalone CCU, CM4, SmartNode and Commonv1 PI simulator with interactive stepping, simulation, log replay and exports."
+    ]
+  },
+  {
+    "id": "2913ef7",
+    "timestamp": "2026-12-07T03:50:00+05:30",
+    "title": "Connect Modbus RTU decoding",
+    "files": [
+      "pcn_settings_decoder.html"
+    ],
+    "changes": [
+      "Add all 13 Connect Modbus operations, request/response correlation and shared chart time-window controls."
+    ]
+  },
+  {
+    "id": "55c37c5",
+    "timestamp": "2026-12-07T01:43:42+05:30",
+    "title": "Portal token bridge and per-environment tokens",
+    "files": [
+      "recommended_versions.html"
+    ],
+    "changes": [
+      "Simplify portal bridge setup, provide the downloadable extension package and keep token handling separate for each environment."
+    ]
+  },
+  {
+    "id": "8b6a45b",
+    "timestamp": "2026-12-07T01:23:59+05:30",
+    "title": "PCN Settings & Modbus Decoder",
+    "files": [
+      "pcn_settings_decoder.html"
+    ],
+    "changes": [
+      "Introduce the standalone decoder for PCN settings, diagnostics, regular-update and write-register messages from logs, byte arrays or hex.",
+      "Reconstruct per-device settings history, correlate Modbus registers, chart telemetry and export JSON, CSV and Excel reports."
+    ]
+  },
+  {
+    "id": "0d72f25",
+    "timestamp": "2026-12-07T01:11:37+05:30",
+    "title": "Automatic portal token bridge",
+    "files": [
+      "recommended_versions.html"
+    ],
+    "changes": [
+      "Add an optional Chrome/Edge extension that reads bearer tokens from open 75F Prod, Carrier and Airoverse portal tabs.",
+      "Show bridge status, automatic and manual token sync, per-environment portal links and normalized pasted tokens."
+    ]
+  },
+  {
+    "id": "6d9aeb1",
+    "timestamp": "2026-12-06T21:15:12+05:30",
+    "title": "Recommended Versions & Artifact Explorer",
+    "files": [
+      "recommended_versions.html"
+    ],
+    "changes": [
+      "Introduce the explorer to decode bearer JWTs and compare RECOMMENDED artifact and CCU bundle versions across 75F Prod, Carrier and Airoverse.",
+      "Add release-note viewing and CSV, Excel and Markdown exports."
+    ]
+  },
+  {
+    "id": "caf80e9",
+    "timestamp": "2026-12-03T21:06:13+05:30",
+    "title": "Timezone Comparison & UTC Offset Analyzer",
+    "files": [
+      "timezone_comparison.html"
+    ],
+    "changes": [
+      "Introduce the standalone tool for city, state, country and IANA timezone lookup with a region catalog.",
+      "Compare baseline and target timezone lists with live clocks, UTC offsets, DST schedules and Excel/CSV export."
+    ]
+  },
+  {
+    "id": "0dfd6e0",
+    "timestamp": "2026-12-01T17:36:51+05:30",
+    "title": "BACnet diffs, point matching and upload-first startup",
+    "files": [
+      "haystack_domain_models_comparison.html",
+      "haystack_domain_points_decoder.html",
+      "remote_ccu_logs_analyzer.html",
+      "smartnode_regular_update_decoder.html"
+    ],
+    "changes": [
+      "Models Comparison: add BACnet Points Diff and Consolidated Summary views with exports, and match points by domainName, ID or domainPointId.",
+      "All listed pages: remove embedded sample data, start on the upload screen, auto-collapse inputs after loading and persist UI preferences."
+    ]
+  },
+  {
+    "id": "cb72049",
+    "timestamp": "2026-11-30T18:58:52+05:30",
+    "title": "Tag scope filtering in model diffs",
+    "files": [
+      "haystack_domain_models_comparison.html"
+    ],
+    "changes": [
+      "Add Root Tags, Tag Names and Both scope controls to the model diff details, with a persisted preference.",
+      "Hide points with no remaining changes after filtering."
+    ]
+  },
+  {
+    "id": "b4d9b53",
+    "timestamp": "2026-11-30T18:48:43+05:30",
+    "title": "Initial toolkit tools",
+    "files": [
+      "haystack_domain_models_comparison.html",
+      "haystack_domain_points_decoder.html",
+      "remote_ccu_logs_analyzer.html",
+      "smartnode_regular_update_decoder.html"
+    ],
+    "changes": [
+      "Introduce standalone browser tools to compare Haystack domain models, decode Haystack domain points, analyze remote CCU logs and decode SmartNode regular updates."
+    ]
+  }
+], [
+  [
+    "haystack_domain_points_decoder.html",
+    "75F Toolkit - Haystack Domain Points Decoder"
+  ],
+  [
+    "haystack_domain_models_comparison.html",
+    "75F Toolkit - Haystack Domain Models Comparison"
+  ],
+  [
+    "pcn_settings_decoder.html",
+    "75F Toolkit - PCN, CN &amp; MSS Decoder"
+  ],
+  [
+    "recommended_versions.html",
+    "75F Toolkit - Recommended Versions &amp; Artifact Explorer"
+  ],
+  [
+    "remote_ccu_logs_analyzer.html",
+    "75F Toolkit - Remote CCU Logs Analyzer"
+  ],
+  [
+    "smartnode_regular_update_decoder.html",
+    "75F Toolkit - SmartNode Regular Update Decoder"
+  ],
+  [
+    "timezone_comparison.html",
+    "75F Toolkit - Timezone Comparison &amp; UTC Offset Analyzer"
+  ],
+  [
+    "pi_loop_simulator.html",
+    "75F Toolkit - PI Loop Simulator"
+  ],
+  [
+    "json_data_explorer.html",
+    "75F Toolkit - JSON Data Explorer"
+  ]
+]);
+})();
+</script>
+<!-- END TOOLKIT UPDATES -->
+</body>
+</html>
