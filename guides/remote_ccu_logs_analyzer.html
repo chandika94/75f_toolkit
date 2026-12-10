@@ -72,7 +72,7 @@
     <main>
       <section id="overview" aria-labelledby="overview-title">
         <h2 id="overview-title">Overview</h2>
-        <p>A CCU's remote log bundle holds many text files: the Renatus preferences dump, tablet information, USB and message logs, and more. They are hard to read as raw text. This tool reads them and shows each part on its own tab, with summary cards (KPIs), filters, charts and copy or export buttons.</p>
+        <p>A CCU's remote log bundle holds many text files: the Renatus preferences dump, tablet information, USB and message logs, and more. They are hard to read as raw text. This tool reads them and shows each part on its own tab, with summary cards (KPIs), filters, charts and copy or export buttons. In BACnet Config, expand the exposed objects panel to browse CCUs, rooms, equipment and points, select a device, and export the selection to Excel offline. Room and CCU headers show displayed equipment profiles, versions and object counts. Use <strong>Expand all</strong> or <strong>Collapse all</strong> for the displayed hierarchy and <strong>Top</strong> to return to the panel header. Objects without a matching equipment reference are listed separately. In Renatus Entities &amp; Writable Arrays, choose the BACnet category to see entities with BACnet identifiers or types.</p>
         <ul class="guide-features">
           <li><strong>One drop, many tabs</strong><br>Drop the log ZIP. The tool finds the preferences file and attaches companion files such as <code>CCU_Info</code>, USB events and messages.</li>
           <li><strong>Tablet health at a glance</strong><br>Network interfaces, RAM and swap use, CPU load and the status of the bundled 75F apps.</li>
@@ -269,11 +269,11 @@
           </li>
           <li class="guide-step">
             <h3>Look at the charts</h3>
-            <p><strong>📈 Reboot Duration Trend (Seconds)</strong> shows how long each completed reboot took. A spike is a slow reboot. <strong>📊 Interval Between Reboots (Days)</strong> shows the gap between reboots. Short bars mean extra, unplanned reboots.</p>
+            <p><strong>📈 Reboot Duration Trend (Seconds)</strong> shows how long each completed reboot took. A spike is a slow reboot. <strong>📊 Interval Between Reboots (Days)</strong> shows the gap between reboots. Short bars mean extra, unplanned reboots. Hover over a chart or use the keyboard to focus a cycle and see its value.</p>
           </li>
           <li class="guide-step">
             <h3>Review the table</h3>
-            <p>In <strong>📋 Paired Reboot Cycles &amp; History</strong>, search by cycle number or timestamp, or filter by status:</p>
+            <p>In <strong>📋 Periodic Reboot Cycles &amp; History</strong>, search by cycle number or timestamp, or filter by status:</p>
             <ul>
               <li><strong>Normal (≤ 4m)</strong>: the reboot finished within 4 minutes.</li>
               <li><strong>Slow (&gt; 4m)</strong>: the reboot took longer than 4 minutes. Check the crash and ANR tabs around that time.</li>

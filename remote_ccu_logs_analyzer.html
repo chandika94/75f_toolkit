@@ -710,6 +710,18 @@ body.light-theme .info-item {
   background-color: var(--bg-card);
 }
 
+#bacnetObjectsPanel { overflow: visible; }
+#bacnetObjectsBody .bacnet-object-table { max-height: none; overflow-x: auto; overflow-y: hidden; }
+.bacnet-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.bacnet-toolbar-field { display: flex; align-items: center; gap: 8px; flex: 1 1 300px; min-width: 0; }
+.bacnet-toolbar-field label { white-space: nowrap; }
+.bacnet-toolbar-field select { flex: 1 1 auto; min-width: 0; max-width: 100%; }
+.bacnet-toolbar-actions { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
+@media (max-width: 420px) { .bacnet-toolbar-field { flex-wrap: wrap; } .bacnet-toolbar-field select { flex-basis: 100%; } }
+.bacnet-scroll-top { position: sticky; bottom: 12px; display: flex; justify-content: flex-end; pointer-events: none; z-index: 1; }
+.bacnet-scroll-top button { pointer-events: auto; display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.48rem 0.9rem; border-radius: 999px; border: 1px solid var(--accent-primary); background: var(--accent-primary); color: #fff; font-size: 0.78rem; font-weight: 700; cursor: pointer; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); transition: transform 0.15s ease, background-color 0.15s ease; }
+.bacnet-scroll-top button:hover { background: var(--accent-primary-hover); transform: translateY(-2px); }
+
 .data-table {
   width: 100%;
   border-collapse: collapse;
@@ -1009,6 +1021,23 @@ body.light-theme .stack-trace-box {
   height: 100%;
   overflow: visible;
 }
+
+.reboot-chart-tooltip {
+  position: absolute;
+  z-index: 2;
+  max-width: calc(100% - 16px);
+  padding: 6px 9px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-size: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+}
+.reboot-chart-tooltip[hidden] { display: none; }
+.chart-hit-target { cursor: crosshair; }
+.chart-hit-target:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
 
 /* Modal */
 .modal-overlay {
@@ -2164,7 +2193,7 @@ function formatDateFriendly(dateStrOrTs) {
 }
 
 // Utility: Format Duration
-function formatDuration(ms) {
+function formatDurationMs(ms) {
   if (isNaN(ms) || ms < 0) return 'N/A';
   const totalSeconds = Math.round(ms / 1000);
   const minutes = Math.floor(totalSeconds / 60);
@@ -2828,6 +2857,7 @@ function formatBytes(bytes, decimals = 1) {
 
 function parseCcuInfoData(rawInput, fileName = '') {
   let entries = {};
+  const rawProperties = Object.create(null);
   let rawText = '';
 
   if (typeof rawInput === 'string') {
@@ -2866,6 +2896,13 @@ function parseCcuInfoData(rawInput, fileName = '') {
   const sectionBlocks = [];
   let currentSec = null;
   let currentLines = [];
+
+  function parseTextProperty(key, value) {
+    rawProperties[key] = value;
+    const normalized = key.toLowerCase().replace(/[\s_.-]/g, '');
+    return ['tabletserialnumber', 'serialnumber', 'serial', 'roserialno'].includes(normalized)
+      ? value : finalizeValue(value);
+  }
 
   function getSectionType(line) {
     const tr = line.trim();
@@ -2917,14 +2954,16 @@ function parseCcuInfoData(rawInput, fileName = '') {
         if (tr && !tr.startsWith('#') && !tr.startsWith('//') && !tr.startsWith('==') && !tr.startsWith('--') && !tr.startsWith('***')) {
           const getpropMatch = tr.match(/^\[([^\]]+)\]\s*:\s*\[(.*)\]$/);
           if (getpropMatch) {
-            entries[getpropMatch[1].trim()] = finalizeValue(getpropMatch[2].trim());
+            const key = getpropMatch[1].trim();
+            const value = getpropMatch[2].trim();
+            entries[key] = parseTextProperty(key, value);
           } else {
             const kvMatch = tr.match(/^([^:=]+)[:=]\s*(.*)$/);
             if (kvMatch) {
               const k = kvMatch[1].trim();
               const v = kvMatch[2].trim();
               if (k && !k.startsWith('***') && !k.startsWith('---')) {
-                entries[k] = finalizeValue(v);
+                entries[k] = parseTextProperty(k, v);
               }
             }
           }
@@ -2936,13 +2975,14 @@ function parseCcuInfoData(rawInput, fileName = '') {
     sectionBlocks.push({ sec: currentSec, lines: currentLines });
   }
 
-  function findProp(candidates) {
+  function findProp(candidates, asText = false) {
+    const result = (key, value) => asText ? (rawProperties[key] ?? String(value)) : value;
     for (const c of candidates) {
-      if (entries[c] !== undefined && entries[c] !== null && entries[c] !== '') return entries[c];
+      if (entries[c] !== undefined && entries[c] !== null && entries[c] !== '') return result(c, entries[c]);
       const normC = c.toLowerCase().replace(/[\s_.-]/g, '');
       for (const [k, v] of Object.entries(entries)) {
         const normK = k.toLowerCase().replace(/[\s_.-]/g, '');
-        if (normK === normC && v !== undefined && v !== null && v !== '') return v;
+        if (normK === normC && v !== undefined && v !== null && v !== '') return result(k, v);
       }
     }
     return 'N/A';
@@ -2950,12 +2990,12 @@ function parseCcuInfoData(rawInput, fileName = '') {
 
   // 1. Tablet Information
   const tabletInfo = {
-    kernelVersion: findProp(['Kernel Version', 'kernelVersion', 'ro.kernel.version', 'kernel']),
-    buildNumber: findProp(['Build Number', 'ro.build.display.id', 'ro.build.id', 'buildNumber']),
-    serialNumber: findProp(['Tablet Serial Number', 'Serial Number', 'ro.serialno', 'serialNumber']),
-    selinuxStatus: findProp(['SELinux Status', 'selinux_status', 'SELinux']),
-    hardwareChipset: findProp(['Hardware Chipset (SoC)', 'Hardware Chipset', 'ro.board.platform', 'ro.hardware', 'chipset', 'SoC']),
-    buildType: findProp(['Build Type', 'ro.build.type', 'buildType']),
+    kernelVersion: findProp(['Kernel Version', 'kernelVersion', 'ro.kernel.version', 'kernel'], true),
+    buildNumber: findProp(['Build Number', 'ro.build.display.id', 'ro.build.id', 'buildNumber'], true),
+    serialNumber: findProp(['Tablet Serial Number', 'Serial Number', 'ro.serialno', 'serialNumber'], true),
+    selinuxStatus: findProp(['SELinux Status', 'selinux_status', 'SELinux'], true),
+    hardwareChipset: findProp(['Hardware Chipset (SoC)', 'Hardware Chipset', 'ro.board.platform', 'ro.hardware', 'chipset', 'SoC'], true),
+    buildType: findProp(['Build Type', 'ro.build.type', 'buildType'], true),
     deviceModel: findProp(['Device Model', 'modelName', 'ro.product.model', 'Device', 'hardware_model']),
     manufacturer: findProp(['Manufacturer', 'vendorName', 'ro.product.manufacturer', 'ro.product.brand']),
     androidVersion: findProp(['Android OS Version', 'os_version', 'ro.build.version.release', 'Android Version']),
@@ -3460,7 +3500,7 @@ function parseCcuInfoData(rawInput, fileName = '') {
     hardwareRev: findProp(['Hardware Revision', 'hwRevision', 'hardwareRevision', 'ro.boot.hardware', 'ro.hardware']) || tabletInfo.hardwareChipset,
     manufacturer: tabletInfo.manufacturer !== 'N/A' ? tabletInfo.manufacturer : findProp(['Manufacturer', 'vendorName', 'ro.product.manufacturer', 'ro.product.brand']),
     deviceType: findProp(['Device Type', 'device_type', 'type']) || 'Central Control Unit (Tablet)',
-    serialNumber: tabletInfo.serialNumber !== 'N/A' ? tabletInfo.serialNumber : findProp(['Serial Number', 'serialNumber', 'serial', 'ro.serialno']),
+    serialNumber: tabletInfo.serialNumber !== 'N/A' ? tabletInfo.serialNumber : findProp(['Serial Number', 'serialNumber', 'serial', 'ro.serialno'], true),
     appVersion: (renatusApp?.packageInfo?.versionName && renatusApp.packageInfo.versionName !== 'N/A') ? renatusApp.packageInfo.versionName : findProp(['Application Version', 'appVersion', 'applicationSoftwareVersion', 'app_version', 'versionName']),
     versionCode: (renatusApp?.packageInfo?.versionCode && renatusApp.packageInfo.versionCode !== 'N/A') ? renatusApp.packageInfo.versionCode : findProp(['Version Code', 'versionCode', 'version_code']),
     bundleVersion: findProp(['Bundle Version', 'bundleVersion', 'bundleversion']),
@@ -4838,7 +4878,7 @@ function formatVacationValue(range, timeStr) {
   return lines;
 }
 
-function formatDuration(dur) {
+function formatEntityDuration(dur) {
   if (dur === null || dur === undefined || dur === '') return '-';
   const n = parseInt(dur, 10);
   if (isNaN(n) || n === 0) return 'Indefinite (0s)';
@@ -5946,7 +5986,7 @@ function parseEntityData(rawInput, fileName = '') {
         lastModifiedTime: lastModifiedTime,
         lastModifiedTimeFormatted: formatEpochTimestamp(lastModifiedTime),
         duration: duration,
-        durationFormatted: formatDuration(duration)
+        durationFormatted: formatEntityDuration(duration)
       });
     }
     return levels;
@@ -6216,7 +6256,7 @@ function parseEntityData(rawInput, fileName = '') {
     const refsSearchText = [sRef, fRef, rRef, eRef, dRef, gRef, cRef].filter(Boolean).join(' ');
     const daysSearchText = Array.isArray(days) ? days.map(d => OCCUPANCY_DAY_NAMES[Math.floor(d.day)] || '').join(' ') : '';
     const rangeSearchText = range ? `${range.stdt || ''} ${range.etdt || ''}` : '';
-    const searchText = (id + ' ' + dis + ' ' + category + ' ' + categoryTitle + ' ' + markers.join(' ') + ' ' + (dataObj.unit || '') + ' ' + refsSearchText + ' ' + daysSearchText + ' ' + rangeSearchText).toLowerCase();
+    const searchText = (id + ' ' + dis + ' ' + category + ' ' + categoryTitle + ' ' + markers.join(' ') + ' ' + (dataObj.unit || '') + ' ' + refsSearchText + ' ' + daysSearchText + ' ' + rangeSearchText + ' ' + (dataObj.bacnetId ?? '') + ' ' + (dataObj.bacnetType ?? '')).toLowerCase();
 
     return {
       id,
@@ -10430,7 +10470,8 @@ function getFilteredEntities(p) {
   return (p.entities || []).filter(ent => {
     let matchCat = (catFilter === 'ALL');
     if (!matchCat) {
-      if (catFilter === 'equip_zone') matchCat = (ent.category === 'equip' && ent.equipType === 'zone');
+      if (catFilter === 'bacnet') matchCat = hasBacnetData(ent);
+      else if (catFilter === 'equip_zone') matchCat = (ent.category === 'equip' && ent.equipType === 'zone');
       else if (catFilter === 'equip_system') matchCat = (ent.category === 'equip' && ent.equipType === 'system');
       else matchCat = (ent.category === catFilter);
     }
@@ -10544,6 +10585,7 @@ function renderSubViewAllEntities(p, s) {
       <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
         <select id="entityCategorySelect" class="filter-select" onchange="filterEntityGrid()">
           <option value="ALL" ${st.category === 'ALL' ? 'selected' : ''}>All Categories (${p.totalEntities})</option>
+          <option value="bacnet" ${st.category === 'bacnet' ? 'selected' : ''}>BACnet (${p.entities.filter(hasBacnetData).length})</option>
           <option value="site" ${st.category === 'site' ? 'selected' : ''}>🏢 Sites (${s.sitesCount})</option>
           <option value="ccu" ${st.category === 'ccu' ? 'selected' : ''}>🎛️ CCUs (${s.ccusCount})</option>
           <option value="buildingOccupancy" ${st.category === 'buildingOccupancy' ? 'selected' : ''}>👥 Building Occupancy (${s.buildingOccupancyCount})</option>
@@ -11641,6 +11683,470 @@ function copyEntityRaw() {
   });
 }
 
+function hasBacnetData(entity) {
+  const raw = entity.raw || {};
+  return (raw.bacnetId !== null && raw.bacnetId !== undefined && raw.bacnetId !== '') ||
+    (raw.bacnetType !== null && raw.bacnetType !== undefined && raw.bacnetType !== '');
+}
+
+function bacnetText(value) {
+  if (value === null || value === undefined) return '';
+  return String(value).replace(/^[rsn]:/, '').trim();
+}
+
+function bacnetRef(value) {
+  return bacnetText(value).replace(/^@/, '').split(/\s+/)[0].toLowerCase();
+}
+
+function buildBacnetGroups(entities) {
+  const records = (entities || []).filter(hasBacnetData);
+  const devices = records.filter(e => bacnetText(e.raw.bacnetType).toLowerCase() === 'device');
+  const rooms = new Map();
+  const ccus = new Map();
+  for (const entity of entities || []) {
+    const id = bacnetRef(entity.id);
+    if (!id) continue;
+    if (entity.category === 'room') rooms.set(id, rooms.has(id) ? null : entity);
+    if (entity.category === 'ccu') ccus.set(id, ccus.has(id) ? null : entity);
+  }
+  const groups = devices.map(device => {
+    const isSystem = device.category === 'ccu' || bacnetRef(device.roomRef) === 'system';
+    const ccuRef = device.category === 'ccu' ? device.id : device.raw.ccuRef;
+    return {
+      device, isSystem, ccuRef,
+      ccu: device.category === 'ccu' ? device : isSystem ? ccus.get(bacnetRef(ccuRef)) || (!bacnetRef(ccuRef) && ccus.size === 1 ? ccus.values().next().value : null) : null,
+      room: device.category === 'room' ? device : !isSystem ? rooms.get(bacnetRef(device.roomRef)) || null : null,
+      roomRef: device.category === 'room' ? device.id : device.roomRef,
+      objects: []
+    };
+  });
+  const byId = new Map();
+  for (const group of groups) {
+    const id = bacnetRef(group.device.id);
+    if (id) byId.set(id, byId.has(id) ? null : group);
+  }
+  const unassigned = [];
+  for (const entity of records) {
+    if (bacnetText(entity.raw.bacnetType).toLowerCase() === 'device') continue;
+    const group = byId.get(bacnetRef(entity.equipRef));
+    if (group) group.objects.push(entity);
+    else unassigned.push(entity);
+  }
+  if (unassigned.length) groups.push({ device: null, room: null, objects: unassigned });
+  return groups;
+}
+
+function bacnetGroupLocation(group) {
+  if (group.isSystem) {
+    const info = currentParsedDoc?.sections?.CCU_Info?.parsed;
+    const infoName = [info?.tabletInfo?.ccuName, info?.summary?.ccuName].find(name => name && name !== 'N/A');
+    const name = group.ccu?.dis || (!bacnetRef(group.ccuRef) && infoName !== 'N/A' ? infoName : '');
+    return name ? `CCU: ${name}` : group.ccuRef ? `CCU (unresolved: ${bacnetText(group.ccuRef)})` : 'CCU (name unavailable)';
+  }
+  return group.room?.dis || (group.roomRef ? `Unresolved room: ${bacnetText(group.roomRef)}` : group.device ? 'System profiles / no room reference' : 'Unassigned objects');
+}
+
+function bacnetLocationKey(group) {
+  return group.isSystem ? `ccu:${bacnetRef(group.ccu?.id || group.ccuRef) || 'unknown'}` :
+    group.room ? `room:${bacnetRef(group.room.id)}` : group.roomRef ? `unresolved:${bacnetRef(group.roomRef)}` : group.device ? 'no-room' : 'unassigned';
+}
+
+function bacnetExportRows(groups) {
+  const rows = [['Room', 'Room Entity ID', 'Equipment / Device', 'Equipment Entity ID', 'Entity ID', 'dis', 'bacnetId', 'bacnetType', 'lastModifiedDateTime', 'lastModifiedBy', 'domainName', 'minVal', 'maxVal', 'incrementVal', 'group', 'unit', 'equipRef']];
+  for (const group of groups) {
+    for (const ent of group.device ? [group.device, ...group.objects] : group.objects) {
+      rows.push([
+        group.isSystem ? bacnetGroupLocation(group) : group.room?.dis || (group.roomRef ? 'Unresolved room' : ''), group.isSystem ? bacnetText(group.ccu?.id || group.ccuRef || group.roomRef) : group.room?.id || bacnetText(group.roomRef),
+        group.device?.dis || 'Unassigned', group.device?.id || '', ent.id || '', ent.dis || '',
+        bacnetText(ent.raw.bacnetId), bacnetText(ent.raw.bacnetType),
+        bacnetText(ent.raw.lastModifiedDateTime ?? ent.lastModifiedDateTime),
+        bacnetText(ent.raw.lastModifiedBy), ...['domainName', 'minVal', 'maxVal', 'incrementVal', 'group', 'unit'].map(key => bacnetText(ent.raw[key])),
+        bacnetText(ent.equipRef)
+      ]);
+    }
+  }
+  return rows;
+}
+
+function renderBacnetObjects() {
+  const container = document.getElementById('bacnetObjectsBody');
+  if (!container) return;
+  const entities = currentParsedDoc?.sections?.Renatus_Entity?.parsed?.entities || [];
+  const groups = buildBacnetGroups(entities);
+  const selection = document.getElementById('bacnetDeviceSelect')?.value || 'all';
+  const visible = selection === 'all' ? groups : groups.filter((_, i) => String(i) === selection);
+  if (!groups.length) {
+    container.innerHTML = '<p>No BACnet-tagged entities found. Load a Renatus entity file to view exposed objects.</p>';
+    return;
+  }
+  const rooms = new Map();
+  for (const group of visible) {
+    const key = bacnetLocationKey(group);
+    if (!rooms.has(key)) rooms.set(key, { name: bacnetGroupLocation(group), groups: [] });
+    rooms.get(key).groups.push(group);
+  }
+  container.innerHTML = Array.from(rooms.values()).map(room => {
+    const equipmentCount = room.groups.filter(group => group.device?.category === 'equip').length;
+    const objectCount = room.groups.reduce((total, group) => total + group.objects.length, 0);
+    const profiles = new Map();
+    for (const group of room.groups) {
+      if (group.device?.category !== 'equip') continue;
+      const name = bacnetText(group.device.raw.domainName) || 'Not available';
+      const version = bacnetText(group.device.raw.sourceModelVersion) || 'Not available';
+      const key = JSON.stringify([name, version]);
+      if (!profiles.has(key)) profiles.set(key, { name, version });
+    }
+    return `<details open class="card" style="margin-bottom: 12px;"><summary class="card-header" style="cursor: pointer; flex-wrap: wrap;"><span class="card-title">${escapeHtml(room.name)}</span><span style="display: flex; flex-wrap: wrap; gap: 8px;"><span class="badge badge-info">${equipmentCount} equipment</span><span class="badge badge-info">${objectCount} objects</span>${Array.from(profiles.values(), profile => `<span class="badge badge-info">Profile: ${escapeHtml(profile.name)} | Version: ${escapeHtml(profile.version)}</span>`).join('')}</span></summary><div class="card-body">${room.groups.map(group => {
+    const rows = bacnetExportRows([group]).slice(1);
+    const table = `<div class="table-container bacnet-object-table"><table class="data-table"><thead><tr>${bacnetExportRows([])[0].slice(5, 16).map(header => `<th>${escapeHtml(header)}</th>`).join('')}</tr></thead><tbody>
+      ${rows.map(row => `<tr>${row.slice(5, 16).map(value => `<td>${escapeHtml(value)}</td>`).join('')}</tr>`).join('')}
+      </tbody></table></div>`;
+    if (group.device && group.room === group.device) return table;
+    return `<details open class="card" style="margin-bottom: 12px;">
+      <summary class="card-header" style="cursor: pointer;"><span class="card-title">${escapeHtml(group.device?.dis || 'Unassigned objects')}</span><span class="badge badge-info">${group.objects.length} objects</span></summary>
+      ${table}</details>`;
+  }).join('')}</div></details>`;
+  }).join('');
+}
+
+function setBacnetObjectsExpanded(expanded) {
+  const container = document.getElementById('bacnetObjectsBody');
+  if (container) container.querySelectorAll('details').forEach(detail => { detail.open = expanded; });
+}
+
+function scrollToBacnetObjectsTop() {
+  const panel = document.getElementById('bacnetObjectsPanel');
+  if (!panel) return;
+  const nav = document.querySelector('.suite-nav-bar');
+  const navStyle = nav ? getComputedStyle(nav) : null;
+  const offset = navStyle?.position === 'sticky' ? nav.getBoundingClientRect().height : 0;
+  window.scrollTo({ top: Math.max(0, window.scrollY + panel.getBoundingClientRect().top - offset - 8), behavior: 'smooth' });
+}
+
+function renderBacnetObjectsPanel() {
+  const entities = currentParsedDoc?.sections?.Renatus_Entity?.parsed?.entities || [];
+  const groups = buildBacnetGroups(entities);
+  const devices = groups.filter(group => group.device);
+  const ccuCount = new Set(devices.filter(group => group.isSystem).map(bacnetLocationKey)).size;
+  const roomCount = devices.filter(group => group.device.category === 'room').length;
+  const equipmentCount = devices.filter(group => group.device.category === 'equip').length;
+  const objectCount = groups.reduce((total, group) => total + group.objects.length, 0);
+  return `<details open class="card" id="bacnetObjectsPanel" style="margin-bottom: 20px;">
+    <summary class="card-header" style="cursor: pointer; flex-wrap: wrap;"><span class="card-title">Exposed BACnet devices and objects</span>
+      <span style="display: flex; flex-wrap: wrap; gap: 8px;">
+        <span class="badge badge-info">${ccuCount} CCU</span>
+        <span class="badge badge-info">${roomCount} rooms</span>
+        <span class="badge badge-info">${equipmentCount} equipment</span>
+        <span class="badge badge-info">${objectCount} objects</span>
+      </span>
+    </summary>
+    <div class="card-body">
+      <div class="bacnet-toolbar">
+        <div class="bacnet-toolbar-field">
+          <label for="bacnetDeviceSelect">Equipment / device</label>
+          <select id="bacnetDeviceSelect" class="filter-select" onchange="renderBacnetObjects()">
+            <option value="all">All devices and objects</option>
+            ${groups.map((group, i) => `<option value="${i}">${escapeHtml(group.device ? `${group.isSystem ? bacnetGroupLocation(group) + ' / ' : group.room?.dis ? group.room.dis + ' / ' : ''}${group.device.dis} (${group.device.id})` : 'Unassigned objects')}</option>`).join('')}
+          </select>
+        </div>
+        <div class="bacnet-toolbar-actions">
+          <button type="button" class="btn btn-outline btn-sm" onclick="setBacnetObjectsExpanded(true)" ${groups.length ? '' : 'disabled'}>Expand all</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="setBacnetObjectsExpanded(false)" ${groups.length ? '' : 'disabled'}>Collapse all</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="exportBacnetExcel()" ${groups.length ? '' : 'disabled'}>Export Excel</button>
+        </div>
+      </div>
+      <div id="bacnetObjectsBody" style="margin-top: 12px;"></div>
+      <div class="bacnet-scroll-top"><button type="button" onclick="scrollToBacnetObjectsTop()" title="Scroll to BACnet objects header">⬆ Top</button></div>
+    </div></details>`;
+}
+
+function exportBacnetExcel() {
+  const groups = buildBacnetGroups(currentParsedDoc?.sections?.Renatus_Entity?.parsed?.entities || []);
+  const selection = document.getElementById('bacnetDeviceSelect')?.value || 'all';
+  const selected = selection === 'all' ? groups : groups.filter((_, i) => String(i) === selection);
+  if (!selected.length) {
+    showToast('No BACnet objects to export.', 'error');
+    return;
+  }
+  try {
+    const rows = bacnetExportRows(selected);
+    const bytes = buildMultiSheetXlsxFile([{ name: 'BACnet Objects', headers: rows[0], rows: rows.slice(1) }]);
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'bacnet_objects.xlsx';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast('BACnet objects exported to Excel.');
+  } catch (error) {
+    console.error('BACnet Excel export failed:', error);
+    showToast(`Excel export failed: ${error.message}`, 'error');
+  }
+}
+
+function escapeXml(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function colIndexToLetter(index) {
+  let letter = '';
+  let n = index;
+  while (n >= 0) {
+    letter = String.fromCharCode((n % 26) + 65) + letter;
+    n = Math.floor(n / 26) - 1;
+  }
+  return letter;
+}
+
+function createZip(files) {
+  const encoder = new TextEncoder();
+  const table = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    table[i] = c;
+  }
+  function crc32(bytes) {
+    let crc = -1;
+    for (let i = 0; i < bytes.length; i++) crc = (crc >>> 8) ^ table[(crc ^ bytes[i]) & 0xFF];
+    return (crc ^ -1) >>> 0;
+  }
+
+  const encoded = files.map(f => ({
+    nameBytes: encoder.encode(f.name),
+    dataBytes: encoder.encode(f.content)
+  }));
+
+  let totalSize = 0;
+  encoded.forEach(f => {
+    f.crc = crc32(f.dataBytes);
+    f.offset = totalSize;
+    totalSize += 30 + f.nameBytes.length + f.dataBytes.length;
+  });
+
+  const cdOffset = totalSize;
+  let cdSize = 0;
+  encoded.forEach(f => {
+    const len = 46 + f.nameBytes.length;
+    cdSize += len;
+    totalSize += len;
+  });
+  totalSize += 22;
+
+  const buffer = new Uint8Array(totalSize);
+  const view = new DataView(buffer.buffer);
+  let pos = 0;
+
+  encoded.forEach(f => {
+    view.setUint32(pos, 0x04034b50, true);
+    view.setUint16(pos + 4, 20, true);
+    view.setUint16(pos + 6, 0, true);
+    view.setUint16(pos + 8, 0, true);
+    view.setUint16(pos + 10, 0, true);
+    view.setUint16(pos + 12, 0, true);
+    view.setUint32(pos + 14, f.crc, true);
+    view.setUint32(pos + 18, f.dataBytes.length, true);
+    view.setUint32(pos + 22, f.dataBytes.length, true);
+    view.setUint16(pos + 26, f.nameBytes.length, true);
+    view.setUint16(pos + 28, 0, true);
+    pos += 30;
+    buffer.set(f.nameBytes, pos);
+    pos += f.nameBytes.length;
+    buffer.set(f.dataBytes, pos);
+    pos += f.dataBytes.length;
+  });
+
+  encoded.forEach(f => {
+    view.setUint32(pos, 0x02014b50, true);
+    view.setUint16(pos + 4, 20, true);
+    view.setUint16(pos + 6, 20, true);
+    view.setUint16(pos + 8, 0, true);
+    view.setUint16(pos + 10, 0, true);
+    view.setUint16(pos + 12, 0, true);
+    view.setUint16(pos + 14, 0, true);
+    view.setUint32(pos + 16, f.crc, true);
+    view.setUint32(pos + 20, f.dataBytes.length, true);
+    view.setUint32(pos + 24, f.dataBytes.length, true);
+    view.setUint16(pos + 28, f.nameBytes.length, true);
+    view.setUint16(pos + 30, 0, true);
+    view.setUint16(pos + 32, 0, true);
+    view.setUint16(pos + 34, 0, true);
+    view.setUint16(pos + 36, 0, true);
+    view.setUint32(pos + 38, 0, true);
+    view.setUint32(pos + 42, f.offset, true);
+    pos += 46;
+    buffer.set(f.nameBytes, pos);
+    pos += f.nameBytes.length;
+  });
+
+  view.setUint32(pos, 0x06054b50, true);
+  view.setUint16(pos + 4, 0, true);
+  view.setUint16(pos + 6, 0, true);
+  view.setUint16(pos + 8, encoded.length, true);
+  view.setUint16(pos + 10, encoded.length, true);
+  view.setUint32(pos + 12, cdSize, true);
+  view.setUint32(pos + 16, cdOffset, true);
+  view.setUint16(pos + 20, 0, true);
+
+  return buffer;
+}
+
+function sanitizeSheetName(name) {
+  const cleaned = String(name || 'Sheet').replace(/[\\/?*[\]:]/g, '-').trim() || 'Sheet';
+  return cleaned.slice(0, 31);
+}
+
+function makeUniqueSheetNames(sheets) {
+  const used = new Set();
+  return sheets.map(s => {
+    const base = sanitizeSheetName(s.name);
+    let candidate = base;
+    let counter = 2;
+    while (used.has(candidate.toLowerCase())) {
+      const suffix = `_${counter}`;
+      candidate = `${base.slice(0, Math.max(1, 31 - suffix.length))}${suffix}`;
+      counter++;
+    }
+    used.add(candidate.toLowerCase());
+    return { ...s, name: candidate };
+  });
+}
+
+function buildWorksheetXml(headers, rows) {
+  const colWidths = headers.map((h, i) => {
+    let maxLineLen = String(h).length;
+    for (const row of rows) {
+      const lines = String(row[i] ?? '').split('\n');
+      for (const l of lines) {
+        if (l.length > maxLineLen) maxLineLen = l.length;
+      }
+    }
+    const minW = Math.max(String(h).length + 5, i === 0 ? 7 : 13);
+    const maxW = (i === 0) ? 10 : 52;
+    return Math.min(Math.max(Math.ceil(maxLineLen * 1.12) + 3, minW), maxW);
+  });
+
+  const colXml = colWidths
+    .map((w, idx) => `<col min="${idx + 1}" max="${idx + 1}" width="${w}" customWidth="1"/>`)
+    .join('');
+
+  // Header height accounts for wrapped header text too
+  let maxHeaderLines = 1;
+  headers.forEach((h, idx) => {
+    const usable = Math.max(4, colWidths[idx] - 3);
+    const lines = Math.max(1, Math.ceil(String(h).length / usable));
+    if (lines > maxHeaderLines) maxHeaderLines = lines;
+  });
+  const headerHt = Math.max(28, maxHeaderLines * 18 + 8);
+
+  let sheetDataXml = `<sheetData><row r="1" ht="${headerHt}" customHeight="1">`;
+  headers.forEach((h, idx) => {
+    sheetDataXml += `<c r="${colIndexToLetter(idx)}1" s="2" t="inlineStr"><is><t xml:space="preserve">${escapeXml(h)}</t></is></c>`;
+  });
+  sheetDataXml += '</row>';
+
+  rows.forEach((row, rIdx) => {
+    const rNum = rIdx + 2;
+    let maxWrappedLines = 1;
+    row.forEach((cellVal, cIdx) => {
+      const text = String(cellVal ?? '');
+      const usableChars = Math.max(6, Math.floor(colWidths[cIdx] - 3));
+      const rawLines = text.split('\n');
+      let wrappedCount = 0;
+      for (const rawLine of rawLines) {
+        wrappedCount += Math.max(1, Math.ceil(rawLine.length / usableChars));
+      }
+      if (wrappedCount > maxWrappedLines) maxWrappedLines = wrappedCount;
+    });
+    const ht = Math.max(22, maxWrappedLines * 16 + 8);
+    sheetDataXml += `<row r="${rNum}" ht="${ht}" customHeight="1">`;
+    row.forEach((val, cIdx) => {
+      const styleId = cIdx === 0 ? '1' : '0';
+      sheetDataXml += `<c r="${colIndexToLetter(cIdx)}${rNum}" s="${styleId}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(String(val ?? ''))}</t></is></c>`;
+    });
+    sheetDataXml += '</row>';
+  });
+  sheetDataXml += '</sheetData>';
+
+  const lastCol = colIndexToLetter(Math.max(0, headers.length - 1));
+  const lastRow = Math.max(1, rows.length + 1);
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
+    '<sheetFormatPr defaultRowHeight="22"/>' +
+    `<cols>${colXml}</cols>${sheetDataXml}<autoFilter ref="A1:${lastCol}${lastRow}"/></worksheet>`;
+}
+
+function buildMultiSheetXlsxFile(sheets) {
+  const uniqueSheets = makeUniqueSheetNames(sheets);
+  const cleanSheets = uniqueSheets.map((s, idx) => ({
+    name: s.name,
+    headers: s.headers,
+    rows: s.rows,
+    sheetId: idx + 1,
+    rId: `rId${idx + 1}`,
+    fileName: `xl/worksheets/sheet${idx + 1}.xml`,
+    target: `worksheets/sheet${idx + 1}.xml`
+  }));
+
+  const stylesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<fonts count="2"><font><sz val="11"/><name val="Segoe UI"/><color rgb="FF0F172A"/></font><font><b/><sz val="11"/><name val="Segoe UI"/><color rgb="FFFFFFFF"/></font></fonts>' +
+    '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1E3A8A"/></patternFill></fill></fills>' +
+    '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFCBD5E1"/></left><right style="thin"><color rgb="FFCBD5E1"/></right><top style="thin"><color rgb="FFCBD5E1"/></top><bottom style="thin"><color rgb="FFCBD5E1"/></bottom></border></borders>' +
+    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+    '<cellXfs count="3">' +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>' +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top" wrapText="1"/></xf>' +
+    '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
+    '</cellXfs></styleSheet>';
+
+  const workbookXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+    `<sheets>${cleanSheets.map(s => `<sheet name="${escapeXml(s.name)}" sheetId="${s.sheetId}" r:id="${s.rId}"/>`).join('')}</sheets>` +
+    '</workbook>';
+
+  const stylesRid = `rId${cleanSheets.length + 1}`;
+  const workbookRelsXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    cleanSheets.map(s => `<Relationship Id="${s.rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="${s.target}"/>`).join('') +
+    `<Relationship Id="${stylesRid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>` +
+    '</Relationships>';
+
+  const relsXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+
+  const contentTypesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+    '<Default Extension="xml" ContentType="application/xml"/>' +
+    '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+    cleanSheets.map(s => `<Override PartName="/${s.fileName}" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('') +
+    '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+    '</Types>';
+
+  const zipFiles = [
+    { name: '[Content_Types].xml', content: contentTypesXml },
+    { name: '_rels/.rels', content: relsXml },
+    { name: 'xl/_rels/workbook.xml.rels', content: workbookRelsXml },
+    { name: 'xl/workbook.xml', content: workbookXml },
+    { name: 'xl/styles.xml', content: stylesXml },
+    ...cleanSheets.map(s => ({
+      name: s.fileName,
+      content: buildWorksheetXml(s.headers, s.rows)
+    }))
+  ];
+
+  return createZip(zipFiles);
+}
+
 // BACnet Configuration Renderer
 function renderBacnetConfigPane(paneEl, secData) {
   let b = null;
@@ -11676,7 +12182,8 @@ function renderBacnetConfigPane(paneEl, secData) {
   }
 
   if (!b) {
-    paneEl.innerHTML = `<div class="card card-body" style="text-align: center; color: var(--text-muted); padding: 40px;">No BACnet configuration detected in this section.</div>`;
+    paneEl.innerHTML = `${renderBacnetObjectsPanel()}<div class="card card-body" style="text-align: center; color: var(--text-muted); padding: 40px;">No BACnet configuration detected in this section.</div>`;
+    renderBacnetObjects();
     return;
   }
 
@@ -11788,12 +12295,13 @@ function renderBacnetConfigPane(paneEl, secData) {
       </div>
     </div>
 
+    ${renderBacnetObjectsPanel()}
     <!-- Complete Structured BACnet Configuration Table -->
-    <div class="card" style="margin-bottom: 20px;">
-      <div class="card-header">
-        <div class="card-title"><span>📑</span> BACnet Complete Parameters Breakdown</div>
+    <details open class="card" style="margin-bottom: 20px;">
+      <summary class="card-header" style="cursor: pointer;">
+        <span class="card-title"><span>📑</span> BACnet Complete Parameters Breakdown</span>
         <span class="badge badge-info">3 Parameter Groups</span>
-      </div>
+      </summary>
       <div class="card-body">
         <div class="table-container">
           <table class="data-table">
@@ -11853,7 +12361,7 @@ function renderBacnetConfigPane(paneEl, secData) {
               </tr>
             </tbody>
           </table>
-        </div>
+        </details>
       </div>
     </div>
 
@@ -11868,6 +12376,7 @@ function renderBacnetConfigPane(paneEl, secData) {
       </div>
     </div>
   `;
+  renderBacnetObjects();
 }
 
 // USB Device List Renderer
@@ -12634,8 +13143,8 @@ function renderRebootPane(paneEl, secData) {
       </div>
       <div class="metric-card">
         <div class="metric-title">Average Reboot Duration</div>
-        <div class="metric-value">${formatDuration(p.avgDuration)}</div>
-        <div class="metric-sub">Range: ${formatDuration(p.minDuration)} - ${formatDuration(p.maxDuration)}</div>
+        <div class="metric-value">${formatDurationMs(p.avgDuration)}</div>
+        <div class="metric-sub">Range: ${formatDurationMs(p.minDuration)} - ${formatDurationMs(p.maxDuration)}</div>
       </div>
       <div class="metric-card purple">
         <div class="metric-title">Reboot Cadence</div>
@@ -12659,8 +13168,8 @@ function renderRebootPane(paneEl, secData) {
       <span>💡</span>
       <div style="display: flex; gap: 8px; flex-wrap: wrap;" id="rebootDiagChips">
         <span class="badge badge-info">Cadence: ${cadenceSchedule}</span>
-        <span class="badge badge-success">Fastest: ${formatDuration(p.minDuration)}</span>
-        <span class="badge badge-warning">Longest: ${formatDuration(p.maxDuration)}</span>
+        <span class="badge badge-success">Fastest: ${formatDurationMs(p.minDuration)}</span>
+        <span class="badge badge-warning">Longest: ${formatDurationMs(p.maxDuration)}</span>
         ${p.incompleteCycles > 0 ? `<span class="badge badge-danger">${p.incompleteCycles} Unclosed Cycle(s)</span>` : `<span class="badge badge-success">Zero Unclosed Cycles</span>`}
       </div>
     </div>
@@ -12674,7 +13183,8 @@ function renderRebootPane(paneEl, secData) {
         </div>
         <div class="card-body" style="padding: 12px;">
           <div class="chart-container" id="rebootDurationChartContainer">
-            <svg id="rebootDurationSvg" class="chart-svg"></svg>
+            <svg id="rebootDurationSvg" class="chart-svg" aria-label="Reboot duration trend"></svg>
+            <div class="reboot-chart-tooltip" role="tooltip" hidden></div>
           </div>
         </div>
       </div>
@@ -12686,7 +13196,8 @@ function renderRebootPane(paneEl, secData) {
         </div>
         <div class="card-body" style="padding: 12px;">
           <div class="chart-container" id="rebootIntervalChartContainer">
-            <svg id="rebootIntervalSvg" class="chart-svg"></svg>
+            <svg id="rebootIntervalSvg" class="chart-svg" aria-label="Interval between reboots"></svg>
+            <div class="reboot-chart-tooltip" role="tooltip" hidden></div>
           </div>
         </div>
       </div>
@@ -12695,7 +13206,7 @@ function renderRebootPane(paneEl, secData) {
     <!-- Cycles Table & Views -->
     <div class="card">
       <div class="card-header" style="flex-wrap: wrap;">
-        <div class="card-title"><span>📋</span> Paired Reboot Cycles & History</div>
+        <div class="card-title"><span>📋</span> Periodic Reboot Cycles & History</div>
         <div style="display: flex; gap: 8px;">
           <button class="btn btn-outline btn-sm" onclick="exportRebootCsv()"><span>📥</span> Export CSV</button>
         </div>
@@ -12790,7 +13301,7 @@ function filterRebootTable() {
     else if (c.status === 'Unpaired Completed') statusBadge = '<span class="badge badge-neutral">Unpaired Completed</span>';
 
     const intervalDays = c.intervalSincePrevMs ? (c.intervalSincePrevMs / 86400000).toFixed(1) + 'd' : '—';
-    const durStr = c.durationMs !== null ? formatDuration(c.durationMs) : '—';
+    const durStr = c.durationMs !== null ? formatDurationMs(c.durationMs) : '—';
 
     return `
       <tr>
@@ -12825,7 +13336,7 @@ function showCycleDetails(cycleNum) {
       <div class="info-item"><span class="info-label">Status:</span><span class="info-value">${cycle.status}</span></div>
       <div class="info-item"><span class="info-label">Reboot Started:</span><span class="info-value">${cycle.startEvent ? cycle.startEvent.timestampStr : 'Missing'}</span></div>
       <div class="info-item"><span class="info-label">Reboot Completed:</span><span class="info-value">${cycle.completeEvent ? cycle.completeEvent.timestampStr : 'Missing'}</span></div>
-      <div class="info-item"><span class="info-label">Duration:</span><span class="info-value">${cycle.durationMs !== null ? formatDuration(cycle.durationMs) + ` (${Math.round(cycle.durationMs / 1000)} seconds)` : 'N/A'}</span></div>
+      <div class="info-item"><span class="info-label">Duration:</span><span class="info-value">${cycle.durationMs !== null ? formatDurationMs(cycle.durationMs) + ` (${Math.round(cycle.durationMs / 1000)} seconds)` : 'N/A'}</span></div>
       <div class="info-item"><span class="info-label">Interval Since Previous Reboot:</span><span class="info-value">${cycle.intervalSincePrevMs ? (cycle.intervalSincePrevMs / 86400000).toFixed(2) + ' days' : 'First Cycle / N/A'}</span></div>
       ${cycle.startEvent ? `<div class="info-item"><span class="info-label">Start Event Raw ID:</span><span class="info-value">${cycle.startEvent.originalId}</span></div>` : ''}
       ${cycle.completeEvent ? `<div class="info-item"><span class="info-label">Complete Event Raw ID:</span><span class="info-value">${cycle.completeEvent.originalId}</span></div>` : ''}
@@ -12870,6 +13381,38 @@ function exportRebootCsv() {
   showToast('Reboot cycles exported as CSV');
 }
 
+function setupRebootChartTooltip(svg) {
+  const container = svg.parentElement;
+  const tooltip = container.querySelector('.reboot-chart-tooltip');
+  if (!tooltip) return;
+  const hide = () => { tooltip.hidden = true; };
+  const show = (target, clientX, clientY) => {
+    const text = target?.getAttribute('data-tooltip');
+    if (!text) { hide(); return; }
+    tooltip.textContent = text;
+    tooltip.hidden = false;
+    const rect = container.getBoundingClientRect();
+    const x = clientX - rect.left + 12;
+    const y = clientY - rect.top + 12;
+    tooltip.style.left = `${Math.max(0, Math.min(x, container.clientWidth - tooltip.offsetWidth))}px`;
+    tooltip.style.top = `${Math.max(0, Math.min(y, container.clientHeight - tooltip.offsetHeight))}px`;
+  };
+  if (svg.rebootTooltipHandlers) {
+    for (const [type, handler] of Object.entries(svg.rebootTooltipHandlers)) svg.removeEventListener(type, handler);
+  }
+  svg.rebootTooltipHandlers = {
+    pointermove: event => show(event.target, event.clientX, event.clientY),
+    pointerdown: event => show(event.target, event.clientX, event.clientY),
+    pointerleave: hide,
+    focusin: event => {
+      const rect = event.target.getBoundingClientRect();
+      show(event.target, rect.left + rect.width / 2, rect.top + rect.height / 2);
+    },
+    focusout: hide
+  };
+  for (const [type, handler] of Object.entries(svg.rebootTooltipHandlers)) svg.addEventListener(type, handler);
+}
+
 // Render SVG Charts for Reboot
 function renderRebootCharts() {
   const p = currentParsedDoc?.sections['rebootDataCache']?.parsed;
@@ -12882,8 +13425,8 @@ function renderRebootCharts() {
     if (valid.length === 0) {
       durSvg.innerHTML = `<text x="50%" y="50%" text-anchor="middle" fill="#64748b">No completed cycles</text>`;
     } else {
-      const W = durSvg.parentElement.clientWidth || 500;
-      const H = durSvg.parentElement.clientHeight || 240;
+      const W = durSvg.clientWidth || 500;
+      const H = durSvg.clientHeight || 208;
       const padL = 45, padR = 20, padT = 20, padB = 30;
       const chartW = W - padL - padR;
       const chartH = H - padT - padB;
@@ -12923,8 +13466,15 @@ function renderRebootCharts() {
           <title>Cycle #${pt.cycle.cycleNumber}: ${pt.sec}s</title>
         </circle>`;
       });
+      points.forEach((pt, i) => {
+        const left = i === 0 ? padL : (points[i - 1].x + pt.x) / 2;
+        const right = i === points.length - 1 ? padL + chartW : (pt.x + points[i + 1].x) / 2;
+        const label = `Cycle #${pt.cycle.cycleNumber}: ${pt.sec}s`;
+        svgHtml += `<rect class="chart-hit-target" x="${left}" y="${padT}" width="${right - left}" height="${chartH}" fill="transparent" tabindex="0" role="img" aria-label="${label}" data-tooltip="${label}"><title>${label}</title></rect>`;
+      });
 
       durSvg.innerHTML = svgHtml;
+      setupRebootChartTooltip(durSvg);
     }
   }
 
@@ -12935,8 +13485,8 @@ function renderRebootCharts() {
     if (validIntervals.length === 0) {
       intSvg.innerHTML = `<text x="50%" y="50%" text-anchor="middle" fill="#64748b">No interval data</text>`;
     } else {
-      const W = intSvg.parentElement.clientWidth || 500;
-      const H = intSvg.parentElement.clientHeight || 240;
+      const W = intSvg.clientWidth || 500;
+      const H = intSvg.clientHeight || 208;
       const padL = 45, padR = 20, padT = 20, padB = 30;
       const chartW = W - padL - padR;
       const chartH = H - padT - padB;
@@ -12965,12 +13515,19 @@ function renderRebootCharts() {
 
         svgHtml += `
           <rect x="${x}" y="${y}" width="${barWidth}" height="${barH}" rx="2" fill="${isWeekly ? '#10b981' : '#f59e0b'}">
-            <title>Cycle #${c.cycleNumber}: ${days.toFixed(1)} days (${formatDuration(c.intervalSincePrevMs)})</title>
+            <title>Cycle #${c.cycleNumber}: ${days.toFixed(1)} days (${formatDurationMs(c.intervalSincePrevMs)})</title>
           </rect>
         `;
       });
 
+      validIntervals.forEach((c, i) => {
+        const days = c.intervalSincePrevMs / 86400000;
+        const label = `Cycle #${c.cycleNumber}: ${days.toFixed(1)} days (${formatDurationMs(c.intervalSincePrevMs)})`;
+        svgHtml += `<rect class="chart-hit-target" x="${padL + i * chartW / validIntervals.length}" y="${padT}" width="${chartW / validIntervals.length}" height="${chartH}" fill="transparent" tabindex="0" role="img" aria-label="${label}" data-tooltip="${label}"><title>${label}</title></rect>`;
+      });
+
       intSvg.innerHTML = svgHtml;
+      setupRebootChartTooltip(intSvg);
     }
   }
 }
@@ -14559,6 +15116,9 @@ function doParse(textToParse) {
     if (extractedEntity) {
       doc.sections['Renatus_Entity'] = parseEntitySection(extractedEntity.content, extractedEntity.name);
     }
+    if (!doc.sections['BACnet_Config'] && doc.sections['Renatus_Entity']?.parsed?.entities?.some(hasBacnetData)) {
+      doc.sections['BACnet_Config'] = { name: 'BACnet_Config', type: 'bacnetConfig', entries: {} };
+    }
     resetEntityPaginationState();
     currentParsedDoc = doc;
 
@@ -15312,6 +15872,20 @@ function initializeToolkitUpdates(history, orderedToolTitles) {
   render();
 }
 initializeToolkitUpdates([
+  {
+    "id": "remote-ccu-bacnet-reboot-20261211",
+    "timestamp": "2026-12-11T03:07:21+05:30",
+    "title": "Remote CCU BACnet and reboot analysis",
+    "files": [
+      "remote_ccu_logs_analyzer.html"
+    ],
+    "changes": [
+      "Browse exposed BACnet objects grouped by CCU, room and equipment, with profile names, versions, object counts, device selection and expand or collapse controls.",
+      "Export BACnet objects to Excel offline, inspect additional object properties, and filter Renatus entities by BACnet identifiers or types.",
+      "Preserve numeric-looking CCU serial numbers as text to avoid parsing errors and retain leading zeros.",
+      "Correct reboot duration formatting and add hover and keyboard-accessible details to reboot duration and interval charts."
+    ]
+  },
   {
     "id": "json-data-explorer-20261210",
     "timestamp": "2026-12-10T23:27:16+05:30",
