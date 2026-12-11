@@ -9,9 +9,9 @@ const script = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
   .map(match => match[1]).find(source => source.includes('function parseCcuInfoData'));
 assert.ok(script);
 const ctx = vm.createContext({ console, TextEncoder });
-for (const name of ['finalizeValue', 'formatBytes', 'formatDurationMs', 'formatEntityDuration', 'parseRebootData',
-  'renderRebootPane', 'filterRebootTable', 'showCycleDetails', 'setupRebootChartTooltip', 'renderRebootCharts', 'parseCcuInfoData', 'escapeHtml', 'renderCcuTabletInfoSection',
-  'hasBacnetData', 'bacnetText', 'bacnetRef', 'buildBacnetGroups', 'bacnetGroupLocation', 'bacnetLocationKey', 'bacnetExportRows', 'getFilteredEntities',
+for (const name of ['finalizeValue', 'formatBytes', 'formatDurationMs', 'formatEntityDuration', 'parseEntityEnumEntries', 'formatEntityEnumValue', 'parseRebootData',
+  'renderRebootPane', 'filterRebootTable', 'showCycleDetails', 'setupRebootChartTooltip', 'renderRebootCharts', 'parseCcuInfoData', 'escapeHtml', 'renderParentReferences', 'renderCcuTabletInfoSection',
+  'hasBacnetData', 'bacnetText', 'bacnetRef', 'buildBacnetGroups', 'bacnetGroupLocation', 'bacnetLocationKey', 'bacnetExportRows', 'buildEntityReferenceQuery', 'normalizeEntitySearchQuery', 'isEntityMarkerValue', 'entitySearchTags', 'parseEntityTagSearch', 'entitySearchField', 'matchesEntitySearch', 'getFilteredEntities',
   'setBacnetObjectsExpanded', 'scrollToBacnetObjectsTop', 'renderBacnetObjectsPanel', 'renderBacnetObjects',
   'escapeXml', 'colIndexToLetter', 'createZip', 'sanitizeSheetName', 'makeUniqueSheetNames', 'buildWorksheetXml', 'buildMultiSheetXlsxFile']) {
   const start = script.indexOf(`function ${name}(`);
@@ -19,6 +19,198 @@ for (const name of ['finalizeValue', 'formatBytes', 'formatDurationMs', 'formatE
   assert.ok(start >= 0 && end > start, name);
   vm.runInContext(script.slice(start, end), ctx);
 }
+
+test('analyzer search accepts pasted IDs and copied ID/reference expressions', () => {
+  for (const value of ['  @Test-ID  ','test-id','"test-id"','id==@test-id',
+    '(id=="test-id" or id==@test-id)','(id==\\"test-id\\" or id==@test-id)',
+    '(roomRef==\\"test-id\\" or roomRef==@test-id)']) {
+    assert.equal(ctx.normalizeEntitySearchQuery(value),'test-id',value);
+  }
+  assert.equal(ctx.normalizeEntitySearchQuery('BACnet ID'),'bacnet id');
+  assert.equal(ctx.normalizeEntitySearchQuery(''),'');
+});
+
+test('pointRef copies include the referenced entity ID without changing other reference queries', () => {
+  const id = '66ac99ce-8e31-4954-bade-366034fe9aa3';
+  const query = `((pointRef==\\"${id}\\" or pointRef==@${id}) or (id==\\"${id}\\" or id==@${id}))`;
+  assert.equal(ctx.buildEntityReferenceQuery('pointRef',`@${id}`),query);
+  for (const entity of [{pointRef:`@${id}`},{raw:{pointRef:id}},{id:`@${id}`},{raw:{id}}]) {
+    assert.equal(ctx.matchesEntitySearch(entity,query),true);
+  }
+  assert.equal(ctx.matchesEntitySearch({id:'@other',pointRef:'@other'},query),false);
+  assert.equal(ctx.matchesEntitySearch({},query),false);
+  assert.equal(ctx.buildEntityReferenceQuery('roomRef',`@${id}`),`(roomRef==\\"${id}\\" or roomRef==@${id})`);
+  assert.ok(ctx.renderParentReferences({pointRef:id}).includes(ctx.escapeHtml(query)));
+});
+
+test('analyzer current values wrap in a bounded column instead of widening the entity table', () => {
+  assert.match(html,/class="entity-current-value"[^>]*width: 220px; min-width: 200px; max-width: 260px;/);
+  assert.match(html,/max-width: 232px; white-space: normal; overflow-wrap: anywhere;/);
+  assert.match(html,/valHtml\.replace\(\/white-space: nowrap\/g, 'white-space: normal; overflow-wrap: anywhere'\)/);
+});
+
+test('entity search supports field equality and inequality including copied OR expressions', () => {
+  const entity = {id:'@point',ccuRef:'@controller',_searchText:'point temperature bacnetid 123'};
+  assert.equal(ctx.matchesEntitySearch(entity,'ccuRef==@controller'),true);
+  assert.equal(ctx.matchesEntitySearch(entity,'ccuRef!="controller"'),false);
+  assert.equal(ctx.matchesEntitySearch(entity,'(ccuRef!=\\"controller\\" or ccuRef!=@controller)'),false);
+  assert.equal(ctx.matchesEntitySearch(entity,'(ccuRef!=\\"different\\" or ccuRef!=@different)'),true);
+  assert.equal(ctx.matchesEntitySearch(entity,'(ccuRef=="controller" or ccuRef==@controller)'),true);
+  assert.equal(ctx.matchesEntitySearch(entity,'id==point'),true);
+  assert.equal(ctx.matchesEntitySearch(entity,'==bacnetId'),true);
+  assert.equal(ctx.matchesEntitySearch(entity,'!=bacnetId'),false);
+  assert.equal(ctx.matchesEntitySearch(entity,'!=unknown'),true);
+  assert.equal(ctx.matchesEntitySearch(entity,'temperature'),true);
+  assert.equal(ctx.matchesEntitySearch({},'ccuRef!=@controller'),true);
+});
+
+test('entity tag expressions require exact tags and support AND and OR', () => {
+  const both = {markers:['diag','equip'],_searchText:'point'};
+  assert.equal(ctx.matchesEntitySearch(both,'(diag and equip)'),true);
+  assert.equal(ctx.matchesEntitySearch(both,'( DIAG AND equip )'),true);
+  assert.equal(ctx.matchesEntitySearch({tags:['diag']},'(diag and equip)'),false);
+  assert.equal(ctx.matchesEntitySearch({tags:['diagnostic','equip']},'(diag and equip)'),false);
+  assert.equal(ctx.matchesEntitySearch({_searchText:'diag equip'},'(diag and equip)'),false);
+  assert.equal(ctx.matchesEntitySearch({raw:{tags:['diag','equip']}},'(diag and equip)'),true);
+  assert.equal(ctx.matchesEntitySearch({tags:['room']},'(diag and equip or room)'),true);
+  assert.equal(ctx.matchesEntitySearch({tags:['diag']},'(diag or equip)'),true);
+});
+
+test('profile and equip merge marker fields with partial explicit tag lists', () => {
+  for (const value of [true,'m:','M','marker','true',1,'',{}, {_kind:'marker'}]) {
+    const raw = {id:'@profile',tags:['writable'],_markers:['diag'],profile:value,equip:value,equipRef:''};
+    const entity = {id:'@profile',tags:['writable'],markers:['diag'],raw};
+    for (const record of [raw,entity]) {
+      assert.equal(ctx.matchesEntitySearch(record,'profile and equip'),true);
+      assert.equal(ctx.matchesEntitySearch(record,'profile'),true);
+      assert.deepEqual(Array.from(ctx.entitySearchTags(record)).sort(),['diag','equip','profile','writable']);
+    }
+  }
+  assert.equal(ctx.matchesEntitySearch({raw:{profile:'m:',equipRef:'@equipment'}},'profile and equip'),false);
+  assert.equal(ctx.matchesEntitySearch({raw:{profile:null,equip:'m:'}},'profile and equip'),false);
+  assert.equal(ctx.matchesEntitySearch({_searchText:'profile equip'},'profile and equip'),false);
+});
+
+test('Boolean searches support populated value tags as well as markers', () => {
+  const entity = {markers:['zone','equip'],raw:{profile:'HYPERSTATSPLIT_CPU',equip:true,bacnetId:102027}};
+  for (const query of ['profile','profile and equip','(profile and equip)','equip and PROFILE',
+    'profile and equip and not diag','equip and profile=="HYPERSTATSPLIT_CPU"']) {
+    assert.equal(ctx.matchesEntitySearch(entity,query),true,query);
+  }
+  assert.equal(ctx.matchesEntitySearch(entity,'profile and not equip'),false);
+  assert.equal(ctx.matchesEntitySearch(entity,'profile and equipRef'),false);
+  assert.equal(ctx.matchesEntitySearch({markers:['equip'],_searchText:'profile'},'profile and equip'),false);
+  assert.equal(ctx.matchesEntitySearch({markers:['equip'],raw:{profile:''}},'profile and equip'),true);
+  assert.equal(ctx.matchesEntitySearch({markers:['equip'],raw:{profile:null}},'profile and equip'),false);
+  assert.equal(ctx.matchesEntitySearch({tags:['point'],raw:{bacnetId:0,enabled:false}},'point and bacnetId and enabled'),true);
+});
+
+test('Renatus search highlights are shared and refresh after each table update', () => {
+  assert.match(html,/highlightEntitySearch\(paneEl,currentView\)/);
+  for (const view of ['entities','points','writable']) assert.ok(html.includes(`highlightEntitySearch(tbody,'${view}')`));
+  assert.match(html,/data-entity-tag="\$\{escapeHtml\(t\)\}"/);
+  assert.match(html,/data-entity-reference="\$\{r.key\}"/);
+  assert.match(html,/highlightSearch: highlightEntitySearch/);
+  assert.match(html,/class="btn btn-outline btn-sm copy-entity-id-btn"/);
+  assert.match(html,/aria-label="Copy entity ID/);
+});
+
+test('tag search honors nested parentheses and AND precedence', () => {
+  const query = 'mode and (conditioning or fan)';
+  for (const tags of [['mode','conditioning'],['mode','fan'],['mode','conditioning','fan']]) {
+    assert.equal(ctx.matchesEntitySearch({tags},query),true);
+    assert.equal(ctx.matchesEntitySearch({tags},'((mode and conditioning) or (mode and fan))'),true);
+  }
+  for (const tags of [['conditioning'],['fan'],['mode'],['conditioning','fan']]) {
+    assert.equal(ctx.matchesEntitySearch({tags},query),false);
+  }
+  assert.equal(ctx.matchesEntitySearch({tags:['mode','fan']},'MODE AND ((conditioning OR fan))'),true);
+  for (const query of ['mode and (fan','mode and ()','mode (fan)','mode and fan)','and mode']) {
+    assert.equal(ctx.parseEntityTagSearch(query),null,query);
+  }
+  assert.equal(ctx.parseEntityTagSearch('ccuRef==@id'),null);
+});
+
+test('tag search supports NOT for tags and parenthesized groups', () => {
+  const query = '(version and writable and not diag)';
+  assert.equal(ctx.matchesEntitySearch({tags:['version','writable']},query),true);
+  for (const tags of [['version','writable','diag'],['version'],['writable'],[]]) {
+    assert.equal(ctx.matchesEntitySearch({tags},query),false);
+  }
+  assert.equal(ctx.matchesEntitySearch({tags:['version','writable']},'version and not (diag or fan)'),true);
+  assert.equal(ctx.matchesEntitySearch({tags:['version','fan']},'version and not (diag or fan)'),false);
+  assert.equal(ctx.matchesEntitySearch({tags:['diag']},'not not diag'),true);
+  assert.equal(ctx.matchesEntitySearch({tags:[]},'NOT diag'),true);
+  for (const query of ['version not diag','not','not ()','version and not']) {
+    assert.equal(ctx.parseEntityTagSearch(query),null);
+  }
+});
+
+test('bare reference keys require populated fields, not text mentioning the key', () => {
+  assert.equal(ctx.matchesEntitySearch({roomRef:'@room'},'roomRef'),true);
+  assert.equal(ctx.matchesEntitySearch({raw:{roomRef:'@room'}},'ROOMREF'),true);
+  for (const roomRef of [undefined,null,'','null']) {
+    assert.equal(ctx.matchesEntitySearch({roomRef,_searchText:'roomRef'},'roomRef'),false);
+  }
+  assert.equal(ctx.matchesEntitySearch({tags:['point'],roomRef:'@room'},'point and roomRef'),true);
+  assert.equal(ctx.matchesEntitySearch({tags:['point']},'point and roomRef'),false);
+  assert.equal(ctx.matchesEntitySearch({raw:{bacnetId:0}},'bacnetId'),true);
+  const shared = fs.readFileSync(path.join(__dirname,'..','scripts','ccu_entity_search.js'),'utf8').trim();
+  assert.ok(script.replace(/\r\n/g,'\n').includes(shared.replace(/\r\n/g,'\n')));
+});
+
+test('mixed presence and field criteria exclude SYSTEM without including missing references', () => {
+  for (const query of ['roomRef and roomRef!=SYSTEM','(roomRef and roomRef!=@SYSTEM)',
+    'roomRef and roomRef!="SYSTEM"','point and (roomRef and not roomRef==SYSTEM)']) {
+    assert.equal(ctx.matchesEntitySearch({tags:['point'],roomRef:'@room-id'},query),true,query);
+    for (const roomRef of ['SYSTEM','@SYSTEM','s:@SYSTEM','',null,undefined]) {
+      assert.equal(ctx.matchesEntitySearch({tags:['point'],roomRef},query),false,`${query}: ${roomRef}`);
+    }
+  }
+  assert.equal(ctx.matchesEntitySearch({tags:['point'],roomRef:'@room-id'},'point and roomRef==@room-id'),true);
+  assert.equal(ctx.matchesEntitySearch({tags:['point'],roomRef:'@room-id'},'point and roomRef==@other'),false);
+  assert.equal(ctx.matchesEntitySearch({tags:['point'],raw:{dis:'Room A'}},'point and dis=="Room A"'),true);
+});
+
+test('reference labels use full keys and bare searches do not match reference key substrings', () => {
+  const keys = ['siteRef','organizationRef','ccuRef','gatewayRef','floorRef','roomRef','equipRef','deviceRef','pointRef'];
+  const entity = Object.fromEntries(keys.map(key => [key,'@parent-id']));
+  const markup = ctx.renderParentReferences(entity);
+  for (const key of keys) {
+    assert.ok(markup.includes(`>${key}:</span>`),key);
+    const needle = key.slice(0,-3);
+    const record = {[key]:'@parent-id',_searchText:`point ${key} @parent-id`};
+    if (needle !== 'point') assert.equal(ctx.matchesEntitySearch(record,needle),false,key);
+    assert.equal(ctx.matchesEntitySearch(record,key),true,key);
+    assert.equal(ctx.matchesEntitySearch(record,`${key}==@parent-id`),true,key);
+  }
+  assert.equal(ctx.matchesEntitySearch({equipRef:'@parent-id',_searchText:'equip equipRef @parent-id'},'equip'),true);
+  assert.equal(ctx.matchesEntitySearch({equipRef:'@parent-id',_searchText:'point equipRef @parent-id'},'!=equip'),true);
+  assert.equal(ctx.matchesEntitySearch({equipRef:'@parent-id',_searchText:'point equipRef @parent-id'},'parent-id'),true);
+  assert.equal(ctx.matchesEntitySearch({equipRef:'@parent-id',tags:['point']},'point and equip'),false);
+});
+test('Renatus enum values show their index and corresponding label without changing source values', () => {
+  const entity = {raw:{enum:'s:Off,Occupied,Energy saving'}};
+  assert.equal(ctx.formatEntityEnumValue(entity,0),'0 (Off)');
+  assert.equal(ctx.formatEntityEnumValue(entity,'1'),'1 (Occupied)');
+  assert.equal(ctx.formatEntityEnumValue(entity,'n:2'),'2 (Energy saving)');
+  assert.equal(ctx.formatEntityEnumValue(entity,'"1"'),'1 (Occupied)');
+  const sparse = {raw:{enum:'None=0,Current TX=42,Discharge Air Temperature=14,Auto=105'}};
+  assert.equal(ctx.formatEntityEnumValue(sparse,14),'14 (Discharge Air Temperature)');
+  assert.equal(ctx.formatEntityEnumValue(sparse,42),'42 (Current TX)');
+  assert.equal(ctx.formatEntityEnumValue(sparse,105),'105 (Auto)');
+  assert.equal(ctx.formatEntityEnumValue(sparse,2),'2');
+  assert.equal(ctx.formatEntityEnumValue({raw:{enum:'s:Heating=2,Cooling=0'}},0),'0 (Cooling)');
+  assert.equal(ctx.formatEntityEnumValue({raw:{enum:['Off','On']}},1),'1 (On)');
+  assert.equal(ctx.formatEntityEnumValue({raw:{enum:{0:'Off',3:'Auto'}}},3),'3 (Auto)');
+  assert.equal(ctx.formatEntityEnumValue({raw:{allowedValues:[{index:5,value:'Auto'}]}},5),'5 (Auto)');
+  for (const value of [8,-1,1.5,'not numeric',null,undefined]) {
+    assert.equal(ctx.formatEntityEnumValue(entity,value),value == null ? '' : String(value));
+  }
+  assert.equal(ctx.formatEntityEnumValue({raw:{}},1),'1');
+  assert.equal(ctx.formatEntityEnumValue({raw:{enum:'Off,,Auto'}},1),'1');
+  assert.equal(entity.raw.enum,'s:Off,Occupied,Energy saving');
+});
 
 test('reboot durations are formatted in milliseconds across summary, table and details', () => {
   const parsed = ctx.parseRebootData([

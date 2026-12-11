@@ -1584,6 +1584,7 @@ body.light-theme .stack-trace-box {
           <a href="./timezone_comparison.html" class="suite-nav-link"><span aria-hidden="true">🌐</span> TZ Comparison</a>
           <a href="./pi_loop_simulator.html" class="suite-nav-link"><span aria-hidden="true">🎛️</span> PI Loop Simulator</a>
           <a href="./json_data_explorer.html" class="suite-nav-link"><span aria-hidden="true">🔎</span> JSON Data Explorer</a>
+          <a href="./ccu_logs_comparison.html" class="suite-nav-link"><span aria-hidden="true">🔀</span> CCU Logs Comparison</a>
         </div>
       </details>
       <span class="suite-nav-current"><span class="suite-nav-next" aria-hidden="true">▶️</span><a href="./remote_ccu_logs_analyzer.html" class="suite-nav-link active" aria-current="page"><span aria-hidden="true">🧠</span> Remote CCU Logs Analyzer</a></span>
@@ -3303,7 +3304,7 @@ function parseCcuInfoData(rawInput, fileName = '') {
     const raw = b.lines.join('\n').trim();
     app.sizeRaw = raw;
     if (/no such file/i.test(raw)) {
-      app.size = 'Not installed / Missing';
+      app.size = 'Storage path not found';
       app.sizeExists = false;
       const pathM = raw.match(/du:\s*([^:]+):/i);
       if (pathM) app.sizePath = pathM[1].trim();
@@ -6024,7 +6025,7 @@ function parseEntityData(rawInput, fileName = '') {
   };
 
   // Step 4: Normalize Entities across the 8 Categories & 3 Point Types
-  const isMarker = val => val === true || val === 'm:' || val === 'M' || val === 'marker' || val === 'true' || val === 1 || val === '' || (typeof val === 'object' && val !== null && (val._kind === 'marker' || Object.keys(val).length === 0));
+  const isMarker = isEntityMarkerValue;
 
   const hasMarker = (obj, name, tags) => {
     if (!obj) return false;
@@ -6068,18 +6069,7 @@ function parseEntityData(rawInput, fileName = '') {
     }
     let dis = cleanHaystack(String(rawDis || id));
 
-    let markers = [];
-    if (Array.isArray(dataObj._markers) && dataObj._markers.length > 0) {
-      markers = [...dataObj._markers];
-    } else if (Array.isArray(dataObj.tags) && dataObj.tags.length > 0) {
-      markers = dataObj.tags.map(t => String(t).trim());
-    } else {
-      for (const [k, v] of Object.entries(dataObj)) {
-        if (!k.startsWith('_') && isMarker(v)) {
-          if (!markers.includes(k)) markers.push(k);
-        }
-      }
-    }
+    const markers = entitySearchTags(dataObj);
     const tags = markers;
 
     // Safely extract string type / category / entityType / kind representation
@@ -6247,13 +6237,15 @@ function parseEntityData(rawInput, fileName = '') {
     const range = parseVacationRange(dataObj.range);
 
     const sRef = cleanHaystack(dataObj.siteRef || dataObj.site_ref || '');
+    const oRef = cleanHaystack(dataObj.organizationRef || dataObj.organization_ref || '');
     const fRef = cleanHaystack(dataObj.floorRef || dataObj.floor_ref || '');
     const rRef = cleanHaystack(dataObj.roomRef || dataObj.room_ref || dataObj.zoneRef || '');
     const eRef = cleanHaystack(dataObj.equipRef || dataObj.equip_ref || '');
     const dRef = cleanHaystack(dataObj.deviceRef || dataObj.device_ref || dataObj.devRef || '');
     const gRef = cleanHaystack(dataObj.gatewayRef || dataObj.gateway_ref || dataObj.gwRef || '');
     const cRef = cleanHaystack(dataObj.ccuRef || dataObj.ccu_ref || '');
-    const refsSearchText = [sRef, fRef, rRef, eRef, dRef, gRef, cRef].filter(Boolean).join(' ');
+    const pRef = cleanHaystack(dataObj.pointRef || dataObj.point_ref || '');
+    const refsSearchText = [sRef, oRef, fRef, rRef, eRef, dRef, gRef, cRef, pRef].filter(Boolean).join(' ');
     const daysSearchText = Array.isArray(days) ? days.map(d => OCCUPANCY_DAY_NAMES[Math.floor(d.day)] || '').join(' ') : '';
     const rangeSearchText = range ? `${range.stdt || ''} ${range.etdt || ''}` : '';
     const searchText = (id + ' ' + dis + ' ' + category + ' ' + categoryTitle + ' ' + markers.join(' ') + ' ' + (dataObj.unit || '') + ' ' + refsSearchText + ' ' + daysSearchText + ' ' + rangeSearchText + ' ' + (dataObj.bacnetId ?? '') + ' ' + (dataObj.bacnetType ?? '')).toLowerCase();
@@ -6280,12 +6272,14 @@ function parseEntityData(rawInput, fileName = '') {
       days,
       range,
       siteRef: sRef,
+      organizationRef: oRef,
       floorRef: fRef,
       roomRef: rRef,
       equipRef: eRef,
       deviceRef: dRef,
       gatewayRef: gRef,
       ccuRef: cRef,
+      pointRef: pRef,
       markers,
       tags: markers,
       _searchText: searchText,
@@ -6301,6 +6295,19 @@ function parseEntityData(rawInput, fileName = '') {
     entries[ent.id] = ent.raw;
   });
 
+  return {
+    fileName: fileName || 'Renatus_Entity_Writable.json',
+    rawText,
+    entities: normalizedEntities,
+    writablePoints: normalizedEntities.filter(e => e.category === 'point' && e.isWritable),
+    writableArraysMap,
+    totalEntities: normalizedEntities.length,
+    summary: summarizeEntityRecords(normalizedEntities, fileName, canonicalWritableIds.size),
+    entries
+  };
+}
+
+function summarizeEntityRecords(normalizedEntities, fileName, writableArraysCount) {
   const sitesCount = normalizedEntities.filter(e => e.category === 'site').length;
   const ccusCount = normalizedEntities.filter(e => e.category === 'ccu').length;
   const buildingOccupancyCount = normalizedEntities.filter(e => e.category === 'buildingOccupancy').length;
@@ -6355,7 +6362,7 @@ function parseEntityData(rawInput, fileName = '') {
     hisOnlyCount,
     telemetryPointsCount,
     hisInterpolateCounts,
-    writableArraysCount: canonicalWritableIds.size,
+    writableArraysCount,
     linkedWritableArraysCount: writablePoints.filter(p => !p.isOrphanWritable && p.hasWritableArray).length,
     orphanWritableCount: writablePoints.filter(p => p.isOrphanWritable).length,
     writableEntitiesWithoutArrayCount: writablePoints.filter(p => !p.isOrphanWritable && !p.hasWritableArray).length,
@@ -6375,16 +6382,7 @@ function parseEntityData(rawInput, fileName = '') {
     }
   };
 
-  return {
-    fileName: fileName || 'Renatus_Entity_Writable.json',
-    rawText,
-    entities: normalizedEntities,
-    writablePoints,
-    writableArraysMap,
-    totalEntities: normalizedEntities.length,
-    summary,
-    entries
-  };
+  return summary;
 }
 
 // Reboot Data Cache Parser
@@ -7710,8 +7708,8 @@ function renderCcuAppCard(app, isHidden) {
         <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
           <!-- Status badge -->
           ${!isHidden ? `
-            <span class="badge ${app.isRunning ? 'badge-success' : (app.sizeExists ? 'badge-neutral' : 'badge-danger')}" style="font-weight: 700;">
-              ${app.isRunning ? `🟢 RUNNING (${app.pids.length > 1 ? app.pids.length + ' PIDs: ' + app.pids.join(', ') : 'PID ' + app.pids[0]})` : (app.sizeExists ? '⚪ STOPPED' : '⚠️ NOT INSTALLED')}
+            <span class="badge ${app.isRunning ? 'badge-success' : 'badge-neutral'}" style="font-weight: 700;">
+              ${app.isRunning ? `🟢 RUNNING (${app.pids.length > 1 ? app.pids.length + ' PIDs: ' + app.pids.join(', ') : 'PID ' + app.pids[0]})` : (app.sizeExists ? '⚪ STOPPED' : '⚪ STATUS UNKNOWN')}
             </span>
             <span class="badge ${app.sizeExists ? 'badge-info' : 'badge-neutral'}" style="font-weight: 700;">
               💾 ${escapeHtml(app.size)}
@@ -9851,12 +9849,16 @@ function copyEntityId(rawId, el) {
 
   const handleSuccess = () => {
     if (el) {
-      el.style.transition = 'color 0.2s ease';
-      const origColor = el.style.color;
-      el.style.color = 'var(--accent-green)';
-      setTimeout(() => {
-        if (el) el.style.color = origColor;
-      }, 1200);
+      if (el.tagName === 'BUTTON') {
+        const original = el.innerHTML;
+        el.innerHTML = '<span style="color: var(--accent-green); font-weight: 700;">&#10003;</span>';
+        setTimeout(() => { el.innerHTML = original; }, 1500);
+      } else {
+        el.style.transition = 'color 0.2s ease';
+        const origColor = el.style.color;
+        el.style.color = 'var(--accent-green)';
+        setTimeout(() => { el.style.color = origColor; }, 1200);
+      }
     }
     showToast(`Copied ${textToCopy}`, 'success', 'Entities', true);
   };
@@ -9870,10 +9872,9 @@ function copyEntityId(rawId, el) {
   }
 }
 
-// Copy Parent Reference helper with two query forms: (key==\"value\" or key==@value)
+// pointRef copies also find the referenced entity by ID.
 function copyParentReference(key, rawVal, btnEl) {
-  const cleanVal = String(rawVal || '').replace(/^@+/, '').trim();
-  const textToCopy = `(${key}==\\"${cleanVal}\\" or ${key}==@${cleanVal})`;
+  const textToCopy = buildEntityReferenceQuery(key, rawVal);
 
   const handleSuccess = () => {
     if (btnEl) {
@@ -9900,13 +9901,15 @@ function renderParentReferences(ent) {
   if (!ent) return '<span style="color: var(--text-muted);">-</span>';
 
   const refDefs = [
-    { label: 'site', key: 'siteRef', val: ent.siteRef || ent.raw?.siteRef || ent.raw?.site_ref },
-    { label: 'floor', key: 'floorRef', val: ent.floorRef || ent.raw?.floorRef || ent.raw?.floor_ref },
-    { label: 'room', key: 'roomRef', val: ent.roomRef || ent.raw?.roomRef || ent.raw?.room_ref || ent.raw?.zoneRef },
-    { label: 'equip', key: 'equipRef', val: ent.equipRef || ent.raw?.equipRef || ent.raw?.equip_ref },
-    { label: 'device', key: 'deviceRef', val: ent.deviceRef || ent.raw?.deviceRef || ent.raw?.device_ref || ent.raw?.devRef },
-    { label: 'gateway', key: 'gatewayRef', val: ent.gatewayRef || ent.raw?.gatewayRef || ent.raw?.gateway_ref || ent.raw?.gwRef },
-    { label: 'ccu', key: 'ccuRef', val: ent.ccuRef || ent.raw?.ccuRef || ent.raw?.ccu_ref }
+    { key: 'siteRef', val: ent.siteRef || ent.raw?.siteRef || ent.raw?.site_ref },
+    { key: 'organizationRef', val: ent.organizationRef || ent.raw?.organizationRef || ent.raw?.organization_ref },
+    { key: 'ccuRef', val: ent.ccuRef || ent.raw?.ccuRef || ent.raw?.ccu_ref },
+    { key: 'gatewayRef', val: ent.gatewayRef || ent.raw?.gatewayRef || ent.raw?.gateway_ref || ent.raw?.gwRef },
+    { key: 'floorRef', val: ent.floorRef || ent.raw?.floorRef || ent.raw?.floor_ref },
+    { key: 'roomRef', val: ent.roomRef || ent.raw?.roomRef || ent.raw?.room_ref || ent.raw?.zoneRef },
+    { key: 'equipRef', val: ent.equipRef || ent.raw?.equipRef || ent.raw?.equip_ref },
+    { key: 'deviceRef', val: ent.deviceRef || ent.raw?.deviceRef || ent.raw?.device_ref || ent.raw?.devRef },
+    { key: 'pointRef', val: ent.pointRef || ent.raw?.pointRef || ent.raw?.point_ref }
   ];
 
   const activeRefs = refDefs.filter(r => r.val && String(r.val).trim() !== '' && String(r.val) !== 'null' && String(r.val) !== 'undefined');
@@ -9921,12 +9924,12 @@ function renderParentReferences(ent) {
         const rawVal = String(r.val).trim();
         const displayVal = rawVal.startsWith('@') ? rawVal : (rawVal === 'SYSTEM' ? rawVal : '@' + rawVal);
         const cleanVal = rawVal.replace(/^@+/, '');
-        const copyExpr = `(${r.key}==\\&quot;${escapeHtml(cleanVal)}\\&quot; or ${r.key}==@${escapeHtml(cleanVal)})`;
+        const copyExpr = escapeHtml(buildEntityReferenceQuery(r.key, cleanVal));
         const jsCleanVal = cleanVal.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         return `
-          <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-family: var(--font-mono); font-size: 11px; background: var(--bg-card); padding: 2px 6px; border-radius: var(--radius-sm); border: 1px solid var(--border-color); line-height: 1.35;">
-            <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${escapeHtml(r.label)}: ${escapeHtml(displayVal)}">
-              <span style="color: var(--text-muted); font-weight: 600;">${escapeHtml(r.label)}:</span> <span style="color: var(--accent-primary); font-weight: 500;">${escapeHtml(displayVal)}</span>
+          <div data-entity-reference="${r.key}" style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-family: var(--font-mono); font-size: 11px; background: var(--bg-card); padding: 2px 6px; border-radius: var(--radius-sm); border: 1px solid var(--border-color); line-height: 1.35;">
+            <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${escapeHtml(r.key)}: ${escapeHtml(displayVal)}">
+              <span style="color: var(--text-muted); font-weight: 600;">${escapeHtml(r.key)}:</span> <span data-entity-reference-value style="color: var(--accent-primary); font-weight: 500;">${escapeHtml(displayVal)}</span>
             </span>
             <button class="btn btn-outline btn-sm copy-ref-btn" onclick="copyParentReference('${r.key}', '${escapeHtml(jsCleanVal)}', this)" title="Copy ${copyExpr}" style="padding: 1px 5px; font-size: 10px; height: 18px; line-height: 1; border-radius: 3px; flex-shrink: 0; margin-left: 4px;">
               <span>📋</span>
@@ -10093,6 +10096,7 @@ function renderEntityPane(paneEl, secData) {
       ${currentView === 'entities' ? renderSubViewAllEntities(p, s) : (currentView === 'points' ? renderSubViewPoints(p, s) : renderSubViewWritableArrays(p, s))}
     </div>
   `;
+  highlightEntitySearch(paneEl,currentView);
 }
 
 function switchEntitySubView(view) {
@@ -10103,6 +10107,33 @@ function switchEntitySubView(view) {
     renderEntityPane(pane, sec);
   }
 }
+
+const entityComparisonRenderer = {
+  render(pane, parsed, reset = true) {
+    currentParsedDoc = {sections:{Renatus_Entity:{parsed}}};
+    if (reset) resetEntityPaginationState();
+    renderEntityPane(pane, {parsed});
+  },
+  summarize: summarizeEntityRecords,
+  formatValue: formatEntityEnumValue,
+  enumEntries: parseEntityEnumEntries,
+  normalizeSearch: normalizeEntitySearchQuery,
+  referenceQuery: buildEntityReferenceQuery,
+  matchesSearch: matchesEntitySearch,
+  highlightSearch: highlightEntitySearch,
+  inspect: inspectEntityRaw,
+  priority: openPriorityArrayModal,
+  viewData() {
+    const view = currentEntitySubView || 'entities';
+    return {view, records:entityPaginationState[view].filtered || []};
+  },
+  actions: {
+    switchEntitySubView, changeEntityPage, changeEntityPageSize, onEntitySearchInput, filterEntityGrid,
+    changePointsPage, changePointsPageSize, onPointsSearchInput, filterPointsByClassification, filterPointsGrid,
+    changeWritablePage, changeWritablePageSize, onWritableSearchInput, filterWritableGrid,
+    onWritableHeaderFilterInput, toggleWritableSort, resetWritableColumnFilters, togglePriorityArrayRawView
+  }
+};
 
 // ============================================================================
 // Renatus Entities & Writable Arrays Pagination & Filter State
@@ -10342,6 +10373,39 @@ function renderPaginationBar(prefix, currentPage, pageSize, totalItems, allTotal
 // ============================================================================
 // Sub-View 1: All Entities Directory
 // ============================================================================
+function parseEntityEnumEntries(definition) {
+  if (definition === null || definition === undefined) return new Map();
+  const clean = value => String(value).replace(/^s:/, '').replace(/^"(.*)"$/, '$1').trim();
+  const items = typeof definition === 'string' ? clean(definition).split(',') :
+    Array.isArray(definition) ? definition :
+    typeof definition === 'object' ? Object.entries(definition).map(([index,value]) => ({index,value})) : null;
+  if (!items) return null;
+  const entries = new Map();
+  for (const [position,item] of items.entries()) {
+    const text = item && typeof item === 'object' ? null : clean(item);
+    const explicit = text?.match(/^(.*)=\s*(-?\d+)\s*$/);
+    const rawIndex = text === null ? item.index : explicit ? explicit[2] : position;
+    if (rawIndex === undefined || rawIndex === null || !/^-?\d+$/.test(String(rawIndex))) return null;
+    const index = Number(rawIndex);
+    const label = text === null ? item.dis ?? item.value ?? item.name : explicit ? explicit[1].trim() : text;
+    if (entries.has(index) || label === undefined || label === null) return null;
+    entries.set(index,clean(label));
+  }
+  return entries;
+}
+
+function formatEntityEnumValue(entity, value) {
+  const text = value === null || value === undefined ? '' : String(value);
+  const raw = entity.raw || entity;
+  const definition = raw.enum ?? raw.valueEnum ?? raw.allowedValues ?? raw.valueConstraint?.allowedValues;
+  const clean = input => String(input).replace(/^s:/, '').replace(/^"(.*)"$/, '$1').trim();
+  const numeric = text.replace(/^n:/, '').replace(/^"(.*)"$/, '$1').trim();
+  if (!/^\d+(?:\.0+)?$/.test(numeric)) return text;
+  const index = Number(numeric);
+  const label = parseEntityEnumEntries(definition)?.get(index);
+  return label === undefined || label === null || clean(label) === '' ? text : `${index} (${clean(label)})`;
+}
+
 function renderEntityTableRow(ent, siteTz) {
   const catKey = ent.category === 'equip' ? (`equip_${ent.equipType || 'system'}`) : ent.category;
 
@@ -10361,10 +10425,10 @@ function renderEntityTableRow(ent, siteTz) {
   const jsCleanEntId = cleanEntId.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
   // Tags column: all markers (keys without colon :)
-  const markerTags = (ent.markers && ent.markers.length > 0) ? ent.markers : ent.tags;
+  const markerTags = entitySearchTags(ent);
   const tagsHtml = (markerTags && markerTags.length > 0)
     ? `<div style="display: flex; gap: 4px; flex-wrap: wrap; max-width: 320px;">
-        ${markerTags.map(t => `<span class="badge badge-neutral" style="font-size: 10px; padding: 1.5px 5px;">${escapeHtml(t)}</span>`).join('')}
+        ${markerTags.map(t => `<span data-entity-tag="${escapeHtml(t)}" class="badge badge-neutral" style="font-size: 10px; padding: 1.5px 5px;">${escapeHtml(t)}</span>`).join('')}
        </div>`
     : `<span style="color: var(--text-muted);">-</span>`;
 
@@ -10396,15 +10460,15 @@ function renderEntityTableRow(ent, siteTz) {
       const ts = act.lastModifiedTime || ent.lastModifiedDateTime || ent.raw?.lastModifiedDateTime || ent.raw?.lastModifiedTime;
       const timeStr = formatSiteTime(ts, entTz);
       const timeDisplay = (timeStr && timeStr !== '-') ? ` @${escapeHtml(timeStr)}` : '';
-      valHtml = `<span style="font-family: var(--font-mono); font-size: 11.5px; font-weight: 600; color: var(--accent-orange); white-space: nowrap;">Lvl ${act.level} &gt; ${escapeHtml(String(act.value))}${timeDisplay}</span>`;
+      valHtml = `<span style="font-family: var(--font-mono); font-size: 11.5px; font-weight: 600; color: var(--accent-orange); white-space: nowrap;">Lvl ${act.level} &gt; ${escapeHtml(formatEntityEnumValue(ent, act.value))}${timeDisplay}</span>`;
     } else if (ent.curVal !== null && ent.curVal !== undefined) {
-      valHtml = `<span style="font-family: var(--font-mono); font-size: 11.5px; font-weight: 600; color: var(--text-primary);">${escapeHtml(String(ent.curVal))}</span>`;
+      valHtml = `<span style="font-family: var(--font-mono); font-size: 11.5px; font-weight: 600; color: var(--text-primary);">${escapeHtml(formatEntityEnumValue(ent, ent.curVal))}</span>`;
     }
   } else if (ent.curVal !== null && ent.curVal !== undefined) {
     if (typeof ent.curVal === 'boolean') {
       valHtml = `<span class="badge ${ent.curVal ? 'badge-success' : 'badge-neutral'}">${ent.curVal ? 'true' : 'false'}</span>`;
     } else {
-      valHtml = `<span style="font-family: var(--font-mono); font-size: 11.5px; font-weight: 600; color: var(--text-primary);">${escapeHtml(String(ent.curVal))}</span>`;
+      valHtml = `<span style="font-family: var(--font-mono); font-size: 11.5px; font-weight: 600; color: var(--text-primary);">${escapeHtml(formatEntityEnumValue(ent, ent.curVal))}</span>`;
     }
   }
 
@@ -10413,7 +10477,7 @@ function renderEntityTableRow(ent, siteTz) {
     ? `<span style="font-family: var(--font-mono); font-weight: 600; color: var(--accent-teal);">${escapeHtml(ent.unit)}</span>`
     : `<span style="color: var(--text-muted);">-</span>`;
 
-  const refsSearchText = [ent.siteRef, ent.floorRef, ent.roomRef, ent.equipRef, ent.deviceRef, ent.gatewayRef, ent.ccuRef].filter(Boolean).join(' ');
+  const refsSearchText = [ent.siteRef, ent.organizationRef, ent.floorRef, ent.roomRef, ent.equipRef, ent.deviceRef, ent.gatewayRef, ent.ccuRef, ent.pointRef].filter(Boolean).join(' ');
   const daysSearchText = Array.isArray(ent.days) ? ent.days.map(d => OCCUPANCY_DAY_NAMES[Math.floor(d.day)] || '').join(' ') : '';
   const searchStr = ent._searchText || (ent.id + ' ' + ent.dis + ' ' + ent.category + ' ' + (ent.categoryTitle || '') + ' ' + (markerTags || []).join(' ') + ' ' + (ent.unit || '') + ' ' + refsSearchText + ' ' + daysSearchText).toLowerCase();
 
@@ -10424,9 +10488,12 @@ function renderEntityTableRow(ent, siteTz) {
           <span class="badge ${badgeClass}" style="font-weight: 600; font-size: 11px; padding: 2px 7px;">
             <span>${ent.icon}</span> ${escapeHtml(ent.categoryTitle || ent.category)}
           </span>
+          <div style="display: flex; align-items: center; gap: 6px; width: 100%;">
           <span style="font-family: var(--font-mono); font-size: 11px; color: var(--accent-purple); word-break: break-all; cursor: pointer; line-height: 1.3;" onclick="copyEntityId('${escapeHtml(jsCleanEntId)}', this)" title="Click to copy (id==\\&quot;${escapeHtml(cleanEntId)}\\&quot; or id==@${escapeHtml(cleanEntId)})">
             ${escapeHtml(ent.id)}
           </span>
+          <button type="button" class="btn btn-outline btn-sm copy-entity-id-btn" onclick="copyEntityId('${escapeHtml(jsCleanEntId)}', this)" aria-label="Copy entity ID ${escapeHtml(cleanEntId)}" title="Copy entity ID" style="padding: 1px 5px; font-size: 10px; height: 18px; line-height: 1; border-radius: 3px; flex-shrink: 0;">&#128203;</button>
+          </div>
         </div>
       </td>
       <td style="padding: 10px 14px; vertical-align: top;">
@@ -10437,8 +10504,10 @@ function renderEntityTableRow(ent, siteTz) {
       <td style="padding: 10px 14px; vertical-align: top;">
         ${tagsHtml}
       </td>
-      <td style="padding: 10px 14px; vertical-align: top;">
-        ${valHtml}
+      <td class="entity-current-value" style="padding: 10px 14px; vertical-align: top; width: 220px; min-width: 200px; max-width: 260px;">
+        <div style="max-width: 232px; white-space: normal; overflow-wrap: anywhere;">
+          ${valHtml.replace(/white-space: nowrap/g, 'white-space: normal; overflow-wrap: anywhere')}
+        </div>
       </td>
       <td style="padding: 10px 14px; vertical-align: top; text-align: center;">
         ${unitHtml}
@@ -10462,9 +10531,210 @@ function renderEntityTableRow(ent, siteTz) {
   `;
 }
 
+function buildEntityReferenceQuery(key, rawValue) {
+  const value = String(rawValue || '').replace(/^@+/, '').trim();
+  const reference = `(${key}==\\"${value}\\" or ${key}==@${value})`;
+  return key === 'pointRef' ? `(${reference} or (id==\\"${value}\\" or id==@${value}))` : reference;
+}
+
+function normalizeEntitySearchQuery(value) {
+  const text = String(value || '').trim().toLowerCase();
+  const expression = text.replace(/\\"/g,'"');
+  const copied = expression.match(/^\(?\s*(\w+)\s*==\s*(?:"([^"]+)"|@([^\s)]+))\s*(?:or\s+\1\s*==\s*(?:"[^"]+"|@[^\s)]+))?\s*\)?$/);
+  return (copied ? copied[2] || copied[3] : text.replace(/^"(.*)"$/,'$1')).replace(/^@+/,'');
+}
+
+function isEntityMarkerValue(value) {
+  return value === true || value === 'm:' || value === 'M' || value === 'marker' || value === 'true' ||
+    value === 1 || value === '' || (typeof value === 'object' && value !== null &&
+      (value._kind === 'marker' || Object.keys(value).length === 0));
+}
+
+function entitySearchTags(entity) {
+  const raw = entity.raw || entity;
+  const tags = [entity.markers,entity.tags,entity._markers,raw.markers,raw.tags,raw._markers]
+    .filter(Array.isArray).flat().map(tag => String(tag).trim()).filter(Boolean);
+  for (const [key,value] of Object.entries(raw)) {
+    if (!key.startsWith('_') && !/ref$/i.test(key) && isEntityMarkerValue(value)) tags.push(key);
+  }
+  return [...new Set(tags)];
+}
+
+function parseEntityTagSearch(query) {
+  const text = String(query || '').trim().toLowerCase();
+  const tokens = text.match(/\w+\s*(?:==|!=)\s*(?:"[^"]*"|@?[^()\s]+)|[\w-]+|[()]/g) || [];
+  if (tokens.join('').replace(/\s/g,'') !== text.replace(/\s/g,'') || !tokens.some(token => ['and','or','not'].includes(token))) return null;
+  const output = [], operators = [];
+  let needsOperand = true;
+  const precedence = {or:1,and:2,not:3};
+  for (const token of tokens) {
+    if (token === '(') {
+      if (!needsOperand) return null;
+      operators.push(token);
+    } else if (token === ')') {
+      if (needsOperand) return null;
+      while (operators.length && operators[operators.length - 1] !== '(') output.push(operators.pop());
+      if (operators.pop() !== '(') return null;
+    } else if (token === 'not') {
+      if (!needsOperand) return null;
+      operators.push(token);
+    } else if (token === 'and' || token === 'or') {
+      if (needsOperand) return null;
+      while (operators.length && precedence[operators[operators.length - 1]] >= precedence[token]) output.push(operators.pop());
+      operators.push(token);
+      needsOperand = true;
+    } else {
+      if (!needsOperand) return null;
+      output.push(token);
+      needsOperand = false;
+    }
+  }
+  if (needsOperand || operators.includes('(')) return null;
+  while (operators.length) output.push(operators.pop());
+  return output;
+}
+
+function entitySearchField(entity, key) {
+  const name = key.toLowerCase();
+  for (const source of [entity,entity.raw || {}]) {
+    const actualKey = Object.keys(source).find(field => field.toLowerCase() === name);
+    if (actualKey !== undefined) {
+      const value = source[actualKey];
+      if (value !== undefined && value !== null && value !== '' && value !== 'null' && value !== 'undefined') return {present:true,value};
+    }
+  }
+  return {present:false,value:undefined};
+}
+
+function matchesEntitySearch(entity, query, searchText) {
+  const text = String(query || '').trim().replace(/\\"/g,'"');
+  const expression = text.replace(/^\((.*)\)$/s,'$1').trim();
+  const tagExpression = parseEntityTagSearch(text);
+  if (tagExpression) {
+    const tags = new Set(entitySearchTags(entity).map(tag => tag.toLowerCase()));
+    const values = [];
+    const normalize = value => String(value ?? '').trim().replace(/^[rs]:/,'').replace(/^@+/,'').toLowerCase();
+    for (const token of tagExpression) {
+      if (token === 'not') values.push(!values.pop());
+      else if (token === 'and' || token === 'or') {
+        const right = values.pop(), left = values.pop();
+        values.push(token === 'and' ? left && right : left || right);
+      } else {
+        const comparison = token.match(/^(\w+)\s*(==|!=)\s*(?:"([^"]*)"|@?(.+))$/);
+        if (comparison) {
+          const actual = entitySearchField(entity,comparison[1]);
+          const matches = actual.present && normalize(actual.value) === normalize(comparison[3] ?? comparison[4]);
+          values.push(comparison[2] === '!=' ? !matches : matches);
+        } else values.push(tags.has(token) || entitySearchField(entity,token).present);
+      }
+    }
+    return values[0];
+  }
+  const clausePattern = /(\w+)\s*(==|!=)\s*(?:"([^"]*)"|@?([^\s()]+))/gy;
+  const clauses = [];
+  let position = 0;
+  while (position < expression.length) {
+    clausePattern.lastIndex = position;
+    const match = clausePattern.exec(expression);
+    if (!match) break;
+    clauses.push({key:match[1],operator:match[2],value:match[3] ?? match[4]});
+    position = clausePattern.lastIndex;
+    if (position === expression.length) break;
+    const separator = expression.slice(position).match(/^\s+or\s+/i);
+    if (!separator) break;
+    position += separator[0].length;
+  }
+  const normalize = value => String(value ?? '').trim().replace(/^[rs]:/,'').replace(/^@+/,'').toLowerCase();
+  if (clauses.length && position === expression.length) {
+    return clauses.some(({key,operator,value}) => {
+      const actual = entitySearchField(entity,key);
+      const matches = actual.present && normalize(actual.value) === normalize(value);
+      return operator === '!=' ? !matches : matches;
+    });
+  }
+  const prefix = text.match(/^(==|!=)\s*(.*)$/s);
+  const needle = normalizeEntitySearchQuery(prefix ? prefix[2] : text);
+  const field = entitySearchField(entity,needle);
+  const haystack = searchText ?? entity._searchText ?? [entity.id,entity.dis,entity.category,entity.pointCategory].filter(Boolean).join(' ');
+  const matches = /^\w+ref$/i.test(needle) ? field.present :
+    field.present || [String(haystack),...entitySearchTags(entity)].join(' ').toLowerCase().replace(/\b\w+ref\b/g,'').includes(needle);
+  return prefix?.[1] === '!=' ? !matches : matches;
+}
+
+function highlightEntitySearch(root, view, additionalQuery = '') {
+  if (!root?.querySelectorAll) return;
+  root.querySelectorAll('[data-search-highlight]').forEach(element => {
+    element.style.removeProperty('background-color');
+    element.style.removeProperty('box-shadow');
+    element.removeAttribute('data-search-highlight');
+  });
+  root.querySelectorAll('[data-matched-tags]').forEach(element => element.remove());
+  const queries = [entityPaginationState[view]?.search || '',additionalQuery].filter(query => query.trim());
+  const paint = element => {
+    element.dataset.searchHighlight = 'true';
+    element.style.backgroundColor = 'rgba(250, 204, 21, 0.24)';
+    element.style.boxShadow = 'inset 0 0 0 1px rgba(250, 204, 21, 0.6)';
+  };
+  for (const query of queries) {
+    const tagQuery = parseEntityTagSearch(query);
+    const bareTag = normalizeEntitySearchQuery(query);
+    const tags = tagQuery ? [...new Set(tagQuery.filter(token => !['and','or','not'].includes(token) && !/[=!]=/.test(token)))] :
+      (/^[\w-]+$/.test(bareTag) && !bareTag.endsWith('ref') ? [bareTag] : []);
+    const fields = [...query.matchAll(/(\w+)\s*(?:==|!=)/g)].map(match => match[1]);
+    fields.push(...tags.filter(tag => tag.endsWith('ref')));
+    const bareReference = query.trim().match(/^\w+Ref$/i);
+    if (bareReference) fields.push(bareReference[0]);
+    const badgeKeys = [...new Set([...tags,...fields].map(key => key.toLowerCase()))].filter(key => !key.endsWith('ref') && key !== 'id');
+    for (const row of root.querySelectorAll('.entity-item-row,.point-item-row,.writable-item-row')) {
+      row.querySelectorAll('[data-entity-reference]').forEach(element => {
+        if (fields.some(field => field.toLowerCase() === element.dataset.entityReference.toLowerCase())) paint(element);
+      });
+      if (badgeKeys.length) {
+        const id = row.querySelector('[onclick^="copyEntityId"]')?.textContent.trim() ||
+          row.cells[0]?.textContent.match(/@[^\s]+/)?.[0];
+        const entity = currentParsedDoc?.sections?.Renatus_Entity?.parsed?.entities.find(entity => entity.id === id);
+        const markers = new Set(entity ? entitySearchTags(entity).map(tag => tag.toLowerCase()) : []);
+        const matched = badgeKeys.filter(tag => markers.has(tag) || (entity && entitySearchField(entity,tag).present));
+        const badges = [...row.querySelectorAll('[data-entity-tag]')].filter(element => matched.includes(element.dataset.entityTag.toLowerCase()) && !element.closest('[hidden]'));
+        badges.forEach(paint);
+        const missing = matched.filter(tag => !badges.some(badge => badge.dataset.entityTag.toLowerCase() === tag));
+        if (missing.length && row.cells[1]) {
+          const ribbon = document.createElement('div');
+          ribbon.dataset.matchedTags = 'true';
+          for (const tag of missing) {
+            const badge = document.createElement('span');
+            badge.className = 'badge badge-neutral';
+            badge.dataset.entityTag = tag;
+            const field = entitySearchField(entity,tag);
+            badge.textContent = !markers.has(tag) && field.present ? `${tag}: ${String(field.value)}` : tag;
+            badge.style.margin = '4px 4px 0 0';
+            paint(badge);
+            ribbon.appendChild(badge);
+          }
+          row.cells[1].appendChild(ribbon);
+        }
+      }
+      if (!tagQuery && fields.length) {
+        row.querySelectorAll('[data-entity-reference]').forEach(element => {
+          if (fields.some(field => field.toLowerCase() === element.dataset.entityReference.toLowerCase())) paint(element);
+        });
+        if (fields.includes('id')) paint(row.cells[0]);
+      } else if (!tagQuery) {
+        const needle = normalizeEntitySearchQuery(query.replace(/^(?:==|!=)\s*/,''));
+        if (needle) row.querySelectorAll('[data-entity-tag],[data-entity-reference],.ccu-compare-entry').forEach(element => {
+          if (element.closest('[hidden]')) return;
+          const text = element.hasAttribute('data-entity-reference') ?
+            element.querySelector('[data-entity-reference-value]')?.textContent || '' : element.textContent;
+          if (text.toLowerCase().replace(/\b\w+ref\b/g,'').includes(needle)) paint(element);
+        });
+      }
+    }
+  }
+}
+
 function getFilteredEntities(p) {
   const st = entityPaginationState.entities;
-  const q = (st.search || '').trim().toLowerCase();
+  const q = st.search || '';
   const catFilter = st.category || 'ALL';
 
   return (p.entities || []).filter(ent => {
@@ -10478,7 +10748,7 @@ function getFilteredEntities(p) {
     if (!matchCat) return false;
     if (!q) return true;
 
-    return ent._searchText ? ent._searchText.includes(q) : (ent.id + ' ' + ent.dis + ' ' + ent.category).toLowerCase().includes(q);
+    return matchesEntitySearch(ent,q);
   });
 }
 
@@ -10514,6 +10784,7 @@ function renderEntityTableRowsAndPagination(p) {
   if (btmBar) btmBar.innerHTML = barHtml;
 
   const countEl = document.getElementById('entityShowingCount');
+  highlightEntitySearch(tbody,'entities');
   if (countEl) {
     countEl.textContent = `Showing ${pageItems.length > 0 ? (startIdx + 1) + '-' + (startIdx + pageItems.length) : '0'} of ${st.filtered.length} entities`;
   }
@@ -10641,13 +10912,13 @@ function renderSubViewAllEntities(p, s) {
   `;
 }
 
-function inspectEntityRaw(entId) {
+function inspectEntityRaw(entId, showModal = openModal) {
   const sec = currentParsedDoc ? currentParsedDoc.sections['Renatus_Entity'] : null;
   if (!sec || !sec.parsed) return;
   const ent = sec.parsed.entities.find(e => e.id === entId);
   if (!ent) return;
   const rawContent = ent.rawLine || (typeof ent.raw === 'string' ? ent.raw : JSON.stringify(ent.raw || ent, null, 2));
-  openModal('Entity: ' + (ent.dis || ent.id), '<pre style="max-height: 480px; overflow: auto; font-family: var(--font-mono); font-size: 12px; white-space: pre-wrap; word-break: break-all; background: var(--bg-card); padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">' + escapeHtml(rawContent) + '</pre>');
+  showModal('Entity: ' + (ent.dis || ent.id), '<pre style="max-height: 480px; overflow: auto; font-family: var(--font-mono); font-size: 12px; white-space: pre-wrap; word-break: break-all; background: var(--bg-card); padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">' + escapeHtml(rawContent) + '</pre>');
 }
 
 // ============================================================================
@@ -10683,7 +10954,7 @@ function renderPointsTableRow(pt) {
         <div>
           <div style="display: flex; align-items: center; gap: 6px;">
             <span class="badge ${isOverride ? 'badge-success' : (active.isDefault ? 'badge-neutral' : 'badge-info')}" style="font-weight: 700; font-family: var(--font-mono);">
-              L${active.level}: ${active.value} ${escapeHtml(pt.unit || '')}
+              L${active.level}: ${escapeHtml(formatEntityEnumValue(pt, active.value))} ${escapeHtml(pt.unit || '')}
             </span>
             <span style="font-size: 11px; color: var(--text-secondary);">(${escapeHtml(active.name)})</span>
           </div>
@@ -10697,7 +10968,7 @@ function renderPointsTableRow(pt) {
     }
   }
 
-  const ptRefsText = [pt.equipRef, pt.roomRef, pt.siteRef, pt.floorRef, pt.deviceRef].filter(Boolean).join(' ');
+  const ptRefsText = [pt.equipRef, pt.roomRef, pt.siteRef, pt.organizationRef, pt.floorRef, pt.deviceRef, pt.gatewayRef, pt.ccuRef, pt.pointRef].filter(Boolean).join(' ');
   const cleanPtId = String(pt.id || '').replace(/^@+/, '').trim();
   const jsCleanPtId = cleanPtId.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
   const searchStr = pt._searchText || (pt.id + ' ' + pt.dis + ' ' + pt.pointCategory + ' ' + (pt.hisInterpolate || '') + ' ' + ptRefsText).toLowerCase();
@@ -10716,7 +10987,7 @@ function renderPointsTableRow(pt) {
         ${renderParentReferences(pt)}
       </td>
       <td style="padding: 10px 14px; font-family: var(--font-mono); font-weight: 700; color: var(--accent-teal);">
-        ${pt.curVal !== null && pt.curVal !== undefined ? `${pt.curVal} ${escapeHtml(pt.unit || '')}` : '<span style="color: var(--text-muted); font-weight: normal;">-</span>'}
+        ${pt.curVal !== null && pt.curVal !== undefined ? `${escapeHtml(formatEntityEnumValue(pt, pt.curVal))} ${escapeHtml(pt.unit || '')}` : '<span style="color: var(--text-muted); font-weight: normal;">-</span>'}
       </td>
       <td style="padding: 10px 14px;">${activeLvlHtml}</td>
       <td style="padding: 10px 14px; text-align: center;">
@@ -10732,7 +11003,7 @@ function renderPointsTableRow(pt) {
 
 function getFilteredPoints(p) {
   const st = entityPaginationState.points;
-  const q = (st.search || '').trim().toLowerCase();
+  const q = st.search || '';
   const classFilter = st.classification || 'ALL';
   const interpFilter = st.interp || 'ALL';
   const points = (p.entities || []).filter(e => e.category === 'point');
@@ -10743,7 +11014,7 @@ function getFilteredPoints(p) {
     if (!matchClass || !matchInterp) return false;
     if (!q) return true;
 
-    return pt._searchText ? pt._searchText.includes(q) : (pt.id + ' ' + pt.dis + ' ' + pt.pointCategory).toLowerCase().includes(q);
+    return matchesEntitySearch(pt,q);
   });
 }
 
@@ -10776,6 +11047,7 @@ function renderPointsTableRowsAndPagination(p) {
   if (btmBar) btmBar.innerHTML = barHtml;
 
   const countEl = document.getElementById('pointsShowingCount');
+  highlightEntitySearch(tbody,'points');
   if (countEl) {
     countEl.textContent = `Showing ${pageItems.length > 0 ? (startIdx + 1) + '-' + (startIdx + pageItems.length) : '0'} of ${st.filtered.length} points`;
   }
@@ -10943,7 +11215,7 @@ function renderWritableTableRow(wp) {
         ${wp.isOrphanWritable ? ' <span class="badge badge-warning" style="font-size: 9.5px; margin-left: 4px;" title="Present in WritableArrays without a matching HayStackEntity">Orphan WA</span>' : (!wp.hasWritableArray ? ' <span class="badge badge-neutral" style="font-size: 9.5px; margin-left: 4px;" title="Writable HayStackEntity has no WritableArray entry">No WA</span>' : '')}
       </td>
       <td style="padding: 10px 14px; font-family: var(--font-mono); font-weight: 700; color: ${hasActive ? 'var(--accent-teal)' : 'var(--text-muted)'};">
-        ${hasActive ? `${active.value} ${escapeHtml(wp.unit || '')}` : '<span style="color: var(--text-muted); font-weight: normal;">null</span>'}
+        ${hasActive ? `${escapeHtml(formatEntityEnumValue(wp, active.value))} ${escapeHtml(wp.unit || '')}` : '<span style="color: var(--text-muted); font-weight: normal;">null</span>'}
       </td>
       <td style="padding: 10px 14px;">
         ${hasActive ? `
@@ -10964,8 +11236,8 @@ function renderWritableTableRow(wp) {
       <td style="padding: 10px 14px;">
         <div style="display: flex; gap: 4px; flex-wrap: wrap;">
           ${setLevels.map(l => `
-            <span class="badge ${l.level === active.level ? 'badge-success' : 'badge-neutral'}" style="font-size: 10px; padding: 1px 5px;" title="${escapeHtml(l.name)}: ${l.value} by ${escapeHtml(l.who)}">
-              L${l.level}: ${l.value}
+            <span class="badge ${l.level === active.level ? 'badge-success' : 'badge-neutral'}" style="font-size: 10px; padding: 1px 5px;" title="${escapeHtml(l.name)}: ${escapeHtml(formatEntityEnumValue(wp, l.value))} by ${escapeHtml(l.who)}">
+              L${l.level}: ${escapeHtml(formatEntityEnumValue(wp, l.value))}
             </span>
           `).join('')}
         </div>
@@ -11010,7 +11282,7 @@ function matchesWinningValQuery(activeVal, hasActive, expr) {
 
 function getFilteredWritablePoints(p) {
   const st = entityPaginationState.writable;
-  const q = (st.search || '').trim().toLowerCase();
+  const q = st.search || '';
   const stFilter = st.status || 'ALL';
   const winFilter = st.winningValFilter || 'ALL';
   const winText = (st.winningValText || '').trim();
@@ -11072,7 +11344,7 @@ function getFilteredWritablePoints(p) {
     }
 
     if (!q) return true;
-    return wp._searchText ? wp._searchText.includes(q) : (wp.id + ' ' + wp.dis + ' ' + (active?.who || '')).toLowerCase().includes(q);
+    return matchesEntitySearch(wp,q);
   });
 
 function parseWritableTimestampMs(rawTs) {
@@ -11202,6 +11474,7 @@ function renderWritableTableRowsAndPagination(p) {
   if (btmBar) btmBar.innerHTML = barHtml;
 
   const countEl = document.getElementById('writableShowingCount');
+  highlightEntitySearch(tbody,'writable');
   if (countEl) {
     countEl.textContent = `${pageItems.length > 0 ? (startIdx + 1) + '-' + (startIdx + pageItems.length) : '0'} of ${st.filtered.length}`;
   }
@@ -11462,7 +11735,7 @@ function renderSubViewWritableArrays(p, s) {
 }
 
 // Interactive 17-Level Priority Array Modal
-function openPriorityArrayModal(pointId) {
+function openPriorityArrayModal(pointId, showModal = openModal) {
   const sec = currentParsedDoc ? currentParsedDoc.sections['Renatus_Entity'] : null;
   if (!sec || !sec.parsed) return;
   const ent = sec.parsed.entities.find(e => e.id === pointId);
@@ -11497,7 +11770,7 @@ function openPriorityArrayModal(pointId) {
         <div style="text-align: right;">
           <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">Current Winning Active Value</div>
           <div style="font-size: 22px; font-weight: 800; color: ${active.level ? 'var(--accent-teal)' : 'var(--text-muted)'}; font-family: var(--font-mono);">
-            ${active.level ? `${active.value} ${escapeHtml(ent.unit || '')}` : 'Relinquished (null)'}
+            ${active.level ? `${escapeHtml(formatEntityEnumValue(ent, active.value))} ${escapeHtml(ent.unit || '')}` : 'Relinquished (null)'}
           </div>
           <div style="font-size: 11.5px; color: var(--text-secondary); margin-top: 2px;">
             ${active.level ? `Active at <strong>Level ${active.level}</strong> (${escapeHtml(active.name)})` : 'No active commanded override'}
@@ -11543,7 +11816,7 @@ function openPriorityArrayModal(pointId) {
                   ${isWinning ? '<span class="badge badge-success" style="font-weight: 700;">⭐ WINNING</span>' : (hasVal ? '<span class="badge badge-info" style="font-size: 10px;">Set</span>' : '<span style="color: var(--text-muted); font-size: 11px;">-</span>')}
                 </td>
                 <td style="padding: 9px 12px; font-family: var(--font-mono); font-weight: ${hasVal ? '700' : 'normal'}; color: ${isWinning ? 'var(--accent-teal)' : (hasVal ? 'var(--text-primary)' : 'var(--text-muted)')};">
-                  ${hasVal ? `${lvl.value} ${escapeHtml(ent.unit || '')}` : '<span style="color: var(--text-muted); font-style: italic;">null</span>'}
+                  ${hasVal ? `${escapeHtml(formatEntityEnumValue(ent, lvl.value))} ${escapeHtml(ent.unit || '')}` : '<span style="color: var(--text-muted); font-style: italic;">null</span>'}
                 </td>
                 <td style="padding: 9px 12px; font-size: 11.5px; color: ${hasVal ? 'var(--text-primary)' : 'var(--text-muted)'};">
                   ${escapeHtml(lvl.who || '-')}
@@ -11596,7 +11869,7 @@ function openPriorityArrayModal(pointId) {
     </div>
   `;
 
-  openModal(`Priority Array: ${escapeHtml(ent.dis)}`, modalHtml);
+  showModal(`Priority Array: ${escapeHtml(ent.dis)}`, modalHtml);
 }
 
 function togglePriorityArrayRawView() {
@@ -12019,7 +12292,7 @@ function makeUniqueSheetNames(sheets) {
   });
 }
 
-function buildWorksheetXml(headers, rows) {
+function buildWorksheetXml(headers, rows, cellStyles) {
   const colWidths = headers.map((h, i) => {
     let maxLineLen = String(h).length;
     for (const row of rows) {
@@ -12068,7 +12341,7 @@ function buildWorksheetXml(headers, rows) {
     const ht = Math.max(22, maxWrappedLines * 16 + 8);
     sheetDataXml += `<row r="${rNum}" ht="${ht}" customHeight="1">`;
     row.forEach((val, cIdx) => {
-      const styleId = cIdx === 0 ? '1' : '0';
+      const styleId = ({ added: '3', removed: '4', modified: '5' })[cellStyles?.[rIdx]?.[cIdx]] || (cIdx === 0 ? '1' : '0');
       sheetDataXml += `<c r="${colIndexToLetter(cIdx)}${rNum}" s="${styleId}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(String(val ?? ''))}</t></is></c>`;
     });
     sheetDataXml += '</row>';
@@ -12090,23 +12363,28 @@ function buildMultiSheetXlsxFile(sheets) {
     name: s.name,
     headers: s.headers,
     rows: s.rows,
+    cellStyles: s.cellStyles,
     sheetId: idx + 1,
     rId: `rId${idx + 1}`,
     fileName: `xl/worksheets/sheet${idx + 1}.xml`,
     target: `worksheets/sheet${idx + 1}.xml`
   }));
 
+  const hasStatusStyles = cleanSheets.some(s => s.cellStyles);
+  const statusFills = hasStatusStyles ? ['FFD1FAE5', 'FFFEE2E2', 'FFFEF3C7'].map(color => `<fill><patternFill patternType="solid"><fgColor rgb="${color}"/><bgColor indexed="64"/></patternFill></fill>`).join('') : '';
+  const statusFonts = hasStatusStyles ? ['FF065F46', 'FF991B1B', 'FF92400E'].map(color => `<font><sz val="11"/><name val="Segoe UI"/><color rgb="${color}"/></font>`).join('') : '';
+  const statusXfs = hasStatusStyles ? [3, 4, 5].map(id => `<xf numFmtId="0" fontId="${id - 1}" fillId="${id}" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>`).join('') : '';
   const stylesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-    '<fonts count="2"><font><sz val="11"/><name val="Segoe UI"/><color rgb="FF0F172A"/></font><font><b/><sz val="11"/><name val="Segoe UI"/><color rgb="FFFFFFFF"/></font></fonts>' +
-    '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1E3A8A"/></patternFill></fill></fills>' +
+    `<fonts count="${hasStatusStyles ? 5 : 2}"><font><sz val="11"/><name val="Segoe UI"/><color rgb="FF0F172A"/></font><font><b/><sz val="11"/><name val="Segoe UI"/><color rgb="FFFFFFFF"/></font>${statusFonts}</fonts>` +
+    `<fills count="${hasStatusStyles ? 6 : 3}"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1E3A8A"/></patternFill></fill>${statusFills}</fills>` +
     '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFCBD5E1"/></left><right style="thin"><color rgb="FFCBD5E1"/></right><top style="thin"><color rgb="FFCBD5E1"/></top><bottom style="thin"><color rgb="FFCBD5E1"/></bottom></border></borders>' +
     '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-    '<cellXfs count="3">' +
+    `<cellXfs count="${hasStatusStyles ? 6 : 3}">` +
     '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>' +
     '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top" wrapText="1"/></xf>' +
     '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
-    '</cellXfs></styleSheet>';
+    `${statusXfs}</cellXfs></styleSheet>`;
 
   const workbookXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
@@ -12140,7 +12418,7 @@ function buildMultiSheetXlsxFile(sheets) {
     { name: 'xl/styles.xml', content: stylesXml },
     ...cleanSheets.map(s => ({
       name: s.fileName,
-      content: buildWorksheetXml(s.headers, s.rows)
+      content: buildWorksheetXml(s.headers, s.rows, s.cellStyles)
     }))
   ];
 
@@ -12148,7 +12426,7 @@ function buildMultiSheetXlsxFile(sheets) {
 }
 
 // BACnet Configuration Renderer
-function renderBacnetConfigPane(paneEl, secData) {
+function renderBacnetConfigPane(paneEl, secData, renderObjects = true) {
   let b = null;
   if (secData.parsed && typeof secData.parsed === 'object' && (secData.parsed.device || secData.parsed.network || secData.parsed.zoneToVirtualDeviceMapping !== undefined)) {
     b = secData.parsed;
@@ -12183,7 +12461,7 @@ function renderBacnetConfigPane(paneEl, secData) {
 
   if (!b) {
     paneEl.innerHTML = `${renderBacnetObjectsPanel()}<div class="card card-body" style="text-align: center; color: var(--text-muted); padding: 40px;">No BACnet configuration detected in this section.</div>`;
-    renderBacnetObjects();
+    if (renderObjects) renderBacnetObjects();
     return;
   }
 
@@ -12376,7 +12654,7 @@ function renderBacnetConfigPane(paneEl, secData) {
       </div>
     </div>
   `;
-  renderBacnetObjects();
+  if (renderObjects) renderBacnetObjects();
 }
 
 // USB Device List Renderer
@@ -15591,6 +15869,16 @@ function setupEventListeners() {
 window.addEventListener('DOMContentLoaded', setupEventListeners);
 
 </script>
+<button id="pageScrollTop" type="button" hidden aria-label="Scroll to top" title="Scroll to top" style="position:fixed;right:24px;bottom:24px;z-index:1000;border:1px solid var(--accent-primary);border-radius:999px;padding:12px 18px;background:var(--accent-primary);color:#fff;font-weight:700;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.3);">Top &#8593;</button>
+<script>
+(() => {
+  const button = document.getElementById('pageScrollTop');
+  const update = () => { button.hidden = window.scrollY < 300; };
+  window.addEventListener('scroll', update, {passive:true});
+  button.addEventListener('click', () => window.scrollTo({top:0,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'}));
+  update();
+})();
+</script>
 <!-- TOOLKIT UPDATES: generated by scripts/build_toolkit_updates.js -->
 <script id="toolkit-updates-script">
 (() => {
@@ -15872,6 +16160,18 @@ function initializeToolkitUpdates(history, orderedToolTitles) {
   render();
 }
 initializeToolkitUpdates([
+  {
+    "id": "ccu-logs-comparison-20261211",
+    "timestamp": "2026-12-11T03:13:21+05:30",
+    "title": "CCU Logs Comparison",
+    "files": [
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Compare BACnet configuration and exposed objects from two CCU ZIP logs locally, using color-coded added, removed and modified values.",
+      "Match exposed objects by room, equipment and point names, report ambiguous names and missing sources, and filter comparison results."
+    ]
+  },
   {
     "id": "remote-ccu-bacnet-reboot-20261211",
     "timestamp": "2026-12-11T03:07:21+05:30",
@@ -16167,6 +16467,10 @@ initializeToolkitUpdates([
   [
     "json_data_explorer.html",
     "75F Toolkit - JSON Data Explorer"
+  ],
+  [
+    "ccu_logs_comparison.html",
+    "CCU Logs Comparison"
   ]
 ]);
 })();

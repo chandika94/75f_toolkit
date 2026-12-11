@@ -278,6 +278,18 @@ function initializeToolkitUpdates(history, orderedToolTitles) {
 }
 initializeToolkitUpdates([
   {
+    "id": "ccu-logs-comparison-20261211",
+    "timestamp": "2026-12-11T03:13:21+05:30",
+    "title": "CCU Logs Comparison",
+    "files": [
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Compare BACnet configuration and exposed objects from two CCU ZIP logs locally, using color-coded added, removed and modified values.",
+      "Match exposed objects by room, equipment and point names, report ambiguous names and missing sources, and filter comparison results."
+    ]
+  },
+  {
     "id": "remote-ccu-bacnet-reboot-20261211",
     "timestamp": "2026-12-11T03:07:21+05:30",
     "title": "Remote CCU BACnet and reboot analysis",
@@ -572,6 +584,10 @@ initializeToolkitUpdates([
   [
     "json_data_explorer.html",
     "75F Toolkit - JSON Data Explorer"
+  ],
+  [
+    "ccu_logs_comparison.html",
+    "CCU Logs Comparison"
   ]
 ]);
 })();

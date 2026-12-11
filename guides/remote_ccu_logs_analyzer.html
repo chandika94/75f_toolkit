@@ -26,6 +26,7 @@
           <a href="./timezone_comparison.html" class="suite-nav-link"><span aria-hidden="true">🌐</span> TZ Comparison</a>
           <a href="./pi_loop_simulator.html" class="suite-nav-link"><span aria-hidden="true">🎛️</span> PI Loop Simulator</a>
           <a href="./json_data_explorer.html" class="suite-nav-link"><span aria-hidden="true">🔎</span> JSON Data Explorer</a>
+          <a href="./ccu_logs_comparison.html" class="suite-nav-link"><span aria-hidden="true">🔀</span> CCU Logs Comparison</a>
         </div>
       </details>
       <span class="suite-nav-current"><span class="suite-nav-next" aria-hidden="true">▶️</span><a href="./remote_ccu_logs_analyzer.html" class="suite-nav-link active" aria-current="page"><span aria-hidden="true">🧠</span> Remote CCU Logs Analyzer</a></span>
@@ -136,7 +137,7 @@
               <tr><td><code>usb_events</code></td><td><strong>USB Events</strong></td></tr>
               <tr><td><code>Renatus_Messages</code></td><td><strong>Renatus Messages</strong></td></tr>
               <tr><td><code>EnergyAsA</code> or <code>eaas</code></td><td><strong>Energy (EaaS)</strong></td></tr>
-              <tr><td><code>entit</code>, <code>haystack</code>, <code>domain_model</code> or <code>writable_array</code></td><td><strong>Renatus Entities &amp; Writable Arrays</strong></td></tr>
+              <tr><td><code>entit</code>, <code>haystack</code>, <code>domain_model</code> or <code>writable_array</code></td><td><strong>Renatus Entities &amp; Writable Arrays</strong>. Searching <code>roomRef</code> selects entities with a populated room reference, also supported in <code>point and roomRef</code>. Search highlights matching tags and reference fields; matching tags appear beside the name in views without a Tags column. Nested tag expressions such as <code>mode and (conditioning or fan)</code> select mode points with either conditioning or fan tags. <code>(version and writable and not diag)</code> requires version and writable tags but excludes diag. Precedence is not, and, then or. A floating <strong>Top</strong> button appears when scrolling down to return to the top of the page.</td></tr>
             </tbody>
           </table>
         </div>
@@ -188,7 +189,7 @@
             <ul>
               <li><strong>Network Information</strong>: each interface shows <strong>UP</strong>/<strong>RUNNING</strong> or <strong>DOWN</strong>, plus its IP address, mask and MAC address. A large <strong>dropped</strong> or <strong>err</strong> count (highlighted) points to a cabling or network problem.</li>
               <li><strong>Memory Details &amp; System Performance</strong>: shows RAM % used, swap, and CPU load from vmstat. RAM that stays near full, together with heavy swap use, can explain slow screens or ANRs.</li>
-              <li><strong>Bundle Apps Status &amp; Size</strong>: shows whether each 75F app is <strong>RUNNING</strong> (with its PID) or <strong>NOT INSTALLED</strong>, along with its version and install or update time.</li>
+              <li><strong>Bundle Apps Status &amp; Size</strong>: shows app process status, storage size, version, and install or update time. <strong>Storage path not found</strong> means the checked path was missing; it does not establish whether the app is installed.</li>
             </ul>
           </li>
         </ol>
@@ -345,7 +346,7 @@
               <tr><td><strong>Dev Settings</strong></td><td>Developer switches such as Biskit Mode, Test Mode, Acknowledged Messaging and Cache Sync Frequency. Unexpected test settings on a live site are worth flagging.</td></tr>
               <tr><td><strong>Remote Status</strong></td><td>The state of the remote screen sharing service: NOT_AVAILABLE, REGISTERED, AVAILABLE, IN_PROGRESS, STOPPED or TIMEOUT.</td></tr>
               <tr><td><strong>Energy (EaaS)</strong></td><td>Energy-as-a-Service data from an <code>EnergyAsA…</code> file.</td></tr>
-              <tr><td><strong>Renatus Entities &amp; Writable Arrays</strong></td><td>Entity and writable array data from an entity, haystack or domain model file.</td></tr>
+              <tr><td><strong>Renatus Entities &amp; Writable Arrays</strong></td><td>Entity and writable array data from an entity, haystack or domain model file. Long current values wrap within the column instead of widening the table. All three search boxes accept plain IDs, IDs prefixed with <code>@</code>, and copied ID/reference expressions. Use <code>(diag and equip)</code> to select entities with both exact tags; tag expressions also support <code>or</code>, with <code>and</code> evaluated first. Use <code>ccuRef==@controller</code> for exact field matching or <code>ccuRef!="controller"</code> to exclude matching references; copied expressions joined with <code>or</code> are supported. A leading <code>==text</code> includes matching search text and <code>!=text</code> excludes it. Enum telemetry and priority values display as <code>indexNumber (enumValue)</code> in all three views and the 17-level inspector. Explicit <code>label=index</code> definitions match by index, including sparse or reordered lists; plain label lists use zero-based positions. Unmapped values remain unchanged.</td></tr>
               <tr><td><strong>BACnet_Config</strong>, <strong>USB Devices</strong>, <strong>OTA Cache</strong>, <strong>Sanity Report</strong>, <strong>Backfill Cache</strong></td><td>Specialised views of those preference sections.</td></tr>
               <tr><td>Any other section</td><td>A simple key/value table.</td></tr>
             </tbody>
