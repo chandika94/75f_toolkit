@@ -278,6 +278,113 @@ function initializeToolkitUpdates(history, orderedToolTitles) {
 }
 initializeToolkitUpdates([
   {
+    "id": "shared-toolkit-app-20261212",
+    "timestamp": "2026-12-12T18:40:00+05:30",
+    "title": "One installable toolkit app",
+    "files": [
+      "haystack_domain_points_decoder.html",
+      "haystack_domain_models_comparison.html",
+      "pcn_settings_decoder.html",
+      "recommended_versions.html",
+      "remote_ccu_logs_analyzer.html",
+      "smartnode_regular_update_decoder.html",
+      "timezone_comparison.html",
+      "pi_loop_simulator.html",
+      "json_data_explorer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Install the whole toolkit once and navigate between tools from the shared app; hide Install App across the suite after installation is detected.",
+      "The shared app opens Points Decoder initially. Existing separately installed tools remain separate and can be uninstalled before installing the shared app."
+    ]
+  },
+  {
+    "id": "tool-title-spacing-20261212",
+    "timestamp": "2026-12-12T18:35:00+05:30",
+    "title": "Consistent tool title sections",
+    "files": [
+      "json_data_explorer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Align the spacing, padding and title styling of JSON Data Explorer and CCU Logs Comparison with the other toolkit tools."
+    ]
+  },
+  {
+    "id": "navigation-install-controls-20261212",
+    "timestamp": "2026-12-12T18:30:08+05:30",
+    "title": "Consistent navigation and app installation",
+    "files": [
+      "haystack_domain_points_decoder.html",
+      "haystack_domain_models_comparison.html",
+      "pcn_settings_decoder.html",
+      "recommended_versions.html",
+      "remote_ccu_logs_analyzer.html",
+      "smartnode_regular_update_decoder.html",
+      "timezone_comparison.html",
+      "pi_loop_simulator.html",
+      "json_data_explorer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Keep Install App, User Guide, Release Notes and Theme in a consistent order across tools and guides, with wrapping on narrow screens.",
+      "Offer the browser installation prompt when available, or explain how to install and why installation may be unavailable."
+    ]
+  },
+  {
+    "id": "excel-header-colors-20261212",
+    "timestamp": "2026-12-12T18:19:04+05:30",
+    "title": "Consistent Excel export headers",
+    "files": [
+      "recommended_versions.html",
+      "timezone_comparison.html",
+      "pcn_settings_decoder.html",
+      "smartnode_regular_update_decoder.html",
+      "json_data_explorer.html"
+    ],
+    "changes": [
+      "Use the same dark blue header color across toolkit Excel exports, matching the Domain Models exports."
+    ]
+  },
+  {
+    "id": "recommended-excel-repair-20261212",
+    "timestamp": "2026-12-12T18:01:56+05:30",
+    "title": "Recommended Versions Excel export compatibility",
+    "files": [
+      "recommended_versions.html"
+    ],
+    "changes": [
+      "Repair malformed workbook styles and correct the relationship content type and worksheet metadata, while preserving whitespace and XML-safe text in exported cells.",
+      "Export numeric artifact sizes as numeric cells while keeping version strings and identifiers as text, without Excel's misleading number-stored-as-text warnings for those columns."
+    ]
+  },
+  {
+    "id": "recommended-bundle-notes-20261212",
+    "timestamp": "2026-12-12T15:48:30+05:30",
+    "title": "Release notes in recommended bundle comparison",
+    "files": [
+      "recommended_versions.html"
+    ],
+    "changes": [
+      "Compare sanitized release notes side by side using icons beside Bundle Name & Status, each bundle component, and each target in the version matrix. Artifact popups distinguish bundled components from standalone recommended artifacts.",
+      "Show explicit missing-note, missing-bundle and fetch-failure states while keeping the Notes / JSON detail action available."
+    ]
+  },
+  {
+    "id": "exact-renatus-search-20261212",
+    "timestamp": "2026-12-12T14:14:54+05:30",
+    "title": "Exact Renatus searches and local app launcher",
+    "files": [
+      "remote_ccu_logs_analyzer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Plain Renatus searches now match exact tag or populated field names in both analyzer and comparison, including their three subviews and filtered exports. Searching schedule no longer matches scheduleStatus or quoted display/domain names.",
+      "Search values explicitly with dis==\"full display name\", domainName==\"equipScheduleStatus\" or id==@entity-id. Boolean tag queries and copied reference expressions remain supported; explicit ==text and !=text retain indexed-text substring matching.",
+      "Double-click start_toolkit.bat on Windows to start Python 3, open the local toolkit and enable browser app installation. The launcher reuses a verified running toolkit server and reports missing Python or port conflicts."
+    ]
+  },
+  {
     "id": "ccu-logs-comparison-20261211",
     "timestamp": "2026-12-11T03:13:21+05:30",
     "title": "CCU Logs Comparison",
@@ -285,8 +392,12 @@ initializeToolkitUpdates([
       "ccu_logs_comparison.html"
     ],
     "changes": [
-      "Compare BACnet configuration and exposed objects from two CCU ZIP logs locally, using color-coded added, removed and modified values.",
-      "Match exposed objects by room, equipment and point names, report ambiguous names and missing sources, and filter comparison results."
+      "Compare two remote CCU ZIP archives locally using the embedded Remote CCU Logs Analyzer parser. A is the baseline and B the target, with color-coded added, removed, modified and unchanged records.",
+      "Comparison coverage includes 14 of the analyzer's 25 component screens: CCU System Info, CCU Preferences, USB Events, Renatus Messages, Renatus Entities & Writable Arrays, BACnet Config, Reboot Cycles, Predefined Alerts, Dev Settings, CCU Sequences, System Settings, Backfill Cache, Sanity Report and HyperStat Fan Mode. This is comparison coverage, not full UI or feature parity.",
+      "BACnet Config, Renatus Entities and CCU System Info reuse analyzer layouts for inline inspection with before/after highlights. System Info includes tablet, network, memory, bundle apps and grouped properties; filtered network, memory and app views use focused comparison layouts.",
+      "Match BACnet objects by room, equipment and point names; match entities and alerts by unique source IDs, and message, USB and reboot histories by source IDs or decoded timestamps. Inspect writable priority arrays level by level and keep ambiguous identities, missing sources and unsupported components explicit.",
+      "Switch between inline and difference-table views, filter by component, field, status and search, use shared Renatus reference/tag search syntax, inspect responsive record counts, and export the selected component and filtered results to Excel offline.",
+      "The remaining 11 analyzer screens are not yet compared: Energy (EaaS), Crash Dumps, ANR Watchdogs, USB Devices, OTA Cache, Sequence Cache, Bundle OTA, Remote Status, WebView Prefs, Replace Status and Replacing CCU Info."
     ]
   },
   {
@@ -587,7 +698,7 @@ initializeToolkitUpdates([
   ],
   [
     "ccu_logs_comparison.html",
-    "CCU Logs Comparison"
+    "75F Toolkit - CCU Logs Comparison"
   ]
 ]);
 })();

@@ -4,7 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { test } = require('node:test');
 
-const html = fs.readFileSync(path.join(__dirname, '..', 'pi_loop_simulator.html'), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, '..', 'tools', 'pi_loop_simulator.html'), 'utf8');
 const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m => m[1]);
 
 function loadSimulator() {
@@ -223,7 +223,7 @@ test('all 8 toolkit HTML files cross-link to pi_loop_simulator.html in suite-nav
     'pi_loop_simulator.html'
   ];
   for (const file of htmlFiles) {
-    const content = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+    const content = fs.readFileSync(path.join(__dirname, '..', 'tools', file), 'utf8');
     assert.ok(content.includes('./pi_loop_simulator.html'), `${file} missing suite-nav-bar link to pi_loop_simulator.html`);
     assert.ok(content.includes('suite-nav-bar'), `${file} missing suite-nav-bar`);
   }

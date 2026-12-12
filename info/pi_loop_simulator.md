@@ -1,6 +1,6 @@
 # 75F PI Loop Simulator
 
-Tool: [pi_loop_simulator.html](../pi_loop_simulator.html)
+Tool: [pi_loop_simulator.html](../tools/pi_loop_simulator.html)
 
 Interactive browser-based Proportional-Integral (PI) loop simulator and cross-repository parity analyzer covering the 75F control loop implementations across **CCU**, **CM4**, **Commonv1**, and **SmartNode**.
 

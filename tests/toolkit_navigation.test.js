@@ -43,7 +43,7 @@ test('tools and guides pin four screens and place the selected extra screen afte
 });
 
 test('every page uses its exact generated navigation and preserves it when rebuilt', () => {
-  for (const dir of ['', 'guides']) {
+  for (const dir of ['tools', 'guides']) {
     for (const name of fs.readdirSync(path.join(root, dir)).filter(name => name.endsWith('.html'))) {
       const html = fs.readFileSync(path.join(root, dir, name), 'utf8');
       assert.equal(updateNavigation(html, name, dir === 'guides'), html, path.join(dir, name));
@@ -56,6 +56,24 @@ test('every page uses its exact generated navigation and preserves it when rebui
       }
     }
   }
+});
+
+test('shared navigation spaces primary tools and overflow menu entries', () => {
+  const css = fs.readFileSync(path.join(root, 'scripts', 'toolkit_navigation.css'), 'utf8');
+  assert.match(css, /\.suite-nav-screens\s*\{[^}]*gap:\s*8px/);
+  assert.match(css, /\.suite-nav-more \.suite-nav-menu\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*gap:\s*4px/);
+  assert.match(css, /\.suite-nav-bar \.suite-install-btn\[hidden\]\s*\{\s*display:\s*none/);
+});
+
+test('JSON Explorer and CCU Comparison title cards match toolkit spacing and sizing', () => {
+  const json = fs.readFileSync(path.join(root, 'tools', 'json_data_explorer.html'), 'utf8');
+  const comparison = fs.readFileSync(path.join(root, 'tools', 'ccu_logs_comparison.html'), 'utf8');
+  assert.match(json, /\.container\s*\{[^}]*gap:\s*1\.15rem/);
+  assert.match(json, /\.intro\s*\{[^}]*padding:\s*12px 16px/);
+  assert.match(json, /\.intro p\s*\{[^}]*line-height:\s*1\.35;[^}]*margin:\s*2px 0 0/);
+  assert.match(comparison, /main\s*\{[^}]*margin:\s*1\.15rem auto 0/);
+  assert.match(comparison, /\.app-header\s*\{[^}]*padding:\s*12px 16px/);
+  assert.match(comparison, /\.app-header p\s*\{[^}]*line-height:\s*1\.35/);
 });
 
 test('overflow supports hover, touch toggle, keyboard dismissal and viewport-aware placement', () => {

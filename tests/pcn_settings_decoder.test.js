@@ -4,7 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { test } = require('node:test');
 
-const html = fs.readFileSync(path.join(__dirname, '..', 'pcn_settings_decoder.html'), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, '..', 'tools', 'pcn_settings_decoder.html'), 'utf8');
 const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)];
 const source = scripts.map(m => m[2]).find(s => s.includes('function decodeSinglePacket'));
 const runtimeSource = scripts.find(m => /\bid="sevenzip-wasm-runtime"/.test(m[1]))?.[2];
@@ -1479,8 +1479,8 @@ test('PCN server settings do not infer module or external-equipment type from sl
 test('decoder titles and all toolkit navigation links include PCN, CN and MSS', () => {
   assert.match(html, /<title>75F Toolkit - PCN, CN &amp; MSS Decoder<\/title>/);
   assert.match(html, /PCN - Protocol Converter Node; CN - Connect Node; MSS - MyStat Split/);
-  for (const file of fs.readdirSync(path.join(__dirname, '..')).filter(name => name.endsWith('.html'))) {
-    const content = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+  for (const file of fs.readdirSync(path.join(__dirname, '..', 'tools')).filter(name => name.endsWith('.html'))) {
+    const content = fs.readFileSync(path.join(__dirname, '..', 'tools', file), 'utf8');
     const link = content.match(/<a\b[^>]*href="\.\/pcn_settings_decoder\.html"[^>]*>[\s\S]*?<\/a>/)?.[0];
     if (link) assert.match(link, /PCN, CN &amp; MSS Decoder/, file);
     assert.doesNotMatch(content, /PCN &amp; Connect Modbus Decoder/, file);

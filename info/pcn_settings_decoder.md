@@ -1,6 +1,6 @@
 # PCN, CN & MSS Decoder
 
-Tool: [pcn_settings_decoder.html](../pcn_settings_decoder.html)
+Tool: [pcn_settings_decoder.html](../tools/pcn_settings_decoder.html)
 
 This page decodes CCU logs and single payloads for Protocol Converter Node (PCN, including its configured Connect Modules and external equipment), Connect Node (CN) Modbus traffic, and MyStat Split (MSS) soft-point integration using the shared PCN structures. It runs entirely in the browser.
 

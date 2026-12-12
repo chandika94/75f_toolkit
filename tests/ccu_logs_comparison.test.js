@@ -5,7 +5,7 @@ const vm = require('node:vm');
 const { test } = require('node:test');
 
 const root = path.join(__dirname, '..');
-const html = fs.readFileSync(path.join(root, 'ccu_logs_comparison.html'), 'utf8');
+const html = fs.readFileSync(path.join(root, 'tools', 'ccu_logs_comparison.html'), 'utf8');
 const app = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
   .map(match => match[1]).find(script => script.includes('function buildComparison('));
 assert.ok(app);
@@ -27,11 +27,25 @@ const analyzerParser = {
   bacnetRef: value => String(value || '').replace(/^[rs]:/, '').replace(/^@/, '').split(/\s+/)[0].toLowerCase()
 };
 const ctx = vm.createContext({ document, analyzerParser, localStorage: { getItem() {}, setItem() {} }, console });
-const analyzerHtml = fs.readFileSync(path.join(root,'remote_ccu_logs_analyzer.html'),'utf8');
+const analyzerHtml = fs.readFileSync(path.join(root,'tools','remote_ccu_logs_analyzer.html'),'utf8');
 const enumParserStart = analyzerHtml.indexOf('function parseEntityEnumEntries(');
 vm.runInContext(analyzerHtml.slice(enumParserStart,analyzerHtml.indexOf('\n}',enumParserStart) + 2),ctx);
 analyzerParser.entityComparisonRenderer = {enumEntries:ctx.parseEntityEnumEntries};
 vm.runInContext(app, ctx);
+
+test('release notes accurately describe analyzer screen coverage without claiming full parity', () => {
+  const supported = Array.from(vm.runInContext('Object.keys(componentSections)', ctx));
+  const match = analyzerHtml.match(/const SECTION_CONFIG = (\{[\s\S]*?\n\});/);
+  const config = vm.runInNewContext(`(${match[1]})`);
+  assert.equal(supported.length, 14);
+  assert.equal(Object.keys(config).length, 25);
+  assert.ok(supported.every(key => key in config));
+  const release = JSON.parse(fs.readFileSync(path.join(root, 'toolkit_updates.json'), 'utf8'))
+    .find(entry => entry.id === 'ccu-logs-comparison-20261211');
+  assert.match(release.changes.join(' '), /14 of the analyzer's 25 component screens/);
+  assert.match(release.changes.join(' '), /not full UI or feature parity/);
+  assert.match(html, /<title>75F Toolkit - CCU Logs Comparison<\/title>/);
+});
 
 test('ZIP loading decodes analyzer companion files into separate document sections', async () => {
   const entries = [

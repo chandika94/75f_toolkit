@@ -1,6 +1,6 @@
 # Timezone Comparison & UTC Offset Analyzer
 
-Tool: [timezone_comparison.html](../timezone_comparison.html)
+Tool: [timezone_comparison.html](../tools/timezone_comparison.html)
 
 This page compares two timezone lists and shows UTC offset details.
 

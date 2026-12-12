@@ -1,6 +1,6 @@
 # Recommended Versions & Artifact Explorer
 
-Tool: [recommended_versions.html](../recommended_versions.html)
+Tool: [recommended_versions.html](../tools/recommended_versions.html)
 
 This page shows recommended, available and beta software versions across 75F environments.
 
@@ -20,5 +20,17 @@ This page shows recommended, available and beta software versions across 75F env
   - Environment and status
   - Mismatches only, or newer available than recommended
   - Targets with artifacts only, or all targets
-- **Release notes**: shown with unsafe HTML removed.
+- **Release notes**: shown with unsafe HTML removed. The Recommended CCU Bundle
+  Comparison shows a release-notes icon beside **Bundle Name & Status** and each
+  bundle component name. The version matrix also has an icon beside every target.
+  Clicking an icon opens the selected bundle, bundled component, or standalone
+  recommended artifact notes for all three environments side by side in one popup
+  sized to 95% of the viewport width and height. Wide release-note tables scroll
+  horizontally within their environment panel rather than wrapping table cells.
+  Horizontal scrolling follows the same pixel offset in the other panels, clamped
+  to each panel's available range; panels without overflow remain stationary.
+  the three panels also scroll horizontally on narrow screens. Missing notes, missing recommended
+  bundles and fetch failures remain explicit; Notes / JSON still opens full details.
 - **Exports**: Matrix CSV, Bundles CSV, All Artifacts CSV, Excel (`.xlsx`) and JSON. A summary can be copied.
+  Excel stores numeric sizes as numbers while retaining versions, identifiers and timestamps as text.
+  Excel's number-stored-as-text warning is suppressed for the version and identifier columns.

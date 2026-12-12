@@ -4,18 +4,18 @@ Standalone HTML tools for analyzing 75F systems, decoding Haystack domain data, 
 
 ## Tools
 
-Each tool has a README in [info/](info/) that lists its supported features.
+Tool pages live in [tools/](tools/). Each tool has a README in [info/](info/) that lists its supported features.
 
-1. **[Haystack Domain Points Decoder](haystack_domain_points_decoder.html)** - Decode 75F Haystack Domain Model JSON profiles into searchable points, enums, BACnet IDs, tags, and conditional dependency rules. ([details](info/haystack_domain_points_decoder.md))
-2. **[Haystack Domain Models Comparison](haystack_domain_models_comparison.html)** - Run side-by-side delta comparisons of 75F Domain Model `.jar` archives and `.json` files with deep point, BACnet, and tag diffs plus Excel/CSV export. ([details](info/haystack_domain_models_comparison.md))
-3. **[Remote CCU Logs Analyzer](remote_ccu_logs_analyzer.html)** - Enterprise decoder for remote CCU SharedPreferences, alerts, ANR watchdogs, crash dumps, and reboot cycles. ([details](info/remote_ccu_logs_analyzer.md))
-4. **[SmartNode Regular Update Decoder](smartnode_regular_update_decoder.html)** - Interactive little-endian hex parser for `CmToCcuOverUsbSnRegularUpdateMessage_t` and `SnToCmOverAirSnRegularUpdateMessage_t` payloads. ([details](info/smartnode_regular_update_decoder.md))
-5. **[PCN, CN & MSS Decoder](pcn_settings_decoder.html)** - CCU log & payload decoder for Protocol Converter Node (PCN), Connect Node (CN) and MyStat Split (MSS). Supports shared PCN/MSS settings (`71→109`), Regular Update (`110`/`122`/`112`), Write Registers (`114`/`123`/`116`), and Diagnostics (`72→118`), plus all 13 Connect Node Modbus operations: sensor bus, universal inputs, relay/analog outputs, mapping configurations, diagnostics, sequence reads/writes, test, reboot and sequence error lines. Separates PCN and MSS message counts using logged device identities and explicit MyStat Split address markers, including late evidence; unidentified shared-format messages are listed separately. The standalone HTML accepts plain logs and browser-local streaming ZIP or `.7z` uploads without a server or additional files, including multiple nested logs, integrity checks and member-level source tracking. The uploaded filename remains visible after parsing. Keeps PCN-connected Modbus slaves separate from Connect Node traffic even when slave IDs overlap; logged `CONNECTNODE` records establish Connect Node addresses, while PCN server lists alone do not establish device type. Shows observed equipment models and source model versions, with association evidence and unlinked records kept explicit. Tracks sequence/firmware OTA, errors, reboots, app uptime and equipment deletion/re-pairing, with independent sequence-versus-diagnostic polling coverage. Includes request/response correlation, CRC-16 checks, register maps, charts, lifecycle filters and exports. ([details](info/pcn_settings_decoder.md))
-6. **[Timezone Comparison & UTC Offset Analyzer](timezone_comparison.html)** - Compare Baseline vs. Target timezone lists, resolve global city/state/country timezones, browse supported runtime IANA & regional catalogs, and inspect standard/DST UTC offsets, transition schedules, live local clocks, `time.now` references, and Excel/CSV exports. ([details](info/timezone_comparison.md))
-7. **[Recommended Versions & Artifact Explorer](recommended_versions.html)** - Decode bearer JWT claims and live expiry countdowns in local timezone, query `GET /artifact` (all 37 OpenAPI targets) and `GET /bundle` (CCU bundles with hydrated `ccuArtifact`, `cmArtifact`, `bacArtifact`, `homeArtifact`, and `remoteArtifact`) across **75F Prod**, **Carrier**, and **Airoverse**, compare `RECOMMENDED` / `AVAILABLE` / `LATEST_BETA` versions side-by-side, inspect sanitized release notes, export CSV/Excel/JSON reports, and optionally auto-extract portal `bearer_token` values via [token_bridge_extension/](token_bridge_extension/README.md) (download: [token_bridge_extension.zip](token_bridge_extension.zip)). ([details](info/recommended_versions.md))
-8. **[PI Loop Simulator](pi_loop_simulator.html)** - Interactive simulator and cross-repository parity analyzer for 75F PI control loops across **CCU** (`GenericPIController`, `ControlLoop`, `SystemPILoopController`), **CM4** (`picontrol_loop.c`), and **SmartNode / Commonv1** (`sn_profile_generic_pi.c`, `sn_profile_vav.c`, `sn_profile_dynamic_airflow_balancing.c`, `sn_profile_lighting_control.c`), featuring closed-loop plant simulation, open-loop waveforms, interactive stepping, CCU/node log replay, relay hysteresis, and side-by-side comparison. ([details](info/pi_loop_simulator.md))
-9. **[JSON Data Explorer](json_data_explorer.html)** - Browse large JSON datasets as paginated tables with nested-object columns, global and per-column filtering, sorting, and filtered Excel/CSV exports. ([details](info/json_data_explorer.md))
-10. **[CCU Logs Comparison](ccu_logs_comparison.html)** - Compare BACnet configuration and exposed objects across two remote CCU ZIP logs locally. ([details](info/ccu_logs_comparison.md))
+1. **[Haystack Domain Points Decoder](tools/haystack_domain_points_decoder.html)** - Decode 75F Haystack Domain Model JSON profiles into searchable points, enums, BACnet IDs, tags, and conditional dependency rules. ([details](info/haystack_domain_points_decoder.md))
+2. **[Haystack Domain Models Comparison](tools/haystack_domain_models_comparison.html)** - Run side-by-side delta comparisons of 75F Domain Model `.jar` archives and `.json` files with deep point, BACnet, and tag diffs plus Excel/CSV export. ([details](info/haystack_domain_models_comparison.md))
+3. **[Remote CCU Logs Analyzer](tools/remote_ccu_logs_analyzer.html)** - Enterprise decoder for remote CCU SharedPreferences, alerts, ANR watchdogs, crash dumps, and reboot cycles. ([details](info/remote_ccu_logs_analyzer.md))
+4. **[SmartNode Regular Update Decoder](tools/smartnode_regular_update_decoder.html)** - Interactive little-endian hex parser for `CmToCcuOverUsbSnRegularUpdateMessage_t` and `SnToCmOverAirSnRegularUpdateMessage_t` payloads. ([details](info/smartnode_regular_update_decoder.md))
+5. **[PCN, CN & MSS Decoder](tools/pcn_settings_decoder.html)** - CCU log & payload decoder for Protocol Converter Node (PCN), Connect Node (CN) and MyStat Split (MSS). Supports shared PCN/MSS settings (`71→109`), Regular Update (`110`/`122`/`112`), Write Registers (`114`/`123`/`116`), and Diagnostics (`72→118`), plus all 13 Connect Node Modbus operations: sensor bus, universal inputs, relay/analog outputs, mapping configurations, diagnostics, sequence reads/writes, test, reboot and sequence error lines. Separates PCN and MSS message counts using logged device identities and explicit MyStat Split address markers, including late evidence; unidentified shared-format messages are listed separately. The standalone HTML accepts plain logs and browser-local streaming ZIP or `.7z` uploads without a server or additional files, including multiple nested logs, integrity checks and member-level source tracking. The uploaded filename remains visible after parsing. Keeps PCN-connected Modbus slaves separate from Connect Node traffic even when slave IDs overlap; logged `CONNECTNODE` records establish Connect Node addresses, while PCN server lists alone do not establish device type. Shows observed equipment models and source model versions, with association evidence and unlinked records kept explicit. Tracks sequence/firmware OTA, errors, reboots, app uptime and equipment deletion/re-pairing, with independent sequence-versus-diagnostic polling coverage. Includes request/response correlation, CRC-16 checks, register maps, charts, lifecycle filters and exports. ([details](info/pcn_settings_decoder.md))
+6. **[Timezone Comparison & UTC Offset Analyzer](tools/timezone_comparison.html)** - Compare Baseline vs. Target timezone lists, resolve global city/state/country timezones, browse supported runtime IANA & regional catalogs, and inspect standard/DST UTC offsets, transition schedules, live local clocks, `time.now` references, and Excel/CSV exports. ([details](info/timezone_comparison.md))
+7. **[Recommended Versions & Artifact Explorer](tools/recommended_versions.html)** - Decode bearer JWT claims and live expiry countdowns in local timezone, query `GET /artifact` (all 37 OpenAPI targets) and `GET /bundle` (CCU bundles with hydrated `ccuArtifact`, `cmArtifact`, `bacArtifact`, `homeArtifact`, and `remoteArtifact`) across **75F Prod**, **Carrier**, and **Airoverse**, compare `RECOMMENDED` / `AVAILABLE` / `LATEST_BETA` versions side-by-side, inspect sanitized release notes, export CSV/Excel/JSON reports, and optionally auto-extract portal `bearer_token` values via [token_bridge_extension/](token_bridge_extension/README.md) (download: [token_bridge_extension.zip](token_bridge_extension.zip)). ([details](info/recommended_versions.md))
+8. **[PI Loop Simulator](tools/pi_loop_simulator.html)** - Interactive simulator and cross-repository parity analyzer for 75F PI control loops across **CCU** (`GenericPIController`, `ControlLoop`, `SystemPILoopController`), **CM4** (`picontrol_loop.c`), and **SmartNode / Commonv1** (`sn_profile_generic_pi.c`, `sn_profile_vav.c`, `sn_profile_dynamic_airflow_balancing.c`, `sn_profile_lighting_control.c`), featuring closed-loop plant simulation, open-loop waveforms, interactive stepping, CCU/node log replay, relay hysteresis, and side-by-side comparison. ([details](info/pi_loop_simulator.md))
+9. **[JSON Data Explorer](tools/json_data_explorer.html)** - Browse large JSON datasets as paginated tables with nested-object columns, global and per-column filtering, sorting, and filtered Excel/CSV exports. ([details](info/json_data_explorer.md))
+10. **[CCU Logs Comparison](tools/ccu_logs_comparison.html)** - Compare BACnet configuration and exposed objects across two remote CCU ZIP logs locally. ([details](info/ccu_logs_comparison.md))
 
 ## User Guides
 
@@ -39,10 +39,56 @@ complete, original-order menu. Menu entries are left-aligned.
 The right-aligned controls are **User Guide / Release Notes / Theme** in tools and
 **75F Tools / Release Notes / Theme** in guides. The contents sidebar stays below
 the navigation while scrolling.
-The guide link is relative (`./guides/<tool file>.html`), so it works when the
+The guide link is relative (`../guides/<tool file>.html`), so it works when the
 repository folder is opened from disk or deployed as a static site (for example
 Azure Static Web Apps). A single tool HTML shared on its own still works, but
-its guide link needs the `guides/` and `scripts/` folders alongside it.
+its guide link needs the repository layout: `tools/`, `guides/` and `scripts/`
+are sibling folders. Previously bookmarked root HTML URLs must be updated to
+`tools/<tool file>.html`.
+
+## Install as an App
+
+On Windows, double-click **[start_toolkit.bat](start_toolkit.bat)** to start
+Python 3 on `http://127.0.0.1:8000` and open CCU Logs Comparison. The launcher
+finishes after startup; keep the separate Python server window open while using
+the toolkit. To stop it, close that window or double-click the launcher again
+and confirm the stop prompt. Choose no to keep the existing server running and
+open the toolkit. The launcher reports port conflicts or missing Python 3 explicitly.
+It works regardless of the directory it is launched from.
+
+For production hosting, follow the **[Static Web Apps deployment guide](guides/deployment.md)**,
+including the dependency checklist, build order and Azure workflow example.
+
+All tools and guides share one installable 75F Toolkit app. The app opens the
+Points Decoder initially; use its navigation to reach the other tools.
+Deploy the **whole repository** over HTTPS, or serve it on localhost; opening an
+HTML file directly from disk still supports standalone tool use but cannot install
+a PWA. **Install App** opens the browser's install prompt when available and
+otherwise explains the browser-specific installation options. On iPhone/iPad, open the page in Safari and choose
+**Share > Add to Home Screen**. Installation availability depends on the browser.
+When the toolkit detects an installation, it hides the button across the suite.
+Detection uses browser install events and local storage; browsers without reliable
+installation/uninstallation detection may show a stale state until they offer the
+install prompt again or site storage is cleared. Previously installed individual
+tool apps remain separate; uninstall them and install the shared toolkit app.
+
+The shared service worker caches all tool pages, guides and local screenshot
+assets after the first successful online setup. Local analysis then works offline;
+live artifact/portal APIs still require connectivity. Uploaded logs, bearer tokens
+and API responses are never cached by the service worker. The extension popup
+remains an extension UI, not a separate installable web app.
+
+PWA sources and generated manifests/icons live in [pwa/](pwa/); the generated
+`sw.js` stays at the repository root so it can cover both tools and guides under
+any static-site subpath. After changing HTML, shared assets or PWA sources,
+regenerate release bundles first, then PWA assets, and include generated files:
+
+```powershell
+node scripts\build_toolkit_updates.js
+node scripts\build_pwa.js
+node scripts\build_toolkit_updates.js --check
+node scripts\build_pwa.js --check
+```
 
 ## Shared Release Notifications
 
@@ -58,12 +104,12 @@ hover over a timestamp for its original ISO value and offset.
 The history is maintained in [toolkit_updates.json](toolkit_updates.json), not
 inferred from file modification times or automatically recorded file edits.
 Historical entries use their Git commit timestamps, and every commit that changes
-a root HTML file must have a matching entry (its short hash as `id`) listing only
+a tool HTML file must have a matching entry (its short hash as `id`) listing only
 the pages whose content changed. Shared navigation-link updates are not tracked;
 the regression tests enforce both rules. The notification-label rename in
 `baa77f6` is intentionally omitted from the visible history. For each new release,
 add an entry with a unique, stable `id`, an ISO `timestamp` including its timezone
-(for example `2026-12-08T21:04:33+05:30`), a `title`, affected root HTML filenames
+(for example `2026-12-08T21:04:33+05:30`), a `title`, affected tool HTML filenames
 in `files`, and a nonempty `changes` list. Keep existing IDs stable so previously
 seen updates do not reappear as new.
 
@@ -79,7 +125,7 @@ node scripts\build_toolkit_updates.js --check
 ```
 
 The generator validates entries, updates tool and guide navigation, embeds the
-same window and history directly in all root toolkit HTML pages, and generates
+same window and history directly in all `tools/` HTML pages, and generates
 `guides/toolkit_updates.js` for the guides. Do not edit the generated blocks manually.
 Each HTML file still works on its own from disk, with no companion files,
 server or release-note network requests. A previously shared copy contains

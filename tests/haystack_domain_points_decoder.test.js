@@ -4,7 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { test } = require('node:test');
 
-const html = fs.readFileSync(path.join(__dirname, '..', 'haystack_domain_points_decoder.html'), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, '..', 'tools', 'haystack_domain_points_decoder.html'), 'utf8');
 
 function loadExporter(state) {
   const context = vm.createContext({ TextEncoder, Blob, appState: state });

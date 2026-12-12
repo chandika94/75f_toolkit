@@ -20,6 +20,7 @@
   box-sizing: border-box;
 }
 .suite-nav-bar * { box-sizing: border-box; }
+.suite-nav-bar .suite-install-btn[hidden] { display: none; }
 .suite-nav-bar .suite-nav-label {
   flex: 0 0 auto;
   padding: 0 8px 0 4px;
@@ -38,13 +39,14 @@
   gap: 6px;
   min-width: 0;
 }
-.suite-nav-screens { flex-wrap: wrap; }
-.suite-nav-actions { margin-left: auto; flex-shrink: 0; }
+.suite-nav-screens { flex-wrap: wrap; gap: 8px; }
+.suite-nav-actions { margin-left: auto; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
 .suite-nav-current { display: inline-flex; align-items: center; gap: 6px; }
 .suite-nav-next { font-size: 12px; line-height: 1; }
 .suite-nav-bar .suite-nav-link,
 .suite-nav-bar .suite-guide-link,
 .suite-nav-bar .suite-theme-btn,
+.suite-nav-bar .suite-install-btn,
 .suite-nav-bar #toolkit-updates-trigger,
 .suite-nav-more > summary {
   display: inline-flex;
@@ -72,6 +74,7 @@
 }
 .suite-nav-bar .suite-guide-link,
 .suite-nav-bar .suite-theme-btn,
+.suite-nav-bar .suite-install-btn,
 .suite-nav-bar #toolkit-updates-trigger {
   color: var(--text-primary);
   border-color: var(--border-color);
@@ -91,7 +94,11 @@
 }
 .suite-nav-bar .suite-guide-link:hover,
 .suite-nav-bar .suite-theme-btn:hover,
+.suite-nav-bar .suite-install-btn:hover,
 .suite-nav-bar #toolkit-updates-trigger:hover { border-color: var(--accent-blue, #3b82f6); }
+.suite-nav-bar #theme-toggle::before, .suite-nav-bar #themeToggle::before { content: "🌙"; }
+[data-theme="light"] .suite-nav-bar #theme-toggle::before,
+[data-theme="light"] .suite-nav-bar #themeToggle::before { content: "☀️"; }
 .suite-nav-bar :focus-visible { outline: 2px solid var(--accent-blue, #3b82f6); outline-offset: 2px; }
 .suite-nav-more { position: relative; flex: 0 0 auto; margin: 0; padding: 0; border: 0; }
 .suite-nav-more > summary { list-style: none; }
@@ -101,6 +108,9 @@
   top: 100%;
   left: 0;
   z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   width: max-content;
   min-width: 220px;
   max-width: calc(100vw - 40px);

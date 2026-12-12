@@ -1,6 +1,6 @@
 # JSON Data Explorer
 
-Tool: [json_data_explorer.html](../json_data_explorer.html)
+Tool: [json_data_explorer.html](../tools/json_data_explorer.html)
 
 Explore JSON files of varying size and shape directly in the browser. The supplied Clough Elementary data file is supported as-is: its `data` array is shown as 6,832 records with nested fields expanded into columns.
 

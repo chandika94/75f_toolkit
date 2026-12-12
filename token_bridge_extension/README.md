@@ -1,6 +1,6 @@
 # 75F Toolkit - Portal Token Bridge (Chrome/Edge Extension)
 
-Optional Manifest V3 browser extension for zero-paste automatic `localStorage['bearer_token']` extraction from open portal tabs into [../recommended_versions.html](../recommended_versions.html).
+Optional Manifest V3 browser extension for zero-paste automatic `localStorage['bearer_token']` extraction from open portal tabs into [../tools/recommended_versions.html](../tools/recommended_versions.html).
 
 The bridge checks tokens every 5 seconds while Recommended Versions is visible, and immediately when you return to its tab. Portal login or token renewal updates the inputs without a page refresh. Unchanged tokens do not redraw the inputs. Missing tokens or closed portal tabs do not erase existing inputs.
 
@@ -10,7 +10,7 @@ The bridge checks tokens every 5 seconds while Recommended Versions is visible, 
 - **Airoverse**: `https://portal.airoverse.com`
 
 ## Setup (Unpacked Extension)
-1. Download the package from the **Extension Setup** panel in Recommended Versions ([hosted page](https://chandika94.github.io/75f_toolkit/recommended_versions.html)), or directly: [token_bridge_extension.zip](https://chandika94.github.io/75f_toolkit/token_bridge_extension.zip). Extract it. If you cloned this repository, you can use this folder instead.
+1. Download the package from the **Extension Setup** panel in Recommended Versions ([hosted page](https://chandika94.github.io/75f_toolkit/tools/recommended_versions.html)), or directly: [token_bridge_extension.zip](https://chandika94.github.io/75f_toolkit/token_bridge_extension.zip). Extract it. If you cloned this repository, you can use this folder instead.
 2. Open `chrome://extensions` (or `edge://extensions`) and enable **Developer mode**.
 3. Click **Load unpacked** and select the extracted `token_bridge_extension` folder (the one containing `manifest.json`).
 4. If you open `recommended_versions.html` as a local `file:///` page, click **Details** on **75F Toolkit - Portal Token Bridge** and enable **Allow access to file URLs**. The hosted `https://` page does not need this.

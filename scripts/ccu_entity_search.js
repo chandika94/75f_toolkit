@@ -122,6 +122,8 @@ function matchesEntitySearch(entity, query, searchText) {
   const prefix = text.match(/^(==|!=)\s*(.*)$/s);
   const needle = normalizeEntitySearchQuery(prefix ? prefix[2] : text);
   const field = entitySearchField(entity,needle);
+  const tags = new Set(entitySearchTags(entity).map(tag => tag.toLowerCase()));
+  if (!prefix) return !text || field.present || tags.has(needle);
   const haystack = searchText ?? entity._searchText ?? [entity.id,entity.dis,entity.category,entity.pointCategory].filter(Boolean).join(' ');
   const matches = /^\w+ref$/i.test(needle) ? field.present :
     field.present || [String(haystack),...entitySearchTags(entity)].join(' ').toLowerCase().replace(/\b\w+ref\b/g,'').includes(needle);

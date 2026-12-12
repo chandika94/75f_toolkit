@@ -1,6 +1,6 @@
 # Haystack Domain Models Comparison
 
-Tool: [haystack_domain_models_comparison.html](../haystack_domain_models_comparison.html)
+Tool: [haystack_domain_models_comparison.html](../tools/haystack_domain_models_comparison.html)
 
 This page compares two versions of 75F Domain Model data side by side.
 

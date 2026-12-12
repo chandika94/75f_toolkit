@@ -1,5 +1,29 @@
 # CCU Logs Comparison
 
+The All Entities search box and category selector are top-aligned with matching
+control heights; the result count remains below the selector. Narrow layouts
+wrap the category group without shifting the search control.
+
+Renatus plain searches match **exact tag or populated field names**, case-insensitively.
+`schedule` does not match `scheduleStatus`, a quoted display name, domain name,
+or comparison delta text. Use `scheduleStatus` for that marker,
+`dis=="full display name"` or `domainName=="equipScheduleStatus"` for explicit
+value comparisons. Boolean queries use exact names; explicit `==text` / `!=text`
+retain indexed-text substring matching. Main and subview search and exports
+use these same rules.
+
+Tool: [ccu_logs_comparison.html](../tools/ccu_logs_comparison.html)
+
+Comparison covers **14 of the Remote CCU Logs Analyzer's 25 component screens**:
+CCU System Info, CCU Preferences, USB Events, Renatus Messages, Renatus Entities &
+Writable Arrays, BACnet Config, Reboot Cycles, Predefined Alerts, Dev Settings,
+CCU Sequences, System Settings, Backfill Cache, Sanity Report and HyperStat Fan Mode.
+This is comparison coverage, not complete feature/UI parity. BACnet Config,
+Renatus Entities and CCU System Info reuse analyzer layouts for inline views;
+other supported components compare decoded fields. Energy (EaaS), Crash Dumps,
+ANR Watchdogs, USB Devices, OTA Cache, Sequence Cache, Bundle OTA, Remote Status,
+WebView Prefs, Replace Status and Replacing CCU Info remain unsupported.
+
 A floating Top button appears after scrolling down 300 pixels and returns to the top of the page. Reduced-motion preferences are respected.
 
 Renatus current values wrap within their column. Delta before/after values use matching font sizes. When priority arrays change, the delta lists actual priority-level changes without duplicating derived activePriority changes.
@@ -10,13 +34,13 @@ Enum definition deltas show only added, removed, or changed entries, matched by 
 
 Enum value lookup uses explicit indices in `label=index` definitions, including sparse or reordered lists; only plain label lists use zero-based positions.
 
-Renatus subview search includes visible Delta / Differences keys and both previous and current values, including enum labels. For example, search `bacnetId` to find records with BACnet ID differences. Subview filters and Excel export retain the same matching records.
+Explicit `==text` / `!=text` Renatus subview searches include visible Delta / Differences keys and both previous and current values, including enum labels. For example, use `==bacnetId` to find records with BACnet ID differences. Plain `bacnetId` instead requires that populated field. Subview filters and Excel export retain the same matching records.
 
-Click an entity ID or reference copy button to copy an analyzer-style filter expression for searching. Reference buttons temporarily show a checkmark and a toast displays the copied expression; clipboard failures are reported. Main and subview search accept copied expressions and IDs with or without the `@` prefix.
+Click an entity ID or reference copy button to copy an analyzer-style filter expression for searching. Reference buttons temporarily show a checkmark and a toast displays the copied expression; clipboard failures are reported. Main and subview search accept copied expressions; use `id==@entity-id` for a standalone ID.
 
 Copying `pointRef` includes both reference and entity-ID criteria: `((pointRef==\"point-id\" or pointRef==@point-id) or (id==\"point-id\" or id==@point-id))`. Pasting it finds entities referencing that point and the point itself. Other reference copies remain unchanged.
 
-Renatus search supports exact field criteria such as `ccuRef==@controller` or `ccuRef!="controller"`, including copied parenthesized expressions joined with `or`. Quoted and `@`-prefixed reference IDs are equivalent. A leading `==text` includes matching search text; `!=text` excludes it. Plain text remains a substring search. Main and subview search use the same rules; exports respect the resulting selection.
+Renatus search supports exact field criteria such as `ccuRef==@controller` or `ccuRef!="controller"`, including copied parenthesized expressions joined with `or`. Quoted and `@`-prefixed reference IDs are equivalent. A leading `==text` includes matching search text; `!=text` excludes it. Plain text matches exact tags or populated field names only. Main and subview search use the same rules; exports respect the resulting selection.
 
 Tag expressions such as `(diag and equip)` require both exact entity tags, case-insensitively. `or` is also supported, with `and` evaluated first. These expressions match tags only, not names or references, in both analyzer and comparison.
 
@@ -58,13 +82,13 @@ These queries work in the **main comparison search** with Renatus Entities selec
 
 | Use case | Example | Result |
 |---|---|---|
-| Plain text | `temperature` | Matches searchable entity text, including names, IDs, tags, reference values, and visible delta keys and values, but not substrings of reference keys: `equip` does not match `equipRef`. |
+| Plain tag/field | `temperature` | Requires that exact tag or populated field name. Ignores quoted values and key substrings: `schedule` does not match `scheduleStatus`. |
 | Include text | `==temperature` | Includes entities whose searchable text contains `temperature`; this is not exact-text equality. |
 | Exclude text | `!=temperature` | Excludes entities whose searchable text contains `temperature`. |
-| Pasted ID | `entity-id`, `@entity-id`, or `"entity-id"` | Finds the ID in searchable text. |
+| ID text search | `==entity-id` | Explicitly finds the ID in searchable text; use `id==@entity-id` for exact identity. |
 | Exact entity ID | `id==@entity-id` | Matches that exact entity ID. |
 | Reference presence | `roomRef` | Requires a populated room reference; a name merely mentioning `roomRef` does not match. |
-| Other populated keys | `bacnetId` | Matches entities with that populated key, including numeric zero; plain-text matches also remain available for non-reference keys. |
+| Other populated keys | `bacnetId` | Matches entities with that exact populated key, including numeric zero. |
 | Reference equality | `roomRef==@room-id` or `roomRef=="room-id"` | Matches that exact reference; quoted and `@`-prefixed IDs are equivalent. |
 | Reference inequality | `ccuRef!=@controller-id` | Excludes that reference; entities without the reference also match. |
 | Other field equality | `bacnetId==123` | Matches the field's exact value, rather than a substring. |
@@ -82,14 +106,14 @@ These queries work in the **main comparison search** with Renatus Entities selec
 | Negated reference presence | `point and not roomRef` | Requires the `point` tag and no populated room reference. |
 | Presence with value exclusion | `roomRef and roomRef!=SYSTEM` | Requires a populated room reference and excludes `SYSTEM`, including `@SYSTEM`. |
 | Tags with field comparison | `point and roomRef==@room-id` | Requires the point tag and that exact room reference. |
-| Delta key | `sourceModelVersion` | Finds matching populated keys or visible Delta / Differences key names. |
-| Delta value | `previous-version` | Finds matching previous or current values in visible deltas, including formatted enum labels. |
+| Delta key | `==sourceModelVersion` | Explicitly finds visible Delta / Differences key names. |
+| Delta value | `==previous-version` | Explicitly finds previous or current values in visible deltas, including formatted enum labels. |
 
 Tag expressions support nested parentheses, with precedence **not**, then **and**, then **or**. Tags match exactly and case-insensitively. Reference keys ending in `Ref` can be used as presence conditions inside these expressions. Matching tags and reference fields are highlighted; when Tags is hidden, matched markers appear beside the entity name.
 
-Field comparisons inspect the displayed entity's current fields (B for matched/added entities, A for removed entities). They do not compare against both archives. Plain-text delta search includes both previous and current values. Excel export respects main and subview searches across all matching pages.
+Field comparisons inspect the displayed entity's current fields (B for matched/added entities, A for removed entities). They do not compare against both archives. Explicit `==text` / `!=text` delta search includes both previous and current values. Excel export respects main and subview searches across all matching pages.
 
-Tag, reference-presence, and field-comparison criteria can be combined with `and`, `or`, `not`, and nested parentheses. For example, `roomRef and roomRef!=SYSTEM` excludes both system references and entities without a room reference. Unsupported or malformed expressions fall back to plain-text search. Other comparison components retain their existing plain-text searches; this query syntax applies to Renatus Entities.
+Tag, reference-presence, and field-comparison criteria can be combined with `and`, `or`, `not`, and nested parentheses. For example, `roomRef and roomRef!=SYSTEM` excludes both system references and entities without a room reference. Unsupported or malformed expressions fall back to exact tag/field-name matching. Other comparison components retain their existing plain-text searches; this query syntax applies to Renatus Entities.
 
 References display their full keys: `siteRef`, `organizationRef`, `ccuRef`, `gatewayRef`, `floorRef`, `roomRef`, `equipRef`, `deviceRef`, and `pointRef`. Search `equipRef` for reference presence; searching `equip` does not select or highlight the reference label merely because it contains that word.
 

@@ -1,6 +1,6 @@
 # SmartNode Regular Update Decoder
 
-Tool: [smartnode_regular_update_decoder.html](../smartnode_regular_update_decoder.html)
+Tool: [smartnode_regular_update_decoder.html](../tools/smartnode_regular_update_decoder.html)
 
 This page decodes SmartNode regular update payloads. Payloads are little-endian.
 

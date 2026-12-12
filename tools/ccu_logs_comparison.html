@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CCU Logs Comparison</title>
+<title>75F Toolkit - CCU Logs Comparison</title>
 <style>
 :root { color-scheme:dark; --bg-primary:#0f172a; --bg-secondary:#1e293b; --bg-tertiary:#334155; --bg-card:#1e293b; --bg-hover:#273549; --border-color:#334155; --text-primary:#f8fafc; --text-secondary:#94a3b8; --text-muted:#64748b; --accent-blue:#3b82f6; --accent-teal:#14b8a6; --code-bg:#090d16; --shadow-md:0 4px 6px -1px rgba(0,0,0,.4); }
 [data-theme="light"] { color-scheme:light; --bg-primary:#f1f5f9; --bg-secondary:#fff; --bg-tertiary:#e2e8f0; --bg-card:#fff; --bg-hover:#f8fafc; --border-color:#cbd5e1; --text-primary:#0f172a; --text-secondary:#475569; --text-muted:#64748b; --accent-blue:#2563eb; --accent-teal:#0d9488; --code-bg:#f8fafc; --shadow-md:0 4px 6px -1px rgba(0,0,0,.1); }
@@ -11,10 +11,11 @@
 * { box-sizing:border-box; }
 [hidden] { display:none !important; }
 body { margin:0; padding:1rem 1.25rem; background:var(--bg-primary); color:var(--text-primary); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif; }
-main { display:flex; flex-direction:column; gap:1.15rem; width:100%; margin:0 auto; }
-.app-header { display:flex; align-items:center; gap:12px; padding:12px 16px; background:var(--bg-card); border:1px solid var(--border-color); border-radius:10px; }
-.brand-logo { display:flex; align-items:center; justify-content:center; flex:none; width:36px; height:36px; border-radius:8px; color:white; font-size:15px; font-weight:800; background:linear-gradient(135deg,#2563eb,#06b6d4); }
-.app-header h1 { margin:0; font-size:17px; line-height:1.25; } .app-header p { margin:2px 0 0; color:var(--text-secondary); font-size:12px; }
+main { display:flex; flex-direction:column; gap:1.15rem; width:100%; margin:1.15rem auto 0; }
+.app-header { display:flex; align-items:center; gap:12px; padding:12px 16px; background:var(--bg-card); border:1px solid var(--border-color); border-radius:10px; box-shadow:0 1px 2px 0 rgba(0,0,0,.3); }
+[data-theme="light"] .app-header { box-shadow:0 1px 2px 0 rgba(0,0,0,.05); }
+.brand-logo { display:flex; align-items:center; justify-content:center; flex:none; width:36px; height:36px; border-radius:8px; color:white; font-size:15px; font-weight:800; letter-spacing:.4px; box-shadow:0 3px 10px rgba(37,99,235,.3); user-select:none; background:linear-gradient(135deg,#2563eb,#06b6d4); }
+.app-header h1 { margin:0; font-size:17px; font-weight:700; letter-spacing:-.015em; line-height:1.25; } .app-header p { margin:2px 0 0; color:var(--text-secondary); font-size:12px; line-height:1.35; }
 .card { background:var(--bg-card); border:1px solid var(--border-color); border-radius:10px; box-shadow:var(--shadow-md); overflow:hidden; }
 #results { overflow:visible; }
 #results > .card-header { border-radius:10px 10px 0 0; }
@@ -142,6 +143,10 @@ main { display:flex; flex-direction:column; gap:1.15rem; width:100%; margin:0 au
 .entity-comparison .pagination-container { justify-content:space-between; padding:10px 14px; background:var(--bg-card); border:1px solid var(--border-color); border-radius:8px; font-size:12px; }
 .entity-comparison input,.entity-comparison select { color:var(--text-primary); background:var(--code-bg); border:1px solid var(--border-color); border-radius:5px; padding:6px 8px; }
 .entity-comparison .filter-input { width:100%; height:36px; }
+.entity-comparison .entity-filter-toolbar { align-items:flex-start; }
+.entity-comparison .entity-filter-search { flex:1 1 260px; min-width:0; }
+.entity-comparison .entity-filter-category { display:flex; flex:0 1 320px; min-width:0; flex-direction:column; gap:8px; }
+.entity-comparison .entity-filter-category .filter-select { width:100%; height:36px; }
 .entity-comparison .pagination-select { width:auto; min-height:28px; }
 .entity-comparison .pagination-input { width:60px; }
 .entity-comparison .pagination-btn { cursor:pointer; background:var(--code-bg); border:1px solid var(--border-color); color:var(--text-primary); border-radius:5px; padding:5px 8px; }
@@ -215,6 +220,7 @@ table { border-collapse:collapse; width:100%; font-size:.8rem; } th,td { text-al
   box-sizing: border-box;
 }
 .suite-nav-bar * { box-sizing: border-box; }
+.suite-nav-bar .suite-install-btn[hidden] { display: none; }
 .suite-nav-bar .suite-nav-label {
   flex: 0 0 auto;
   padding: 0 8px 0 4px;
@@ -233,13 +239,14 @@ table { border-collapse:collapse; width:100%; font-size:.8rem; } th,td { text-al
   gap: 6px;
   min-width: 0;
 }
-.suite-nav-screens { flex-wrap: wrap; }
-.suite-nav-actions { margin-left: auto; flex-shrink: 0; }
+.suite-nav-screens { flex-wrap: wrap; gap: 8px; }
+.suite-nav-actions { margin-left: auto; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
 .suite-nav-current { display: inline-flex; align-items: center; gap: 6px; }
 .suite-nav-next { font-size: 12px; line-height: 1; }
 .suite-nav-bar .suite-nav-link,
 .suite-nav-bar .suite-guide-link,
 .suite-nav-bar .suite-theme-btn,
+.suite-nav-bar .suite-install-btn,
 .suite-nav-bar #toolkit-updates-trigger,
 .suite-nav-more > summary {
   display: inline-flex;
@@ -267,6 +274,7 @@ table { border-collapse:collapse; width:100%; font-size:.8rem; } th,td { text-al
 }
 .suite-nav-bar .suite-guide-link,
 .suite-nav-bar .suite-theme-btn,
+.suite-nav-bar .suite-install-btn,
 .suite-nav-bar #toolkit-updates-trigger {
   color: var(--text-primary);
   border-color: var(--border-color);
@@ -286,7 +294,11 @@ table { border-collapse:collapse; width:100%; font-size:.8rem; } th,td { text-al
 }
 .suite-nav-bar .suite-guide-link:hover,
 .suite-nav-bar .suite-theme-btn:hover,
+.suite-nav-bar .suite-install-btn:hover,
 .suite-nav-bar #toolkit-updates-trigger:hover { border-color: var(--accent-blue, #3b82f6); }
+.suite-nav-bar #theme-toggle::before, .suite-nav-bar #themeToggle::before { content: "🌙"; }
+[data-theme="light"] .suite-nav-bar #theme-toggle::before,
+[data-theme="light"] .suite-nav-bar #themeToggle::before { content: "☀️"; }
 .suite-nav-bar :focus-visible { outline: 2px solid var(--accent-blue, #3b82f6); outline-offset: 2px; }
 .suite-nav-more { position: relative; flex: 0 0 auto; margin: 0; padding: 0; border: 0; }
 .suite-nav-more > summary { list-style: none; }
@@ -296,6 +308,9 @@ table { border-collapse:collapse; width:100%; font-size:.8rem; } th,td { text-al
   top: 100%;
   left: 0;
   z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   width: max-content;
   min-width: 220px;
   max-width: calc(100vw - 40px);
@@ -322,6 +337,105 @@ table { border-collapse:collapse; width:100%; font-size:.8rem; } th,td { text-al
 
 .suite-nav-bar { margin: -1rem -1.25rem 0; }
 </style>
+<!-- TOOLKIT PWA: generated by scripts/build_pwa.js -->
+<link rel="manifest" href="../pwa/toolkit.webmanifest">
+<meta name="theme-color" content="#164b7e">
+<link rel="apple-touch-icon" href="../pwa/icon-192.png">
+<script id="toolkit-pwa-script">
+(function initializeToolkitPwa() {
+  if (typeof navigator === 'undefined' || typeof window === 'undefined' || typeof document === 'undefined') return;
+
+  let prompt = null;
+  let button;
+  let installed = false;
+  const root = new URL('../', window.location.href);
+  const storageKey = `75f_toolkit_installed:${root.pathname}`;
+  const secure = ['https:', 'http:'].includes(window.location?.protocol) && window.isSecureContext;
+  const supported = secure && 'serviceWorker' in navigator;
+
+  const setInstalled = value => {
+    installed = value;
+    if (button) button.hidden = value;
+    try {
+      if (value) window.localStorage.setItem(storageKey, '1');
+      else window.localStorage.removeItem(storageKey);
+    } catch (error) {
+      console.warn('Toolkit app installation state could not be saved:', error);
+    }
+  };
+  try { installed = window.localStorage.getItem(storageKey) === '1'; }
+  catch (error) { console.warn('Toolkit app installation state could not be read:', error); }
+  if (window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone) setInstalled(true);
+
+  window.addEventListener('beforeinstallprompt', event => {
+    event.preventDefault();
+    prompt = event;
+    setInstalled(false);
+    if (button) button.title = 'Install the 75F Toolkit app';
+  });
+  window.addEventListener('appinstalled', () => {
+    prompt = null;
+    setInstalled(true);
+  });
+  window.addEventListener('storage', event => {
+    if (event.key === storageKey || event.key === null) {
+      try { installed = window.localStorage.getItem(storageKey) === '1'; }
+      catch (error) { console.warn('Toolkit app installation state could not be read:', error); return; }
+      if (button) button.hidden = installed;
+    }
+  });
+
+  const report = error => {
+    console.error('Toolkit app installation failed:', error);
+    let status = document.getElementById('toolkit-pwa-error');
+    if (!status) {
+      status = document.createElement('p');
+      status.id = 'toolkit-pwa-error';
+      status.setAttribute('role', 'status');
+      document.body.append(status);
+    }
+    status.textContent = `App installation/offline setup failed: ${error.message}`;
+  };
+  const mount = () => {
+    const nav = document.querySelector('.suite-nav-actions');
+    if (!nav) {
+      report(new Error('Toolkit navigation was not found.'));
+      return;
+    }
+    button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'suite-install-btn';
+    button.textContent = 'Install App';
+    button.hidden = installed;
+    button.title = prompt ? 'Install the 75F Toolkit app' : 'Installation options';
+    nav.prepend(button);
+    button.addEventListener('click', async () => {
+      if (!prompt) {
+        const standalone = window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone;
+        const message = !secure
+          ? 'To install, open this page over HTTPS or from the local toolkit server (http://127.0.0.1:8000), not directly from a file.'
+          : installed || standalone
+            ? 'This app is already installed. Open it from your device app list.'
+            : 'Your browser has not offered an install prompt for this page. In Chrome or Edge, check the browser menu for Install or Create shortcut. On iPhone or iPad, use Safari Share > Add to Home Screen. An existing installation or browser policy can also prevent installation.';
+        window.alert(message);
+        return;
+      }
+      const pending = prompt;
+      prompt = null;
+      try {
+        await pending.prompt();
+        await pending.userChoice;
+      } catch (error) { report(error); }
+    });
+    if (supported) {
+      navigator.serviceWorker.register(new URL('sw.js', root), { scope: root.pathname }).catch(report);
+    }
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount, { once: true });
+  else mount();
+})();
+</script>
+<!-- END TOOLKIT PWA -->
 </head>
 <body>
 <nav class="suite-nav-bar" aria-label="75F Developer Tools" data-toolkit-base="./">
@@ -345,7 +459,7 @@ table { border-collapse:collapse; width:100%; font-size:.8rem; } th,td { text-al
       <span class="suite-nav-current"><span class="suite-nav-next" aria-hidden="true">▶️</span><a href="./ccu_logs_comparison.html" class="suite-nav-link active" aria-current="page"><span aria-hidden="true">🔀</span> CCU Logs Comparison</a></span>
     </div>
     <div class="suite-nav-actions">
-      <a href="./guides/ccu_logs_comparison.html" class="suite-guide-link" target="_blank" rel="noopener" title="Open the user guide in a new tab"><span aria-hidden="true">📘</span> User Guide</a>
+      <a href="../guides/ccu_logs_comparison.html" class="suite-guide-link" target="_blank" rel="noopener" title="Open the user guide in a new tab"><span aria-hidden="true">📘</span> User Guide</a>
       <button type="button" class="suite-theme-btn" id="themeToggle">Theme</button>
     </div>
   </nav>
@@ -9248,6 +9362,8 @@ function matchesEntitySearch(entity, query, searchText) {
   const prefix = text.match(/^(==|!=)\s*(.*)$/s);
   const needle = normalizeEntitySearchQuery(prefix ? prefix[2] : text);
   const field = entitySearchField(entity,needle);
+  const tags = new Set(entitySearchTags(entity).map(tag => tag.toLowerCase()));
+  if (!prefix) return !text || field.present || tags.has(needle);
   const haystack = searchText ?? entity._searchText ?? [entity.id,entity.dis,entity.category,entity.pointCategory].filter(Boolean).join(' ');
   const matches = /^\w+ref$/i.test(needle) ? field.present :
     field.present || [String(haystack),...entitySearchTags(entity)].join(' ').toLowerCase().replace(/\b\w+ref\b/g,'').includes(needle);
@@ -9312,7 +9428,7 @@ function highlightEntitySearch(root, view, additionalQuery = '') {
           if (fields.some(field => field.toLowerCase() === element.dataset.entityReference.toLowerCase())) paint(element);
         });
         if (fields.includes('id')) paint(row.cells[0]);
-      } else if (!tagQuery) {
+      } else if (!tagQuery && /^(==|!=)/.test(query.trim())) {
         const needle = normalizeEntitySearchQuery(query.replace(/^(?:==|!=)\s*/,''));
         if (needle) row.querySelectorAll('[data-entity-tag],[data-entity-reference],.ccu-compare-entry').forEach(element => {
           if (element.closest('[hidden]')) return;
@@ -9435,18 +9551,18 @@ function renderSubViewAllEntities(p, s) {
 
   return `
     <!-- Live Filter & Search Toolbar -->
-    <div class="filter-toolbar" style="margin-bottom: 12px;">
-      <div style="flex: 1; min-width: 260px;">
+    <div class="filter-toolbar entity-filter-toolbar" style="margin-bottom: 12px;">
+      <div class="entity-filter-search">
         <input 
           type="text" 
           id="entitySearchInput" 
           class="filter-input" 
-          placeholder="🔍 Search entities, names (dis), IDs (@...), tags, equip or room refs..." 
+          placeholder="🔍 Exact tags/keys, dis==&quot;name&quot;, id==@id, or ==text..."
           value="${escapeHtml(st.search || '')}"
           oninput="onEntitySearchInput()" 
         />
       </div>
-      <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+      <div class="entity-filter-category">
         <select id="entityCategorySelect" class="filter-select" onchange="filterEntityGrid()">
           <option value="ALL" ${st.category === 'ALL' ? 'selected' : ''}>All Categories (${p.totalEntities})</option>
           <option value="bacnet" ${st.category === 'bacnet' ? 'selected' : ''}>BACnet (${p.entities.filter(hasBacnetData).length})</option>
@@ -9719,7 +9835,7 @@ function renderSubViewPoints(p, s) {
           type="text" 
           id="pointsSearchInput" 
           class="filter-input" 
-          placeholder="🔍 Search point name, ID, unit, equipRef, or roomRef..." 
+          placeholder="🔍 Exact point tags/keys, dis==&quot;name&quot;, or ==text..."
           value="${escapeHtml(st.search || '')}"
           oninput="onPointsSearchInput()" 
         />
@@ -10226,7 +10342,7 @@ function renderSubViewWritableArrays(p, s) {
           type="text" 
           id="writableSearchInput" 
           class="filter-input" 
-          placeholder="🔍 Search writable points, names, values, or who..." 
+          placeholder="🔍 Exact writable tags/keys, dis==&quot;name&quot;, or ==text..."
           value="${escapeHtml(st.search || '')}"
           oninput="onWritableSearchInput()" 
         />
@@ -16807,6 +16923,113 @@ function initializeToolkitUpdates(history, orderedToolTitles) {
 }
 initializeToolkitUpdates([
   {
+    "id": "shared-toolkit-app-20261212",
+    "timestamp": "2026-12-12T18:40:00+05:30",
+    "title": "One installable toolkit app",
+    "files": [
+      "haystack_domain_points_decoder.html",
+      "haystack_domain_models_comparison.html",
+      "pcn_settings_decoder.html",
+      "recommended_versions.html",
+      "remote_ccu_logs_analyzer.html",
+      "smartnode_regular_update_decoder.html",
+      "timezone_comparison.html",
+      "pi_loop_simulator.html",
+      "json_data_explorer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Install the whole toolkit once and navigate between tools from the shared app; hide Install App across the suite after installation is detected.",
+      "The shared app opens Points Decoder initially. Existing separately installed tools remain separate and can be uninstalled before installing the shared app."
+    ]
+  },
+  {
+    "id": "tool-title-spacing-20261212",
+    "timestamp": "2026-12-12T18:35:00+05:30",
+    "title": "Consistent tool title sections",
+    "files": [
+      "json_data_explorer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Align the spacing, padding and title styling of JSON Data Explorer and CCU Logs Comparison with the other toolkit tools."
+    ]
+  },
+  {
+    "id": "navigation-install-controls-20261212",
+    "timestamp": "2026-12-12T18:30:08+05:30",
+    "title": "Consistent navigation and app installation",
+    "files": [
+      "haystack_domain_points_decoder.html",
+      "haystack_domain_models_comparison.html",
+      "pcn_settings_decoder.html",
+      "recommended_versions.html",
+      "remote_ccu_logs_analyzer.html",
+      "smartnode_regular_update_decoder.html",
+      "timezone_comparison.html",
+      "pi_loop_simulator.html",
+      "json_data_explorer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Keep Install App, User Guide, Release Notes and Theme in a consistent order across tools and guides, with wrapping on narrow screens.",
+      "Offer the browser installation prompt when available, or explain how to install and why installation may be unavailable."
+    ]
+  },
+  {
+    "id": "excel-header-colors-20261212",
+    "timestamp": "2026-12-12T18:19:04+05:30",
+    "title": "Consistent Excel export headers",
+    "files": [
+      "recommended_versions.html",
+      "timezone_comparison.html",
+      "pcn_settings_decoder.html",
+      "smartnode_regular_update_decoder.html",
+      "json_data_explorer.html"
+    ],
+    "changes": [
+      "Use the same dark blue header color across toolkit Excel exports, matching the Domain Models exports."
+    ]
+  },
+  {
+    "id": "recommended-excel-repair-20261212",
+    "timestamp": "2026-12-12T18:01:56+05:30",
+    "title": "Recommended Versions Excel export compatibility",
+    "files": [
+      "recommended_versions.html"
+    ],
+    "changes": [
+      "Repair malformed workbook styles and correct the relationship content type and worksheet metadata, while preserving whitespace and XML-safe text in exported cells.",
+      "Export numeric artifact sizes as numeric cells while keeping version strings and identifiers as text, without Excel's misleading number-stored-as-text warnings for those columns."
+    ]
+  },
+  {
+    "id": "recommended-bundle-notes-20261212",
+    "timestamp": "2026-12-12T15:48:30+05:30",
+    "title": "Release notes in recommended bundle comparison",
+    "files": [
+      "recommended_versions.html"
+    ],
+    "changes": [
+      "Compare sanitized release notes side by side using icons beside Bundle Name & Status, each bundle component, and each target in the version matrix. Artifact popups distinguish bundled components from standalone recommended artifacts.",
+      "Show explicit missing-note, missing-bundle and fetch-failure states while keeping the Notes / JSON detail action available."
+    ]
+  },
+  {
+    "id": "exact-renatus-search-20261212",
+    "timestamp": "2026-12-12T14:14:54+05:30",
+    "title": "Exact Renatus searches and local app launcher",
+    "files": [
+      "remote_ccu_logs_analyzer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Plain Renatus searches now match exact tag or populated field names in both analyzer and comparison, including their three subviews and filtered exports. Searching schedule no longer matches scheduleStatus or quoted display/domain names.",
+      "Search values explicitly with dis==\"full display name\", domainName==\"equipScheduleStatus\" or id==@entity-id. Boolean tag queries and copied reference expressions remain supported; explicit ==text and !=text retain indexed-text substring matching.",
+      "Double-click start_toolkit.bat on Windows to start Python 3, open the local toolkit and enable browser app installation. The launcher reuses a verified running toolkit server and reports missing Python or port conflicts."
+    ]
+  },
+  {
     "id": "ccu-logs-comparison-20261211",
     "timestamp": "2026-12-11T03:13:21+05:30",
     "title": "CCU Logs Comparison",
@@ -16814,8 +17037,12 @@ initializeToolkitUpdates([
       "ccu_logs_comparison.html"
     ],
     "changes": [
-      "Compare BACnet configuration and exposed objects from two CCU ZIP logs locally, using color-coded added, removed and modified values.",
-      "Match exposed objects by room, equipment and point names, report ambiguous names and missing sources, and filter comparison results."
+      "Compare two remote CCU ZIP archives locally using the embedded Remote CCU Logs Analyzer parser. A is the baseline and B the target, with color-coded added, removed, modified and unchanged records.",
+      "Comparison coverage includes 14 of the analyzer's 25 component screens: CCU System Info, CCU Preferences, USB Events, Renatus Messages, Renatus Entities & Writable Arrays, BACnet Config, Reboot Cycles, Predefined Alerts, Dev Settings, CCU Sequences, System Settings, Backfill Cache, Sanity Report and HyperStat Fan Mode. This is comparison coverage, not full UI or feature parity.",
+      "BACnet Config, Renatus Entities and CCU System Info reuse analyzer layouts for inline inspection with before/after highlights. System Info includes tablet, network, memory, bundle apps and grouped properties; filtered network, memory and app views use focused comparison layouts.",
+      "Match BACnet objects by room, equipment and point names; match entities and alerts by unique source IDs, and message, USB and reboot histories by source IDs or decoded timestamps. Inspect writable priority arrays level by level and keep ambiguous identities, missing sources and unsupported components explicit.",
+      "Switch between inline and difference-table views, filter by component, field, status and search, use shared Renatus reference/tag search syntax, inspect responsive record counts, and export the selected component and filtered results to Excel offline.",
+      "The remaining 11 analyzer screens are not yet compared: Energy (EaaS), Crash Dumps, ANR Watchdogs, USB Devices, OTA Cache, Sequence Cache, Bundle OTA, Remote Status, WebView Prefs, Replace Status and Replacing CCU Info."
     ]
   },
   {
@@ -17116,7 +17343,7 @@ initializeToolkitUpdates([
   ],
   [
     "ccu_logs_comparison.html",
-    "CCU Logs Comparison"
+    "75F Toolkit - CCU Logs Comparison"
   ]
 ]);
 })();

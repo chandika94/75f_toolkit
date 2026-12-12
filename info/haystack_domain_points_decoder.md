@@ -1,6 +1,6 @@
 # Haystack Domain Points Decoder
 
-Tool: [haystack_domain_points_decoder.html](../haystack_domain_points_decoder.html)
+Tool: [haystack_domain_points_decoder.html](../tools/haystack_domain_points_decoder.html)
 
 This page decodes 75F Haystack Domain Model profiles into a searchable list of points.
 

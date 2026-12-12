@@ -4,7 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { test } = require('node:test');
 
-const html = fs.readFileSync(path.join(__dirname, '..', 'remote_ccu_logs_analyzer.html'), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, '..', 'tools', 'remote_ccu_logs_analyzer.html'), 'utf8');
 const script = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
   .map(match => match[1]).find(source => source.includes('function parseCcuInfoData'));
 assert.ok(script);
@@ -60,7 +60,8 @@ test('entity search supports field equality and inequality including copied OR e
   assert.equal(ctx.matchesEntitySearch(entity,'==bacnetId'),true);
   assert.equal(ctx.matchesEntitySearch(entity,'!=bacnetId'),false);
   assert.equal(ctx.matchesEntitySearch(entity,'!=unknown'),true);
-  assert.equal(ctx.matchesEntitySearch(entity,'temperature'),true);
+  assert.equal(ctx.matchesEntitySearch(entity,'temperature'),false);
+  assert.equal(ctx.matchesEntitySearch(entity,'==temperature'),true);
   assert.equal(ctx.matchesEntitySearch({},'ccuRef!=@controller'),true);
 });
 
@@ -184,9 +185,10 @@ test('reference labels use full keys and bare searches do not match reference ke
     assert.equal(ctx.matchesEntitySearch(record,key),true,key);
     assert.equal(ctx.matchesEntitySearch(record,`${key}==@parent-id`),true,key);
   }
-  assert.equal(ctx.matchesEntitySearch({equipRef:'@parent-id',_searchText:'equip equipRef @parent-id'},'equip'),true);
+  assert.equal(ctx.matchesEntitySearch({equipRef:'@parent-id',_searchText:'equip equipRef @parent-id'},'equip'),false);
   assert.equal(ctx.matchesEntitySearch({equipRef:'@parent-id',_searchText:'point equipRef @parent-id'},'!=equip'),true);
-  assert.equal(ctx.matchesEntitySearch({equipRef:'@parent-id',_searchText:'point equipRef @parent-id'},'parent-id'),true);
+  assert.equal(ctx.matchesEntitySearch({equipRef:'@parent-id',_searchText:'point equipRef @parent-id'},'parent-id'),false);
+  assert.equal(ctx.matchesEntitySearch({equipRef:'@parent-id'},'equipRef==@parent-id'),true);
   assert.equal(ctx.matchesEntitySearch({equipRef:'@parent-id',tags:['point']},'point and equip'),false);
 });
 test('Renatus enum values show their index and corresponding label without changing source values', () => {

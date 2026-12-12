@@ -5,7 +5,7 @@ const vm = require('node:vm');
 const { test } = require('node:test');
 
 const root = path.join(__dirname, '..');
-const html = fs.readFileSync(path.join(root, 'json_data_explorer.html'), 'utf8');
+const html = fs.readFileSync(path.join(root, 'tools', 'json_data_explorer.html'), 'utf8');
 
 function loadCore() {
   const nodes = new Map();
@@ -1118,7 +1118,7 @@ test('Excel sizes visible columns and row heights from the exported snapshot', a
   assert.deepEqual(Array.from(sheet['!cols'], col => col.wch), [12, 27, 13]);
   assert.deepEqual(Array.from(sheet['!rows'], row => row.hpt), [26, 52, 20]);
   for (const address of ['A1', 'B1', 'C1']) {
-    assert.equal(sheet[address].s.fill.fgColor.rgb, 'FF1E293B');
+    assert.equal(sheet[address].s.fill.fgColor.rgb, 'FF1E3A8A');
     assert.equal(sheet[address].s.font.color.rgb, 'FFFFFFFF');
     assert.equal(sheet[address].s.font.bold, true);
   }

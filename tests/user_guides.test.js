@@ -6,7 +6,8 @@ const vm = require('node:vm');
 
 const root = path.join(__dirname, '..');
 const guidesDir = path.join(root, 'guides');
-const tools = fs.readdirSync(root).filter(file => file.endsWith('.html')).sort();
+const toolsDir = path.join(root, 'tools');
+const tools = fs.readdirSync(toolsDir).filter(file => file.endsWith('.html')).sort();
 const read = file => fs.readFileSync(file, 'utf8');
 const attr = (tag, name) => tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
 const tags = (html, name) => [...html.matchAll(new RegExp(`<${name}\\b[^>]*>`, 'gi'))].map(match => match[0]);
@@ -139,12 +140,12 @@ function webpSize(file) {
 
 test('every tool links to its own user guide in a new tab', () => {
   for (const tool of tools) {
-    const html = read(path.join(root, tool));
+    const html = read(path.join(toolsDir, tool));
     const nav = html.match(/<nav class="suite-nav-bar"[\s\S]*?<\/nav>/)?.[0];
     assert.ok(nav, `${tool}: navigation bar`);
     const links = tags(nav, 'a').filter(tag => attr(tag, 'class') === 'suite-guide-link');
     assert.equal(links.length, 1, `${tool}: one User Guide link`);
-    assert.equal(attr(links[0], 'href'), `./guides/${tool}`, tool);
+    assert.equal(attr(links[0], 'href'), `../guides/${tool}`, tool);
     assert.equal(attr(links[0], 'target'), '_blank', tool);
     assert.match(attr(links[0], 'rel'), /\bnoopener\b/, tool);
     assert.ok(fs.existsSync(path.join(guidesDir, tool)), `${tool}: guide file`);
@@ -156,7 +157,7 @@ test('the guides index lists every guide and tool', () => {
   const hrefs = tags(html, 'a').map(tag => attr(tag, 'href'));
   for (const tool of tools) {
     assert.ok(hrefs.includes(`./${tool}`), `index links guide ${tool}`);
-    assert.ok(hrefs.includes(`../${tool}`), `index links tool ${tool}`);
+    assert.ok(hrefs.includes(`../tools/${tool}`), `index links tool ${tool}`);
   }
 });
 
@@ -194,7 +195,7 @@ test('guides use shared assets, valid anchors and correctly sized local screensh
       } else if (!/^(https?:|mailto:)/.test(href)) {
         const target = path.resolve(guidesDir, href.split('#')[0]);
         assert.ok(fs.existsSync(target), `${page}: broken link ${href}`);
-        if (tools.includes(path.relative(root, target))) {
+        if (tools.includes(path.relative(toolsDir, target))) {
           assert.equal(attr(tag, 'target'), '_blank', `${page}: tool links open in a new tab`);
         }
       }

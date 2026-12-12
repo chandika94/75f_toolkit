@@ -18,9 +18,9 @@ function buildNavigation(file, themeButton, guide = false) {
   const primary = tools.slice(0, 4);
   const more = tools.slice(4);
   const guideLink = guide
-    ? `<a href="../${file === 'index.html' ? tools[0][0] : file}" class="suite-guide-link" target="_blank" rel="noopener">75F Tools ↗</a>`
-    : `<a href="./guides/${file}" class="suite-guide-link" target="_blank" rel="noopener" title="Open the user guide in a new tab"><span aria-hidden="true">📘</span> User Guide</a>`;
-  return `<nav class="suite-nav-bar" aria-label="75F ${guide ? 'Toolkit user guides' : 'Developer Tools'}" data-toolkit-base="${guide ? '../' : './'}">
+    ? `<a href="../tools/${file === 'index.html' ? tools[0][0] : file}" class="suite-guide-link" target="_blank" rel="noopener">75F Tools ↗</a>`
+    : `<a href="../guides/${file}" class="suite-guide-link" target="_blank" rel="noopener" title="Open the user guide in a new tab"><span aria-hidden="true">📘</span> User Guide</a>`;
+  return `<nav class="suite-nav-bar" aria-label="75F ${guide ? 'Toolkit user guides' : 'Developer Tools'}" data-toolkit-base="${guide ? '../tools/' : './'}">
     <span class="suite-nav-label">75F ${guide ? 'Guides' : 'Tools'}</span>
     <div class="suite-nav-screens">
       ${primary.map(link).join('\n      ')}

@@ -1,0 +1,24 @@
+{
+  "id": "../tools/haystack_domain_models_comparison.html",
+  "name": "75F Toolkit - Haystack Domain Models Comparison",
+  "short_name": "Haystack Domain Models Comparison",
+  "start_url": "../tools/haystack_domain_models_comparison.html",
+  "scope": "../",
+  "display": "standalone",
+  "background_color": "#164b7e",
+  "theme_color": "#164b7e",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -8,12 +8,13 @@ const { validateUpdates, extractHtmlTitle, buildUpdatesBlock, updateHtml } =
 const { tools } = require('../scripts/toolkit_navigation.js');
 
 const root = path.join(__dirname, '..');
+const toolsDir = path.join(root, 'tools');
 const intentionallyOmittedHistoryCommits = new Set(['baa77f6']);
-const files = fs.readdirSync(root).filter(file => file.endsWith('.html')).sort();
+const files = fs.readdirSync(toolsDir).filter(file => file.endsWith('.html')).sort();
 const history = JSON.parse(fs.readFileSync(path.join(root, 'toolkit_updates.json'), 'utf8'));
 const runtime = fs.readFileSync(path.join(root, 'scripts', 'toolkit_updates.js'), 'utf8');
 const toolTitles = Object.fromEntries(files.map(file => [
-  file, extractHtmlTitle(fs.readFileSync(path.join(root, file), 'utf8'), file)
+  file, extractHtmlTitle(fs.readFileSync(path.join(toolsDir, file), 'utf8'), file)
 ]));
 const decodedTitle = file => toolTitles[file].replace(/&amp;/g, '&');
 const storageKey = '75f_toolkit_updates_seen';
@@ -64,7 +65,7 @@ function loadWindow(options = {}) {
   };
   const nav = new Element('nav');
   nav.className = 'suite-nav-bar';
-  if (options.guide) nav.dataset.toolkitBase = '../';
+  if (options.guide) nav.dataset.toolkitBase = '../tools/';
   const theme = new Element('button');
   theme.className = 'suite-theme-btn';
   nav.appendChild(theme);
@@ -117,7 +118,8 @@ test('release history covers every non-navigation HTML change in Git history', t
     { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
   let log;
   try {
-    log = git(['log', '--format=@@%h %aI', '--name-only', '--', ...files]);
+    log = git(['log', '--format=@@%h %aI', '--name-only', '--', ...files,
+      ...files.map(file => `tools/${file}`)]);
   } catch {
     t.skip('Git history is unavailable');
     return;
@@ -126,13 +128,13 @@ test('release history covers every non-navigation HTML change in Git history', t
   const commits = log.split('@@').filter(Boolean).map(chunk => {
     const [header, ...names] = chunk.trim().split(/\r?\n/).filter(Boolean);
     const [id, timestamp] = header.split(' ');
-    return { id, timestamp, files: names.filter(name => files.includes(name)) };
+    return { id, timestamp, files: names.filter(name => files.includes(name.replace(/^tools\//, ''))) };
   });
   assert.ok(commits.length > 0);
   for (const commit of commits) {
     const changed = commit.files.filter(file => git(['show', '--format=', '-U0', commit.id, '--', file])
       .split(/\r?\n/).filter(line => /^[+-](?![+-]{2} )/.test(line))
-      .some(line => !/class="suite-nav-link[ "]/.test(line)));
+      .some(line => !/class="suite-nav-link[ "]/.test(line))).map(file => file.replace(/^tools\//, ''));
     const entry = byId.get(commit.id);
     if (intentionallyOmittedHistoryCommits.has(commit.id)) {
       assert.equal(entry, undefined, `${commit.id} is intentionally omitted from visible Release Notes`);
@@ -164,7 +166,7 @@ test('invalid timestamps, duplicate IDs and invalid affected files fail explicit
 test('all toolkit HTML files contain the exact current standalone notification bundle', () => {
   const block = buildUpdatesBlock(validateUpdates(history, files), runtime, toolTitles);
   for (const file of files) {
-    const html = fs.readFileSync(path.join(root, file), 'utf8');
+    const html = fs.readFileSync(path.join(toolsDir, file), 'utf8');
     assert.ok(html.includes(block), `${file}: stale notification bundle`);
     assert.equal(updateHtml(html, block), html, `${file}: generation is not idempotent`);
     const matches = [...html.matchAll(/<script id="toolkit-updates-script">([\s\S]*?)<\/script>/g)];
@@ -273,7 +275,7 @@ test('guide release notes link to the original tools rather than guide pages', (
   const ui = loadWindow({ guide: true });
   const article = ui.element('toolkit-updates-list').children[0];
   const links = article.children.find(child => child.className === 'tku-files').children;
-  assert.deepEqual(links.map(link => link.href), fixture[0].files.map(file => `../${file}`));
+  assert.deepEqual(links.map(link => link.href), fixture[0].files.map(file => `../tools/${file}`));
 });
 
 test('explicit seen state persists, detects later releases and syncs storage events', () => {

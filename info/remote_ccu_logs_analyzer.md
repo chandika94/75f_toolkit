@@ -1,6 +1,17 @@
 # Remote CCU Logs Analyzer
 
-Tool: [remote_ccu_logs_analyzer.html](../remote_ccu_logs_analyzer.html)
+The All Entities search box and category selector are top-aligned; the result
+count remains below the selector, and the category group wraps on narrow layouts.
+
+Renatus plain searches match **exact tag or populated field names**, case-insensitively.
+`schedule` does not match `scheduleStatus` or text in quoted `dis`/`domainName`
+values. Use `scheduleStatus` for that marker, `dis=="full display name"` or
+`domainName=="equipScheduleStatus"` to search a value explicitly. Boolean queries
+use the same exact names. The explicit `==text` / `!=text` modes still include
+or exclude substrings in indexed display text. These rules apply to all three
+Renatus subviews and their filtered exports.
+
+Tool: [remote_ccu_logs_analyzer.html](../tools/remote_ccu_logs_analyzer.html)
 
 This page analyzes logs collected remotely from a CCU tablet.
 
@@ -23,13 +34,13 @@ These queries work in **All Entities**, **Points & History**, and **17-Level Wri
 
 | Use case | Example | Result |
 |---|---|---|
-| Plain text | `temperature` | Matches searchable entity text, including names, IDs, tags, and reference values, but not substrings of reference keys: `equip` does not match `equipRef`. |
+| Plain tag/field | `temperature` | Requires that exact tag or populated field name. Ignores quoted values and key substrings: `schedule` does not match `scheduleStatus`. |
 | Include text | `==temperature` | Includes entities whose searchable text contains `temperature`; this is not exact-text equality. |
 | Exclude text | `!=temperature` | Excludes entities whose searchable text contains `temperature`. |
-| Pasted ID | `entity-id`, `@entity-id`, or `"entity-id"` | Finds the ID in searchable text. |
+| ID text search | `==entity-id` | Explicitly finds the ID in searchable text; use `id==@entity-id` for exact identity. |
 | Exact entity ID | `id==@entity-id` | Matches that exact entity ID. |
 | Reference presence | `roomRef` | Requires a populated room reference; a name merely mentioning `roomRef` does not match. |
-| Other populated keys | `bacnetId` | Matches entities with that populated key, including numeric zero; plain-text matches also remain available for non-reference keys. |
+| Other populated keys | `bacnetId` | Matches entities with that exact populated key, including numeric zero. |
 | Reference equality | `roomRef==@room-id` or `roomRef=="room-id"` | Matches that exact reference; quoted and `@`-prefixed IDs are equivalent. |
 | Reference inequality | `ccuRef!=@controller-id` | Excludes that reference; entities without the reference also match. |
 | Other field equality | `bacnetId==123` | Matches the field's exact value, rather than a substring. |
@@ -50,7 +61,7 @@ These queries work in **All Entities**, **Points & History**, and **17-Level Wri
 
 Tag expressions support nested parentheses, with precedence **not**, then **and**, then **or**. Tags match exactly and case-insensitively. Reference keys ending in `Ref` can be used as presence conditions inside these expressions. Matching tags and reference fields are highlighted; views without a visible Tags column show matched markers beside the entity name.
 
-Tag, reference-presence, and field-comparison criteria can be combined with `and`, `or`, `not`, and nested parentheses. For example, `roomRef and roomRef!=SYSTEM` excludes both system references and entities without a room reference. Unsupported or malformed expressions fall back to plain-text search.
+Tag, reference-presence, and field-comparison criteria can be combined with `and`, `or`, `not`, and nested parentheses. For example, `roomRef and roomRef!=SYSTEM` excludes both system references and entities without a room reference. Unsupported or malformed expressions fall back to exact tag/field-name matching, not substring matching.
 
 References display their full keys: `siteRef`, `organizationRef`, `ccuRef`, `gatewayRef`, `floorRef`, `roomRef`, `equipRef`, `deviceRef`, and `pointRef`. Search `equipRef` for reference presence; searching `equip` does not select or highlight the reference label merely because it contains that word.
 
