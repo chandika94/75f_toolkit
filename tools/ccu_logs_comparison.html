@@ -1270,7 +1270,7 @@ function parsePrefsDocument(text) {
   }
 
   // Check if standalone Energy As A Service (no "- - - " delimiter)
-  if (!cleanText.includes('- - - ') && (/currentDemandKW|totalEnergyKWh|baselineEnergyKWh|projectedSavingsPercent|eaasStatus|billingTier|equipmentEnergySummary|equipmentSummary|totalEquipDemandKW/i.test(cleanText) || (/Energy\s*As\s*A/i.test(cleanText) && /Demand\s*\(/i.test(cleanText)))) {
+  if (!cleanText.includes('- - - ') && (/equipment_caches\s*\{|currentDemandKW|totalEnergyKWh|baselineEnergyKWh|projectedSavingsPercent|eaasStatus|billingTier|equipmentEnergySummary|equipmentSummary|totalEquipDemandKW/i.test(cleanText) || (/Energy\s*As\s*A/i.test(cleanText) && /Demand\s*\(/i.test(cleanText)))) {
     result.docType = 'Standalone Energy As A Service Data';
     result.sections['EnergyAsA'] = parseEnergySection(cleanText, 'EnergyAsAService.json');
     return result;
@@ -1369,6 +1369,7 @@ function parsePrefsDocument(text) {
       }
       result.sections['ccu_sanity_report'] = {
         name: 'ccu_sanity_report',
+        sourceSection: 'a75f.io.renatus_preferences',
         type: 'sanityReport',
         entries: parsedEntries,
         parsed: parseSanityReportData(parsedEntries),
@@ -2460,11 +2461,6 @@ function parseUsbEventsData(rawInput, fileName = '') {
       }
     }
 
-    // If CM4 and port is still N/A or NA, fallback to standard internal TI interface
-    if (isCM4 && (port === 'N/A' || port === 'NA' || !port)) {
-      port = '/dev/ttyS1 (Internal TI)';
-    }
-
     return {
       timestamp,
       type,
@@ -2501,7 +2497,6 @@ function parseUsbEventsData(rawInput, fileName = '') {
 
             if (isCm4) {
               dev = 'Control Mote (CM4)';
-              if (!prt || prt === 'N/A' || prt === 'NA') prt = '/dev/ttyS1 (Internal TI)';
             }
 
             return {
@@ -2540,7 +2535,6 @@ function parseUsbEventsData(rawInput, fileName = '') {
 
       if (isCm4) {
         dev = 'Control Mote (CM4)';
-        if (!prt || prt === 'N/A' || prt === 'NA') prt = '/dev/ttyS1 (Internal TI)';
       }
 
       return {
@@ -2880,7 +2874,55 @@ function parseEnergySection(rawText, name = 'EnergyAsA') {
   };
 }
 
+function parseEnergyEquipmentCaches(rawText, fileName) {
+  const records = [];
+  const errors = [];
+  const startPattern = /\bequipment_caches\s*\{/g;
+  let match;
+  while ((match = startPattern.exec(rawText))) {
+    let depth = 1, quoted = false, escaped = false, end = startPattern.lastIndex;
+    for (; end < rawText.length && depth; end++) {
+      const char = rawText[end];
+      if (quoted) {
+        if (escaped) escaped = false;
+        else if (char === '\\') escaped = true;
+        else if (char === '"') quoted = false;
+      } else if (char === '"') quoted = true;
+      else if (char === '{') depth++;
+      else if (char === '}') depth--;
+    }
+    if (depth) {
+      errors.push(`Incomplete equipment_caches block at character ${match.index + 1}.`);
+      break;
+    }
+    const block = rawText.slice(match.index, end);
+    startPattern.lastIndex = end;
+    const field = name => {
+      const found = block.match(new RegExp(`\\b${name}\\s*:\\s*("(?:\\\\.|[^"\\\\])*"|[^\\s{}]+)`));
+      if (!found) return null;
+      if (found[1].startsWith('"')) {
+        try { return JSON.parse(found[1]); } catch (error) { return found[1].slice(1, -1); }
+      }
+      return found[1];
+    };
+    const key = field('key');
+    const cacheType = block.match(/\b([a-zA-Z0-9_]+_equipment_cache)\s*\{/)?.[1] || null;
+    if (!key || !cacheType) errors.push(`Equipment cache ${records.length + 1} is missing ${!key ? 'its key' : 'its cache type'}.`);
+    records.push({
+      key, cacheType, consumptionPointId: field('consumption_point_i_d'),
+      timestamp: field('last_calculation_timestamp'), retention: field('retention_period'),
+      unit: field('unit'), cumulative: field('last_cumulative_consumption'),
+      currentReadings: field('total_current_readings'), raw: block
+    });
+  }
+  return { kind:'equipmentCaches', fileName, rawText, records, errors,
+    consumptionPoints: records, totalPoints: records.length, entries: {equipment_caches: records} };
+}
+
 function parseEnergyData(rawInput, fileName = '') {
+  if (typeof rawInput === 'string' && /\bequipment_caches\s*\{/.test(rawInput)) {
+    return parseEnergyEquipmentCaches(rawInput, fileName);
+  }
   let data = {};
   let rawText = typeof rawInput === 'string' ? rawInput : JSON.stringify(rawInput, null, 2);
   let entries = {};
@@ -3389,11 +3431,11 @@ function parseDaysArray(valStr) {
   if (Array.isArray(valStr)) return valStr;
   if (typeof valStr !== 'string') return [];
   const trimmed = valStr.trim();
+  try {
+    const parsed = JSON.parse(trimmed);
+    if (Array.isArray(parsed)) return parsed;
+  } catch (e) {}
   if (!trimmed.startsWith('[') || !trimmed.endsWith(']')) {
-    try {
-      const parsed = JSON.parse(valStr);
-      if (Array.isArray(parsed)) return parsed;
-    } catch (e) {}
     return [];
   }
 
@@ -3471,7 +3513,34 @@ function resolveScheduleTagDisplay(ent, key, labelMap) {
   return valStr;
 }
 
-function formatScheduleValue(days, timeStr, ent) {
+function formatSchedulableValues(data) {
+  const present = value => value !== undefined && value !== null && value !== '';
+  const time = (hour, minute, isEnd = false) => {
+    if (!present(hour) || !present(minute) || !Number.isInteger(Number(hour)) || !Number.isInteger(Number(minute)) ||
+        Number(hour) < 0 || Number(hour) > (isEnd ? 24 : 23) || Number(minute) < 0 || Number(minute) > 59 ||
+        (Number(hour) === 24 && Number(minute) !== 0)) return null;
+    return `${String(Number(hour)).padStart(2, '0')}:${String(Number(minute)).padStart(2, '0')}`;
+  };
+  const fields = [];
+  const start = time(data.sthh, data.stmm), end = time(data.ethh, data.etmm, true);
+  if (start && end) fields.push(`(${start} - ${end})`);
+  else for (const key of ['sthh', 'stmm', 'ethh', 'etmm']) if (present(data[key])) fields.push(`${key}: ${data[key]}`);
+  if (present(data.heatVal) && present(data.coolVal)) fields.push(`(${data.heatVal} - ${data.coolVal})`);
+  else for (const key of ['heatVal', 'coolVal']) if (present(data[key])) fields.push(`${key}: ${data[key]}`);
+  const limits = [
+    ['heatingUserLimitMin', 'heatingUserLimitMax', 'heatingDeadband'],
+    ['coolingUserLimitMin', 'coolingUserLimitMax', 'coolingDeadband']
+  ];
+  if (limits.every(([min, max]) => present(data[min]) && present(data[max]))) {
+    const formatLimit = ([min, max, deadband]) => `${data[min]} - ${data[max]}${present(data[deadband]) ? ` (${data[deadband]})` : ''}`;
+    fields.push(`[${limits.map(formatLimit).join(' | ')}]`);
+  } else {
+    for (const key of limits.flat()) if (present(data[key])) fields.push(`${key}: ${data[key]}`);
+  }
+  return fields.join(' ');
+}
+
+function formatScheduleValue(days, timeStr) {
   const dayList = Array.isArray(days) ? days : [];
   const lines = [];
   if (dayList.length === 0) {
@@ -3479,67 +3548,15 @@ function formatScheduleValue(days, timeStr, ent) {
   }
   for (let i = 0; i < dayList.length; i++) {
     const d = dayList[i];
-    let line = formatDayTimeWindow(d);
-
-    if (d.heatVal !== undefined && d.coolVal !== undefined) {
-      line += ` (${Math.floor(d.heatVal)} - ${Math.floor(d.coolVal)})`;
-    } else if (d.heatVal !== undefined) {
-      line += ` (${Math.floor(d.heatVal)})`;
-    } else if (d.coolVal !== undefined) {
-      line += ` (${Math.floor(d.coolVal)})`;
-    }
-
-    const heatMin = d.heatingUserLimitMin !== undefined ? Math.floor(d.heatingUserLimitMin) : null;
-    const heatMax = d.heatingUserLimitMax !== undefined ? Math.floor(d.heatingUserLimitMax) : null;
-    const heatDb = d.heatingDeadband !== undefined ? Math.floor(d.heatingDeadband) : null;
-
-    const coolMin = d.coolingUserLimitMin !== undefined ? Math.floor(d.coolingUserLimitMin) : null;
-    let coolMax = null;
-    if (d.coolingUserLimitMax !== undefined && d.coolingUserLimitMax < 100) {
-      coolMax = Math.floor(d.coolingUserLimitMax);
-    } else if (coolMin !== null && heatMax !== null && heatMin !== null) {
-      coolMax = coolMin + (heatMax - heatMin);
-    } else if (d.coolVal !== undefined && coolMin !== null) {
-      coolMax = Math.round(d.coolVal + (d.coolVal - coolMin));
-    } else if (d.coolingUserLimitMax !== undefined) {
-      coolMax = Math.floor(d.coolingUserLimitMax);
-    }
-    const coolDb = d.coolingDeadband !== undefined ? Math.floor(d.coolingDeadband) : null;
-
-    if (heatMin !== null && heatMax !== null && coolMin !== null && coolMax !== null) {
-      const heatDbStr = heatDb !== null ? ` (${heatDb})` : '';
-      const coolDbStr = coolDb !== null ? ` (${coolDb})` : '';
-      line += `[${heatMin} - ${heatMax}${heatDbStr} |${coolMin} - ${coolMax}${coolDbStr} ]`;
-    } else if (heatMin !== null && heatMax !== null) {
-      const heatDbStr = heatDb !== null ? ` (${heatDb})` : '';
-      line += `[${heatMin} - ${heatMax}${heatDbStr} ]`;
-    } else if (coolMin !== null && coolMax !== null) {
-      const coolDbStr = coolDb !== null ? ` (${coolDb})` : '';
-      line += `[${coolMin} - ${coolMax}${coolDbStr} ]`;
-    }
-
-    lines.push(line);
+    const dayIdx = typeof d.day === 'number' ? Math.floor(d.day) : parseInt(d.day, 10);
+    const dayName = OCCUPANCY_DAY_NAMES[dayIdx] || `Day ${dayIdx}`;
+    const values = formatSchedulableValues(d);
+    lines.push(`${dayName}${values ? ' ' + values : ''}`);
   }
 
   // Display timestamp in newline which saves space
   if (timeStr && timeStr !== '-') {
     lines.push(`@${timeStr}`);
-  }
-
-  if (ent) {
-    const metaLines = [];
-    const setback = resolveScheduleTagDisplay(ent, 'unoccupiedZoneSetback', null);
-    const schedGroup = resolveScheduleTagDisplay(ent, 'scheduleGroup', SCHEDULE_GROUP_LABELS);
-    const tempMode = resolveScheduleTagDisplay(ent, 'temperatureMode', TEMPERATURE_MODE_LABELS);
-
-    if (setback !== null) metaLines.push(`unoccupiedZoneSetback - ${setback}`);
-    if (schedGroup !== null) metaLines.push(`scheduleGroup - ${schedGroup}`);
-    if (tempMode !== null) metaLines.push(`temperatureMode - ${tempMode}`);
-
-    if (metaLines.length > 0) {
-      if (lines.length > 0) lines.push('');
-      metaLines.forEach(ml => lines.push(ml));
-    }
   }
 
   return lines;
@@ -3574,16 +3591,82 @@ function parseVacationRange(rawRange) {
   return { stdt, etdt };
 }
 
-function formatVacationValue(range, timeStr) {
+function formatVacationValue(range, timeStr, valuesRange) {
   const lines = [];
   if (range) {
     if (range.stdt) lines.push(range.stdt);
     if (range.etdt) lines.push(range.etdt);
   }
+  const values = valuesRange && typeof valuesRange === 'object' && !Array.isArray(valuesRange) ? formatSchedulableValues(valuesRange) : '';
+  if (values) lines.push(values);
   if (timeStr && timeStr !== '-') {
     lines.push(`@${timeStr}`);
   }
   return lines;
+}
+
+function formatSpecialScheduleValue(range, timeStr) {
+  const lines = [];
+  const dateValue = value => {
+    const text = String(value ?? '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
+    const date = new Date(`${text}T00:00:00Z`);
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === text ? date : null;
+  };
+  const start = range && dateValue(range.stdt);
+  const end = range && dateValue(range.etdt);
+  if (!start || !end || start > end) {
+    return ['Unable to display special schedule: invalid or missing date range. Inspect the original entity for details.'];
+  }
+  const fields = formatSchedulableValues(range);
+  const count = Math.floor((end - start) / 86400000) + 1;
+  const maxDays = 3660;
+  for (let i = 0; i < Math.min(count, maxDays); i++) {
+    lines.push(`${new Date(start.getTime() + i * 86400000).toISOString().slice(0, 10)}${fields ? ' ' + fields : ''}`);
+  }
+  if (timeStr && timeStr !== '-') lines[lines.length - 1] += ` @${timeStr}`;
+  if (count > maxDays) lines.push(`Showing ${maxDays} of ${count} days. Inspect the original entity for the complete range.`);
+  return lines;
+}
+
+function renderPointSchedules(definitions, timeStr) {
+  if (!Array.isArray(definitions)) {
+    return `<div>Unable to decode point definitions. Inspect the original entity for details.</div>`;
+  }
+  if (!definitions.length) return '<div>No Point Schedules Configured</div>';
+  const groupLabels = {
+    0: '7 Day Schedule', 1: 'Weekday + Saturday + Sunday Schedule',
+    2: 'Weekday + Weekend Schedule', 3: 'Everyday Schedule'
+  };
+  const line = (label, value) => value === undefined || value === null || value === '' ? '' :
+    `<div>${escapeHtml(label)} - <strong>${escapeHtml(Array.isArray(value) ? `[${value.join(', ')}]` : String(value))}</strong></div>`;
+  return definitions.map((definition, index) => {
+    if (!definition || typeof definition !== 'object' || Array.isArray(definition)) {
+      return `<div style="${index ? 'border-top: 1px solid var(--border-color); margin-top: 12px; padding-top: 12px;' : ''}">Unable to decode point schedule ${index + 1}.</div>`;
+    }
+    const days = parseDaysArray(definition.days);
+    const dayLines = days.map((day, dayIndex) => {
+      const timestamp = dayIndex === days.length - 1 && timeStr && timeStr !== '-' ? ` @${timeStr}` : '';
+      const dayIdx = typeof day.day === 'number' ? Math.floor(day.day) : parseInt(day.day, 10);
+      const dayName = OCCUPANCY_DAY_NAMES[dayIdx] || `Day ${dayIdx}`;
+      const values = formatSchedulableValues(day);
+      return `<div>${escapeHtml(dayName)}${values ? ' ' + escapeHtml(values) : ''} Value - <strong>${escapeHtml(String(day.val ?? '-'))}</strong>${escapeHtml(timestamp)}</div>`;
+    }).join('');
+    const group = definition.scheduleGroup;
+    const label = group !== undefined && group !== null && group !== '' ? groupLabels[Number(group)] : null;
+    const groupText = label ? `${group} (${label})` : group;
+    return `<div style="${index ? 'border-top: 1px solid var(--border-color); margin-top: 12px; padding-top: 12px;' : ''}">
+      <div style="font-weight: 700;">${escapeHtml(String(definition.dis ?? 'Point Schedule'))}</div>
+      ${line('ID', typeof definition.id === 'string' ? definition.id.replace(/^@+/, '') : definition.id)}
+      ${line('Query', definition.query)}
+      ${line('Default Value', definition.defaultValue)}
+      ${line('Unit', definition.unit)}
+      ${line('Builder Type', definition.builderType)}
+      ${line('Tags', definition.tags)}
+      ${dayLines || '<div>No Schedule Events Configured</div>'}
+      ${line('Schedule Group', groupText)}
+    </div>`;
+  }).join('');
 }
 
 function formatEntityDuration(dur) {
@@ -3751,7 +3834,9 @@ function parseEntityData(rawInput, fileName = '') {
       if (dictStr[i] === ':') {
         i++;
         let val = '';
+        let quoted = false;
         if (i < len && dictStr[i] === '"') {
+          quoted = true;
           i++;
           let valStart = i;
           while (i < len && dictStr[i] !== '"') {
@@ -3759,6 +3844,7 @@ function parseEntityData(rawInput, fileName = '') {
             else i++;
           }
           val = dictStr.substring(valStart, i);
+          try { val = JSON.parse(`"${val}"`); } catch (e) { /* Preserve non-JSON Haystack escapes. */ }
           if (i < len && dictStr[i] === '"') i++;
         } else if (i < len && (dictStr[i] === '[' || dictStr[i] === '{')) {
           const openChar = dictStr[i];
@@ -3808,7 +3894,11 @@ function parseEntityData(rawInput, fileName = '') {
           }
         }
 
-        if (val === 'N' || val === 'null' || val === '"null"') {
+        if (['specialScheduleRef','special_schedule_ref','vacationRef','vacation_ref'].includes(key) && val.startsWith('[')) {
+          tags[key] = entityReferenceValues(val) ?? val;
+        } else if (quoted && val.startsWith('[')) {
+          tags[key] = val;
+        } else if (val === 'N' || val === 'null' || val === '"null"') {
           tags[key] = null;
         } else if (val === 'true' || val === 'T') {
           tags[key] = true;
@@ -3816,6 +3906,8 @@ function parseEntityData(rawInput, fileName = '') {
           tags[key] = false;
         } else if (val.startsWith('@')) {
           tags[key] = val;
+        } else if (key === 'pointDefinitions') {
+          tags[key] = parsePointDefinitions(val);
         } else if (val.startsWith('[') || key === 'days') {
           tags[key] = parseDaysArray(val);
         } else if (!isNaN(val) && val !== '') {
@@ -3839,6 +3931,36 @@ function parseEntityData(rawInput, fileName = '') {
     return tags;
   }
 
+  function parsePointDefinitions(value) {
+    if (Array.isArray(value)) return value;
+    if (typeof value !== 'string' || !value.trim().startsWith('[') || !value.trim().endsWith(']')) return value;
+    try {
+      const parsed = JSON.parse(value);
+      if (Array.isArray(parsed)) return parsed;
+    } catch (e) { /* Haystack dictionaries are not JSON. */ }
+    const text = value.trim();
+    const definitions = [];
+    let index = 1;
+    while (index < text.length - 1) {
+      while (index < text.length - 1 && /[\s,]/.test(text[index])) index++;
+      if (index === text.length - 1) break;
+      if (text[index] !== '{') return value;
+      const start = index++;
+      let depth = 1, quoted = false, escaped = false;
+      while (index < text.length - 1 && depth) {
+        const ch = text[index++];
+        if (escaped) escaped = false;
+        else if (ch === '\\' && quoted) escaped = true;
+        else if (ch === '"') quoted = !quoted;
+        else if (!quoted && ch === '{') depth++;
+        else if (!quoted && ch === '}') depth--;
+      }
+      if (depth || quoted) return value;
+      definitions.push(parseHaystackZincTags(text.slice(start + 1, index - 1)));
+    }
+    return definitions;
+  }
+
   // Helper: Parse HayStackEntity(Id=..., allEntries={@...={...}}) lines
   function parseHaystackEntityLines(text) {
     if (!text || typeof text !== 'string') return [];
@@ -3860,7 +3982,12 @@ function parseEntityData(rawInput, fileName = '') {
       let depth = 0;
       let braceStart = innerStart + 1;
       let braceEnd = -1;
+      let quoted = false, escaped = false;
       for (let j = braceStart; j < trimmed.length; j++) {
+        if (escaped) { escaped = false; continue; }
+        if (quoted && trimmed[j] === '\\') { escaped = true; continue; }
+        if (trimmed[j] === '"') { quoted = !quoted; continue; }
+        if (quoted) continue;
         if (trimmed[j] === '{') depth++;
         else if (trimmed[j] === '}') {
           depth--;
@@ -4942,6 +5069,14 @@ function parseEntityData(rawInput, fileName = '') {
 
     const days = parseDaysArray(dataObj.days || dataObj.scheduleDays || dataObj.dayList);
     const range = parseVacationRange(dataObj.range);
+    let specialRange = dataObj.range;
+    if (typeof specialRange === 'string') {
+      const text = specialRange.trim();
+      if (text.startsWith('{') && text.endsWith('}')) {
+        try { specialRange = JSON.parse(text); }
+        catch (e) { specialRange = parseHaystackZincTags(text.slice(1, -1)); }
+      }
+    }
 
     const sRef = cleanHaystack(dataObj.siteRef || dataObj.site_ref || '');
     const oRef = cleanHaystack(dataObj.organizationRef || dataObj.organization_ref || '');
@@ -4952,7 +5087,16 @@ function parseEntityData(rawInput, fileName = '') {
     const gRef = cleanHaystack(dataObj.gatewayRef || dataObj.gateway_ref || dataObj.gwRef || '');
     const cRef = cleanHaystack(dataObj.ccuRef || dataObj.ccu_ref || '');
     const pRef = cleanHaystack(dataObj.pointRef || dataObj.point_ref || '');
-    const refsSearchText = [sRef, oRef, fRef, rRef, eRef, dRef, gRef, cRef, pRef].filter(Boolean).join(' ');
+    const scheduleRef = cleanHaystack(dataObj.scheduleRef || dataObj.schedule_ref || '');
+    const pointDefinitionRef = cleanHaystack(dataObj.pointDefinitionRef || dataObj.point_definition_ref || '');
+    const normalizeListReference = value => {
+      const parsed = entityReferenceValues(value);
+      return parsed === null ? value : Array.isArray(value) || (typeof value === 'string' && value.trim().startsWith('[')) ? parsed : (parsed[0] || '');
+    };
+    const specialScheduleRef = normalizeListReference(dataObj.specialScheduleRef ?? dataObj.special_schedule_ref ?? '');
+    const vacationRef = normalizeListReference(dataObj.vacationRef ?? dataObj.vacation_ref ?? '');
+    const pointDefinitions = parsePointDefinitions(dataObj.pointDefinitions);
+    const refsSearchText = [sRef, oRef, fRef, rRef, eRef, dRef, gRef, cRef, pRef, scheduleRef, pointDefinitionRef, specialScheduleRef, vacationRef].filter(Boolean).join(' ');
     const daysSearchText = Array.isArray(days) ? days.map(d => OCCUPANCY_DAY_NAMES[Math.floor(d.day)] || '').join(' ') : '';
     const rangeSearchText = range ? `${range.stdt || ''} ${range.etdt || ''}` : '';
     const searchText = (id + ' ' + dis + ' ' + category + ' ' + categoryTitle + ' ' + markers.join(' ') + ' ' + (dataObj.unit || '') + ' ' + refsSearchText + ' ' + daysSearchText + ' ' + rangeSearchText + ' ' + (dataObj.bacnetId ?? '') + ' ' + (dataObj.bacnetType ?? '')).toLowerCase();
@@ -4978,6 +5122,7 @@ function parseEntityData(rawInput, fileName = '') {
       createdDateTime: dataObj.createdDateTime || null,
       days,
       range,
+      specialRange,
       siteRef: sRef,
       organizationRef: oRef,
       floorRef: fRef,
@@ -4987,6 +5132,11 @@ function parseEntityData(rawInput, fileName = '') {
       gatewayRef: gRef,
       ccuRef: cRef,
       pointRef: pRef,
+      scheduleRef,
+      pointDefinitionRef,
+      specialScheduleRef,
+      vacationRef,
+      pointDefinitions,
       markers,
       tags: markers,
       _searchText: searchText,
@@ -7088,13 +7238,10 @@ function renderUsbEventsTableRows(eventsList) {
       if (!displayDevice || displayDevice === 'N/A' || displayDevice === 'NA') {
         displayDevice = 'Control Mote (CM4)';
       }
-      if (!displayPort || displayPort === 'N/A' || displayPort === 'NA') {
-        displayPort = '/dev/ttyS1 (Internal TI)';
-      }
     }
 
     if (!displayPort || displayPort === 'N/A' || displayPort === 'NA') {
-      displayPort = 'Internal';
+      displayPort = 'Not available';
     }
     if (!displayDevice || displayDevice === 'N/A' || displayDevice === 'NA') {
       displayDevice = 'USB Device';
@@ -7784,6 +7931,100 @@ function copyMessagesRaw() {
 }
 
 // Energy As A Service (EaaS) Renderer
+function renderEnergyEquipmentCaches(paneEl, data) {
+  const entitySection = currentParsedDoc?.sections?.Renatus_Entity;
+  const entities = entitySection?.parsed?.entities || [];
+  const byId = new Map();
+  for (const entity of entities) {
+    const id = bacnetRef(entity.id);
+    if (!id) continue;
+    if (!byId.has(id)) byId.set(id, entity);
+    else byId.set(id, null);
+  }
+  const sites = entities.filter(entity => entity.category === 'site');
+  const value = input => input === null || input === undefined || input === '' ? '—' : escapeHtml(String(input));
+  const cacheLabels = {
+    nameplate_based_equipment_cache: 'Nameplate-based',
+    external_equipment_cache: 'External (Modbus / BACnet)',
+    ct_based_equipment_cache: 'CT-based'
+  };
+  const rows = data.records.map(record => {
+    const point = byId.get(bacnetRef(record.key));
+    const equipRef = point?.equipRef || point?.raw?.equipRef || point?.raw?.equip_ref;
+    const equipment = equipRef ? byId.get(bacnetRef(equipRef)) : null;
+    const siteRef = point?.siteRef || point?.raw?.siteRef || equipment?.siteRef || equipment?.raw?.siteRef;
+    const site = siteRef ? byId.get(bacnetRef(siteRef)) : (sites.length === 1 ? sites[0] : null);
+    const zone = resolveIanaTimezone(site?.tz || site?.raw?.tz);
+    let timestamp = value(record.timestamp);
+    if (record.timestamp !== null && /^-?\d+$/.test(record.timestamp)) {
+      const date = new Date(Number(record.timestamp));
+      if (!Number.isNaN(date.getTime())) {
+        timestamp = `${value(formatSiteTime(date.toISOString(), zone || 'UTC'))} <span style="color: var(--text-muted);">(${value(zone || 'UTC; site timezone unavailable')})</span><br><small>Epoch ms: ${value(record.timestamp)}</small>`;
+      }
+    }
+    const equipDetails = equipment
+      ? `<strong>${value(equipment.dis || equipment.id)}</strong><br><small>ID: ${value(equipment.id)}</small>`
+      : equipRef ? `Not found / ambiguous<br><small>equipRef: ${value(equipRef)}</small>` : 'Not resolved';
+    const details = [
+      record.cumulative !== null ? `Last cumulative consumption: <strong>${value(record.cumulative)} ${value(record.unit)}</strong>` : '',
+      record.currentReadings !== null ? `Total current readings: <strong>${value(record.currentReadings)}</strong>` : ''
+    ].filter(Boolean).join('<br>') || '—';
+    return `<tr data-energy-cache-row>
+      <td>${equipDetails}</td>
+      <td>${point ? `<strong>${value(point.dis || point.id)}</strong><br>` : 'Not found / ambiguous<br>'}<small>Key: ${value(record.key)}</small>${record.consumptionPointId && record.consumptionPointId !== record.key ? `<br><small>Consumption point ID: ${value(record.consumptionPointId)}</small>` : ''}</td>
+      <td>${value(cacheLabels[record.cacheType] || record.cacheType)}<br><small>${value(record.cacheType)}</small></td>
+      <td>${timestamp}</td><td>${value(record.retention)}</td><td>${value(record.unit)}</td><td>${details}</td>
+      <td><details><summary>View</summary><pre style="white-space: pre-wrap; overflow-wrap: anywhere;">${value(record.raw)}</pre></details></td>
+    </tr>`;
+  }).join('');
+  const entitySource = entitySection ? (entitySection.sourceFile || entitySection.name) : '';
+  paneEl.innerHTML = `
+    <div class="notice-banner info" style="margin-bottom: 20px;">
+      <span style="font-size: 24px;">⚡</span><div>
+        <strong>Energy equipment calculation caches</strong>
+        <div>${data.records.length} cache records &bull; Equipment and site timezone source: ${entitySource ? `<strong>${value(entitySource)}</strong>` : 'Renatus entity data not loaded'}</div>
+        <div>Retention period is shown as recorded; its unit is not specified in the cache.</div>
+      </div>
+      <button class="btn btn-outline btn-sm" onclick="copyEnergyRaw()">Copy Raw</button>
+    </div>
+    ${data.errors.length ? `<div class="notice-banner" role="alert">${data.errors.map(value).join('<br>')}</div>` : ''}
+    <div class="card" style="overflow-x: auto;">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px;">
+        <span data-energy-cache-count aria-live="polite">Showing ${data.records.length} of ${data.records.length} records</span>
+        <button class="btn btn-secondary btn-sm" onclick="resetEnergyCacheFilters(this)">Clear filters</button>
+      </div>
+      <table class="data-table"><thead>
+      <tr><th>Equipment</th><th>Consumption point</th><th>Calculation source</th><th>Last calculation</th><th>Retention period</th><th>Unit</th><th>Cache values</th><th>Raw</th></tr>
+      <tr>${['Equipment','Consumption point','Calculation source','Last calculation','Retention period','Unit','Cache values','Raw'].map((label, index) =>
+        `<th><input type="text" class="filter-input-sm" data-energy-cache-filter="${index}" aria-label="Filter ${label}" placeholder="Filter..." oninput="filterEnergyCaches(this)" /></th>`
+      ).join('')}</tr></thead>
+      <tbody>${rows}<tr data-energy-cache-empty ${data.records.length ? 'hidden' : ''}><td colspan="8">${data.records.length ? 'No records match the column filters.' : 'No complete equipment cache records found.'}</td></tr></tbody></table>
+    </div>`;
+}
+
+function filterEnergyCaches(control) {
+  const card = control.closest('.card');
+  const filters = Array.from(card.querySelectorAll('[data-energy-cache-filter]'), input => ({
+    column: Number(input.dataset.energyCacheFilter), value: input.value.trim().toLowerCase()
+  })).filter(filter => filter.value);
+  const rows = card.querySelectorAll('[data-energy-cache-row]');
+  let visible = 0;
+  rows.forEach(row => {
+    const matches = filters.every(filter => (row.cells[filter.column]?.textContent || '').toLowerCase().includes(filter.value));
+    row.hidden = !matches;
+    if (matches) visible++;
+  });
+  card.querySelector('[data-energy-cache-count]').textContent = `Showing ${visible} of ${rows.length} records`;
+  card.querySelector('[data-energy-cache-empty]').hidden = visible > 0;
+}
+
+function resetEnergyCacheFilters(button) {
+  const card = button.closest('.card');
+  const inputs = card.querySelectorAll('[data-energy-cache-filter]');
+  inputs.forEach(input => { input.value = ''; });
+  filterEnergyCaches(button);
+}
+
 function renderEnergyAsAPane(paneEl, secData) {
   const p = secData.parsed;
   if (!p) {
@@ -7792,6 +8033,10 @@ function renderEnergyAsAPane(paneEl, secData) {
         No Energy As A Service metrics found in this section.
       </div>
     `;
+    return;
+  }
+  if (p.kind === 'equipmentCaches') {
+    renderEnergyEquipmentCaches(paneEl, p);
     return;
   }
 
@@ -8579,7 +8824,7 @@ function copyEntityId(rawId, el) {
   }
 }
 
-// pointRef copies also find the referenced entity by ID.
+// Point and schedule reference copies also find the referenced entity by ID.
 function copyParentReference(key, rawVal, btnEl) {
   const textToCopy = buildEntityReferenceQuery(key, rawVal);
 
@@ -8616,10 +8861,18 @@ function renderParentReferences(ent) {
     { key: 'roomRef', val: ent.roomRef || ent.raw?.roomRef || ent.raw?.room_ref || ent.raw?.zoneRef },
     { key: 'equipRef', val: ent.equipRef || ent.raw?.equipRef || ent.raw?.equip_ref },
     { key: 'deviceRef', val: ent.deviceRef || ent.raw?.deviceRef || ent.raw?.device_ref || ent.raw?.devRef },
-    { key: 'pointRef', val: ent.pointRef || ent.raw?.pointRef || ent.raw?.point_ref }
+    { key: 'pointRef', val: ent.pointRef || ent.raw?.pointRef || ent.raw?.point_ref },
+    { key: 'scheduleRef', val: ent.scheduleRef || ent.raw?.scheduleRef || ent.raw?.schedule_ref },
+    { key: 'pointDefinitionRef', val: ent.pointDefinitionRef || ent.raw?.pointDefinitionRef || ent.raw?.point_definition_ref },
+    { key: 'specialScheduleRef', val: ent.specialScheduleRef || ent.raw?.specialScheduleRef || ent.raw?.special_schedule_ref },
+    { key: 'vacationRef', val: ent.vacationRef || ent.raw?.vacationRef || ent.raw?.vacation_ref }
   ];
 
-  const activeRefs = refDefs.filter(r => r.val && String(r.val).trim() !== '' && String(r.val) !== 'null' && String(r.val) !== 'undefined');
+  const activeRefs = refDefs.flatMap(r => {
+    if (!['specialScheduleRef', 'vacationRef'].includes(r.key)) return [r];
+    const values = entityReferenceValues(r.val);
+    return values === null ? [{key:r.key, invalid:true}] : values.map(val => ({key:r.key, val}));
+  }).filter(r => r.invalid || (r.val && String(r.val).trim() !== '' && String(r.val) !== 'null' && String(r.val) !== 'undefined'));
 
   if (activeRefs.length === 0) {
     return '<span style="color: var(--text-muted);">-</span>';
@@ -8628,6 +8881,7 @@ function renderParentReferences(ent) {
   return `
     <div style="display: flex; flex-direction: column; gap: 4px;">
       ${activeRefs.map(r => {
+        if (r.invalid) return `<div>Unable to decode ${escapeHtml(r.key)}. Inspect the original entity for details.</div>`;
         const rawVal = String(r.val).trim();
         const displayVal = rawVal.startsWith('@') ? rawVal : (rawVal === 'SYSTEM' ? rawVal : '@' + rawVal);
         const cleanVal = rawVal.replace(/^@+/, '');
@@ -9150,16 +9404,23 @@ function renderEntityTableRow(ent, siteTz) {
   } else if (ent.category === 'vacation') {
     const ts = ent.lastModifiedDateTime || ent.raw?.lastModifiedDateTime || ent.createdDateTime || ent.raw?.createdDateTime;
     const timeStr = formatSiteTime(ts, entTz);
-    const lines = formatVacationValue(ent.range, timeStr);
+    const lines = formatVacationValue(ent.range, timeStr, ent.specialRange);
     if (lines.length > 0) {
-      valHtml = `<div style="font-family: var(--font-mono); font-size: 11px; line-height: 1.45; white-space: nowrap; color: var(--text-primary);">${lines.map(l => `<div>${escapeHtml(l)}</div>`).join('')}</div>`;
+      valHtml = `<div>${lines.map(l => `<div>${escapeHtml(l)}</div>`).join('')}</div>`;
     }
   } else if (ent.category === 'schedule') {
     const ts = ent.lastModifiedDateTime || ent.raw?.lastModifiedDateTime || ent.createdDateTime || ent.raw?.createdDateTime;
     const timeStr = formatSiteTime(ts, entTz);
-    const lines = formatScheduleValue(ent.days, timeStr, ent);
-    if (lines.length > 0) {
-      valHtml = `<div style="font-family: var(--font-mono); font-size: 11px; line-height: 1.45; white-space: nowrap; color: var(--text-primary);">${lines.map(l => l === '' ? '<div style="height: 6px;"></div>' : `<div>${escapeHtml(l)}</div>`).join('')}</div>`;
+    if (markerTags.some(tag => tag.toLowerCase() === 'special')) {
+      const lines = formatSpecialScheduleValue(ent.specialRange, timeStr);
+      valHtml = `<div>${lines.map(l => `<div>${escapeHtml(l)}</div>`).join('')}</div>`;
+    } else if (ent.pointDefinitions !== undefined && ent.pointDefinitions !== null) {
+      valHtml = renderPointSchedules(ent.pointDefinitions, timeStr);
+    } else {
+      const lines = formatScheduleValue(ent.days, timeStr);
+      if (lines.length > 0) {
+        valHtml = `<div>${lines.map(l => `<div>${escapeHtml(l)}</div>`).join('')}</div>`;
+      }
     }
   } else if (ent.isWritable) {
     const act = ent.activePriority;
@@ -9183,13 +9444,34 @@ function renderEntityTableRow(ent, siteTz) {
   const unitHtml = (ent.category !== 'buildingOccupancy' && ent.category !== 'vacation' && ent.category !== 'schedule' && ent.unit && String(ent.unit).trim() !== '')
     ? `<span style="font-family: var(--font-mono); font-weight: 600; color: var(--accent-teal);">${escapeHtml(ent.unit)}</span>`
     : `<span style="color: var(--text-muted);">-</span>`;
+  const isScheduleData = ent.category === 'schedule' || ent.category === 'vacation';
+  const references = renderParentReferences(ent);
+  const scheduleMetadata = isScheduleData ? [
+    ['unoccupiedZoneSetback', resolveScheduleTagDisplay(ent, 'unoccupiedZoneSetback', null)],
+    ['scheduleGroup', resolveScheduleTagDisplay(ent, 'scheduleGroup', SCHEDULE_GROUP_LABELS)],
+    ['temperatureMode', resolveScheduleTagDisplay(ent, 'temperatureMode', TEMPERATURE_MODE_LABELS)],
+    ...['organization', 'reason'].map(key => [key, ent.raw?.[key]])
+  ].filter(([, value]) => value !== undefined && value !== null && String(value).trim() !== '')
+    .map(([key, value]) => `<div>${escapeHtml(key)} - <strong>${escapeHtml(String(value))}</strong></div>`).join('') : '';
+  const valueCells = isScheduleData
+    ? `<td class="entity-schedule-data" colspan="3" style="padding: 10px 14px; vertical-align: top; overflow-wrap: anywhere;">
+        <div data-schedule-value style="white-space: normal; overflow-wrap: anywhere;">${valHtml.replace(/white-space: nowrap/g, 'white-space: normal; overflow-wrap: anywhere')}${scheduleMetadata ? `<div style="margin-top: 6px;">${scheduleMetadata}</div>` : ''}</div>
+        <div data-schedule-references style="margin-top: 8px;"><div style="font-size: 11px; color: var(--text-muted); margin-bottom: 4px;">References</div>${references}</div>
+      </td>`
+    : `<td class="entity-current-value" style="padding: 10px 14px; vertical-align: top; width: 220px; min-width: 200px; max-width: 260px;">
+        <div style="max-width: 232px; white-space: normal; overflow-wrap: anywhere;">
+          ${valHtml.replace(/white-space: nowrap/g, 'white-space: normal; overflow-wrap: anywhere')}
+        </div>
+      </td>
+      <td style="padding: 10px 14px; vertical-align: top; text-align: center;">${unitHtml}</td>
+      <td style="padding: 10px 14px; vertical-align: top;">${references}</td>`;
 
-  const refsSearchText = [ent.siteRef, ent.organizationRef, ent.floorRef, ent.roomRef, ent.equipRef, ent.deviceRef, ent.gatewayRef, ent.ccuRef, ent.pointRef].filter(Boolean).join(' ');
+  const refsSearchText = [ent.siteRef, ent.organizationRef, ent.floorRef, ent.roomRef, ent.equipRef, ent.deviceRef, ent.gatewayRef, ent.ccuRef, ent.pointRef, ent.scheduleRef, ent.pointDefinitionRef, ent.specialScheduleRef, ent.vacationRef].filter(Boolean).join(' ');
   const daysSearchText = Array.isArray(ent.days) ? ent.days.map(d => OCCUPANCY_DAY_NAMES[Math.floor(d.day)] || '').join(' ') : '';
   const searchStr = ent._searchText || (ent.id + ' ' + ent.dis + ' ' + ent.category + ' ' + (ent.categoryTitle || '') + ' ' + (markerTags || []).join(' ') + ' ' + (ent.unit || '') + ' ' + refsSearchText + ' ' + daysSearchText).toLowerCase();
 
   return `
-    <tr class="entity-item-row" data-category="${escapeHtml(ent.category)}" data-catkey="${escapeHtml(catKey)}" data-equiptype="${escapeHtml(ent.equipType || '')}" data-text="${escapeHtml(searchStr)}" style="border-bottom: 1px solid var(--border-color);">
+    <tr class="entity-item-row${isScheduleData ? ' entity-schedule-row' : ''}" data-category="${escapeHtml(ent.category)}" data-catkey="${escapeHtml(catKey)}" data-equiptype="${escapeHtml(ent.equipType || '')}" data-text="${escapeHtml(searchStr)}" style="border-bottom: 1px solid var(--border-color);">
       <td style="padding: 10px 14px; vertical-align: top;">
         <div style="display: flex; flex-direction: column; gap: 5px; align-items: flex-start;">
           <span class="badge ${badgeClass}" style="font-weight: 600; font-size: 11px; padding: 2px 7px;">
@@ -9211,17 +9493,7 @@ function renderEntityTableRow(ent, siteTz) {
       <td style="padding: 10px 14px; vertical-align: top;">
         ${tagsHtml}
       </td>
-      <td class="entity-current-value" style="padding: 10px 14px; vertical-align: top; width: 220px; min-width: 200px; max-width: 260px;">
-        <div style="max-width: 232px; white-space: normal; overflow-wrap: anywhere;">
-          ${valHtml.replace(/white-space: nowrap/g, 'white-space: normal; overflow-wrap: anywhere')}
-        </div>
-      </td>
-      <td style="padding: 10px 14px; vertical-align: top; text-align: center;">
-        ${unitHtml}
-      </td>
-      <td style="padding: 10px 14px; vertical-align: top;">
-        ${renderParentReferences(ent)}
-      </td>
+      ${valueCells}
       <td style="padding: 10px 14px; text-align: center; vertical-align: top;">
         <div style="display: flex; gap: 6px; justify-content: center; align-items: center;">
           ${ent.isWritable ? `
@@ -9241,7 +9513,27 @@ function renderEntityTableRow(ent, siteTz) {
 function buildEntityReferenceQuery(key, rawValue) {
   const value = String(rawValue || '').replace(/^@+/, '').trim();
   const reference = `(${key}==\\"${value}\\" or ${key}==@${value})`;
-  return key === 'pointRef' ? `(${reference} or (id==\\"${value}\\" or id==@${value}))` : reference;
+  return key === 'pointRef' || key === 'scheduleRef' ? `(${reference} or (id==\\"${value}\\" or id==@${value}))` : reference;
+}
+
+function entityReferenceValues(value) {
+  if (value === undefined || value === null || value === '') return [];
+  let values = value;
+  if (typeof value === 'string') {
+    const text = value.trim();
+    if (!text) return [];
+    if (text.startsWith('[')) {
+      if (!text.endsWith(']')) return null;
+      try { values = JSON.parse(text); }
+      catch (error) {
+        const inner = text.slice(1, -1).trim();
+        values = inner ? inner.split(',').map(item => item.trim().replace(/^"([^"]*)"$/, '$1')) : [];
+      }
+    } else values = [text];
+  }
+  if (!Array.isArray(values)) return null;
+  if (values.some(item => typeof item !== 'string' || !item.trim() || /[\[\],"]/.test(item))) return null;
+  return values.map(item => item.trim().replace(/^[rs]:/, ''));
 }
 
 function normalizeEntitySearchQuery(value) {
@@ -9307,7 +9599,8 @@ function entitySearchField(entity, key) {
     const actualKey = Object.keys(source).find(field => field.toLowerCase() === name);
     if (actualKey !== undefined) {
       const value = source[actualKey];
-      if (value !== undefined && value !== null && value !== '' && value !== 'null' && value !== 'undefined') return {present:true,value};
+      if (Array.isArray(value) && value.length === 0) return {present:false,value:undefined};
+      if (value !== undefined && value !== null && value !== '' && value !== 'null' && value !== 'undefined' && (!Array.isArray(value) || value.length)) return {present:true,value};
     }
   }
   return {present:false,value:undefined};
@@ -9330,7 +9623,7 @@ function matchesEntitySearch(entity, query, searchText) {
         const comparison = token.match(/^(\w+)\s*(==|!=)\s*(?:"([^"]*)"|@?(.+))$/);
         if (comparison) {
           const actual = entitySearchField(entity,comparison[1]);
-          const matches = actual.present && normalize(actual.value) === normalize(comparison[3] ?? comparison[4]);
+          const matches = actual.present && (Array.isArray(actual.value) ? actual.value : [actual.value]).some(value => normalize(value) === normalize(comparison[3] ?? comparison[4]));
           values.push(comparison[2] === '!=' ? !matches : matches);
         } else values.push(tags.has(token) || entitySearchField(entity,token).present);
       }
@@ -9355,7 +9648,7 @@ function matchesEntitySearch(entity, query, searchText) {
   if (clauses.length && position === expression.length) {
     return clauses.some(({key,operator,value}) => {
       const actual = entitySearchField(entity,key);
-      const matches = actual.present && normalize(actual.value) === normalize(value);
+      const matches = actual.present && (Array.isArray(actual.value) ? actual.value : [actual.value]).some(item => normalize(item) === normalize(value));
       return operator === '!=' ? !matches : matches;
     });
   }
@@ -9627,7 +9920,7 @@ function inspectEntityRaw(entId, showModal = openModal) {
   const ent = sec.parsed.entities.find(e => e.id === entId);
   if (!ent) return;
   const rawContent = ent.rawLine || (typeof ent.raw === 'string' ? ent.raw : JSON.stringify(ent.raw || ent, null, 2));
-  showModal('Entity: ' + (ent.dis || ent.id), '<pre style="max-height: 480px; overflow: auto; font-family: var(--font-mono); font-size: 12px; white-space: pre-wrap; word-break: break-all; background: var(--bg-card); padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">' + escapeHtml(rawContent) + '</pre>');
+  showModal('Entity: ' + (ent.dis || ent.id), '<pre style="max-height: 480px; overflow: auto; font-family: var(--font-mono); font-size: 12px; white-space: pre-wrap; word-break: break-all; background: var(--bg-card); padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">' + escapeHtml(rawContent) + '</pre>', rawContent);
 }
 
 // ============================================================================
@@ -9677,7 +9970,7 @@ function renderPointsTableRow(pt) {
     }
   }
 
-  const ptRefsText = [pt.equipRef, pt.roomRef, pt.siteRef, pt.organizationRef, pt.floorRef, pt.deviceRef, pt.gatewayRef, pt.ccuRef, pt.pointRef].filter(Boolean).join(' ');
+  const ptRefsText = [pt.equipRef, pt.roomRef, pt.siteRef, pt.organizationRef, pt.floorRef, pt.deviceRef, pt.gatewayRef, pt.ccuRef, pt.pointRef, pt.scheduleRef, pt.pointDefinitionRef, pt.specialScheduleRef, pt.vacationRef].filter(Boolean).join(' ');
   const cleanPtId = String(pt.id || '').replace(/^@+/, '').trim();
   const jsCleanPtId = cleanPtId.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
   const searchStr = pt._searchText || (pt.id + ' ' + pt.dis + ' ' + pt.pointCategory + ' ' + (pt.hisInterpolate || '') + ' ' + ptRefsText).toLowerCase();
@@ -10578,7 +10871,7 @@ function openPriorityArrayModal(pointId, showModal = openModal) {
     </div>
   `;
 
-  showModal(`Priority Array: ${escapeHtml(ent.dis)}`, modalHtml);
+  showModal(`Priority Array: ${escapeHtml(ent.dis)}`, modalHtml, JSON.stringify(p, null, 2));
 }
 
 function togglePriorityArrayRawView() {
@@ -12102,6 +12395,34 @@ function renderPaneContent(paneEl, key, secData) {
   } else {
     renderGenericPane(paneEl, key, secData);
   }
+  const viewsWithSourceBanner = new Set([
+    'CCU_Info', 'Renatus_USB_Events', 'Renatus_Messages', 'Renatus_Entity'
+  ]);
+  if (!viewsWithSourceBanner.has(key)) {
+    const cfg = SECTION_CONFIG[key] || {name:key, icon:'📄'};
+    const source = secData.sourceFile || secData.sourceSection || secData.name || key;
+    const sectionName = secData.sourceSection || secData.name || key;
+    const section = secData.sourceFile
+      ? ` &bull; Section: <strong style="font-family: var(--font-mono);">${escapeHtml(sectionName)}</strong>` : '';
+    const nested = secData.sourceSection && secData.sourceSection !== secData.name
+      ? ` &bull; Item: <strong style="font-family: var(--font-mono);">${escapeHtml(secData.name || key)}</strong>` : '';
+    const entitySection = key === 'BACnet_Config' ? currentParsedDoc?.sections?.Renatus_Entity : null;
+    const entitySource = entitySection && (entitySection.sourceFile || entitySection.name);
+    const entitySectionName = entitySection?.sourceFile && currentParsedDoc.docType !== 'Standalone Renatus Entity & Writable Model'
+      ? ` &bull; Section: <strong style="font-family: var(--font-mono);">${escapeHtml(entitySection.name)}</strong>` : '';
+    const configSource = secData.derivedFromEntities ? '' :
+      `<div style="font-size: 13px; color: var(--text-secondary);">Source: <strong style="font-family: var(--font-mono); color: var(--accent-teal);">${escapeHtml(source)}</strong>${section}${nested}</div>`;
+    const objectsSource = entitySource
+      ? `<div style="font-size: 13px; color: var(--text-secondary);">BACnet objects source: <strong style="font-family: var(--font-mono); color: var(--accent-teal);">${escapeHtml(entitySource)}</strong>${entitySectionName}</div>` : '';
+    paneEl.insertAdjacentHTML('afterbegin', `
+      <div class="notice-banner info" style="margin-bottom: 20px;">
+        <span style="font-size: 24px;">${cfg.icon}</span>
+        <div>
+          <div style="font-size: 15px; font-weight: 700; color: var(--text-primary); margin-bottom: 2px;">${escapeHtml(cfg.name)}</div>
+          ${configSource}${objectsSource}
+        </div>
+      </div>`);
+  }
 }
 
 function renderRebootPane(paneEl, secData) {
@@ -13156,12 +13477,12 @@ function inspectAlert(index) {
       ${alertItem.conditionals && alertItem.conditionals.length > 0 ? `
         <div style="margin-top: 10px;">
           <strong>Conditionals (${alertItem.conditionals.length}):</strong>
-          <pre style="background: var(--bg-input); padding: 10px; border-radius: 4px; max-height: 140px; overflow: auto; margin-top: 6px; font-size: 11px;">${escapeHtml(JSON.stringify(alertItem.conditionals, null, 2))}</pre>
+          <pre style="background: var(--bg-input); padding: 10px; border-radius: 4px; white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 6px; font-size: 11px;">${escapeHtml(JSON.stringify(alertItem.conditionals, null, 2))}</pre>
         </div>
       ` : ''}
       <div style="margin-top: 10px;">
         <strong>Full Definition JSON:</strong>
-        <pre style="background: var(--bg-input); padding: 10px; border-radius: 4px; max-height: 180px; overflow: auto; margin-top: 6px; font-size: 11px;">${escapeHtml(JSON.stringify(alertItem.rawItem, null, 2))}</pre>
+        <pre style="background: var(--bg-input); padding: 10px; border-radius: 4px; white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 6px; font-size: 11px;">${escapeHtml(JSON.stringify(alertItem.rawItem, null, 2))}</pre>
       </div>
     </div>
   `;
@@ -13294,7 +13615,7 @@ function renderAnrPane(paneEl, secData) {
           <div style="margin-bottom: 8px; font-size: 13px;">
             <strong>Top Call Site:</strong> <code style="color: var(--accent-primary);">${escapeHtml(p.mainThread.topFrame || 'N/A')}</code>
           </div>
-          <div class="stack-trace-box">${escapeHtml(p.mainThread.stack || 'No stack lines')}</div>
+          <div class="stack-trace-box anr-trace-box">${escapeHtml(p.mainThread.stack || 'No stack lines')}</div>
         </div>
       </div>
     ` : ''}
@@ -13319,13 +13640,15 @@ function renderAnrPane(paneEl, secData) {
         </div>
       </div>
       <div class="card-body">
-        <div class="filter-toolbar">
-          <div class="filter-group">
-            <input type="text" class="search-input" id="threadSearchInput" placeholder="Filter by thread name or method..." oninput="filterAnrThreads()" style="min-width: 240px;" />
+        <div class="filter-toolbar anr-thread-toolbar">
+          <input type="text" class="search-input" id="threadSearchInput" placeholder="Filter by thread name or method..." oninput="filterAnrThreads()" />
+          <div class="filter-group anr-thread-actions">
             <button class="btn btn-outline btn-sm active" id="thBtnAll" onclick="filterThreadState('ALL')">All (${p.totalThreads})</button>
             <button class="btn btn-outline btn-sm" id="thBtnBlocked" onclick="filterThreadState('BLOCKED')">Blocked (${p.threads.filter(t => t.state === 'BLOCKED').length})</button>
             <button class="btn btn-outline btn-sm" id="thBtnRunnable" onclick="filterThreadState('RUNNABLE')">Runnable (${p.threads.filter(t => t.state === 'RUNNABLE').length})</button>
             <button class="btn btn-outline btn-sm" id="thBtnWaiting" onclick="filterThreadState('WAITING')">Waiting (${p.threads.filter(t => t.state === 'WAITING' || t.state === 'TIMED_WAITING').length})</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="setAnrThreadsExpanded(true)">Expand All</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="setAnrThreadsExpanded(false)">Collapse All</button>
           </div>
         </div>
 
@@ -13406,7 +13729,7 @@ function filterAnrThreads() {
             <span style="font-size: 11px; color: var(--text-secondary); font-family: var(--font-mono);">${escapeHtml(t.header)}</span>
             <button class="btn btn-outline btn-sm" onclick="copyThreadStack(${idx})">Copy Stack</button>
           </div>
-          <div class="stack-trace-box">${escapeHtml(t.stack || 'No stack frames')}</div>
+          <div class="stack-trace-box anr-trace-box">${escapeHtml(t.stack || 'No stack frames')}</div>
         </div>
       </div>
     `;
@@ -13419,6 +13742,16 @@ function toggleThreadItem(idx) {
   if (!item) return;
   item.classList.toggle('open');
   if (arrow) arrow.textContent = item.classList.contains('open') ? '▲' : '▼';
+}
+
+function setAnrThreadsExpanded(expanded) {
+  const container = document.getElementById('threadsListContainer');
+  if (!container) return;
+  container.querySelectorAll('.thread-item').forEach(item => {
+    item.classList.toggle('open', expanded);
+    const arrow = item.querySelector('[id^="threadArrow_"]');
+    if (arrow) arrow.textContent = expanded ? '▲' : '▼';
+  });
 }
 
 function renderDevSettingsPane(paneEl, secData) {
@@ -13901,7 +14234,7 @@ function renderGenericPane(paneEl, key, secData) {
 }
 
 // Modal Dialog Helpers
-function openModal(title, bodyHtml) {
+function openModal(title, bodyHtml, copyValue) {
   const modal = document.getElementById('detailsModal');
   const titleEl = document.getElementById('modalTitle');
   const bodyEl = document.getElementById('modalBody');
@@ -13909,6 +14242,8 @@ function openModal(title, bodyHtml) {
 
   titleEl.innerHTML = title;
   bodyEl.innerHTML = bodyHtml;
+  const copyBtn = document.getElementById('copyModalBtn');
+  if (copyBtn) copyBtn.onclick = () => copyText(copyValue ?? bodyEl.innerText, 'Inspection data');
   modal.classList.add('active');
 }
 
@@ -14065,7 +14400,14 @@ function exportAllJson() {
 }
 
 // Main Parse Action
-function doParse(textToParse) {
+function setUploadedFileName(name, size) {
+  const label = document.getElementById('uploadedFileName');
+  if (!label) return;
+  label.textContent = name ? `File: ${name}${size !== undefined && size !== null ? ` (${formatBytes(size)})` : ''}` : '';
+  label.hidden = !name;
+}
+
+function doParse(textToParse, sourceFile = 'Pasted content', uploadedFile = null) {
   const t0 = performance.now();
   const raw = (textToParse !== undefined ? textToParse : document.getElementById('prefsInput')?.value || '').trim();
 
@@ -14087,6 +14429,7 @@ function doParse(textToParse) {
 
   try {
     const doc = parsePrefsDocument(text);
+    for (const section of Object.values(doc.sections)) section.sourceFile = sourceFile;
     // Auto-attach extracted companion diagnostic files from ZIP archive if present
     if (extractedCcuInfo) {
       doc.sections['CCU_Info'] = parseCcuInfoSection(extractedCcuInfo.content, extractedCcuInfo.name);
@@ -14104,7 +14447,7 @@ function doParse(textToParse) {
       doc.sections['Renatus_Entity'] = parseEntitySection(extractedEntity.content, extractedEntity.name);
     }
     if (!doc.sections['BACnet_Config'] && doc.sections['Renatus_Entity']?.parsed?.entities?.some(hasBacnetData)) {
-      doc.sections['BACnet_Config'] = { name: 'BACnet_Config', type: 'bacnetConfig', entries: {} };
+      doc.sections['BACnet_Config'] = { name: 'BACnet_Config', type: 'bacnetConfig', entries: {}, derivedFromEntities: true };
     }
     resetEntityPaginationState();
     currentParsedDoc = doc;
@@ -14144,6 +14487,7 @@ function doParse(textToParse) {
 
     // Render Tabs and Sections
     renderSectionTabBar(doc.sections);
+    setUploadedFileName(uploadedFile?.name, uploadedFile?.size);
 
     // Collapse input card to give maximum view to data
     const inputBody = document.getElementById('inputCardBody');
@@ -14172,7 +14516,8 @@ function doParse(textToParse) {
     }
     if (extractedEnergyAsA && doc.sections['EnergyAsA']?.parsed) {
       const e = doc.sections['EnergyAsA'].parsed;
-      logNotification(`Decoded ${e.totalPoints} EnergyAsA consumption points across ${(e.equips || []).length} equipment groups from ${extractedEnergyAsA.name}`, 'success', 'EnergyAsA');
+      const description = e.kind === 'equipmentCaches' ? `${e.totalPoints} equipment cache records` : `${e.totalPoints} EnergyAsA consumption points across ${(e.equips || []).length} equipment groups`;
+      logNotification(`Decoded ${description} from ${extractedEnergyAsA.name}`, e.errors?.length ? 'warning' : 'success', 'EnergyAsA');
     }
     if (extractedEntity && doc.sections['Renatus_Entity']?.parsed) {
       const ent = doc.sections['Renatus_Entity'].parsed;
@@ -14395,7 +14740,7 @@ async function handleFile(file) {
               nameEl.textContent = `Merged (${prefFiles.length} files)`;
               sizeEl.textContent = `${Math.round(mergedContent.length / 1024)} KB`;
               document.getElementById('prefsInput').value = mergedContent.trim();
-              doParse(mergedContent.trim());
+              doParse(mergedContent.trim(), prefFiles.map(file => file.name).join(', '), file);
             } else {
               const idx = parseInt(val, 10);
               const chosen = currentZipCandidates[idx];
@@ -14406,7 +14751,7 @@ async function handleFile(file) {
                 const rawContent = await chosen.readText();
                 const normalized = normalizePreferencesText(rawContent, chosen.name);
                 document.getElementById('prefsInput').value = normalized;
-                doParse(normalized);
+                doParse(normalized, chosen.name, file);
               }
             }
           } catch (err) {
@@ -14420,7 +14765,7 @@ async function handleFile(file) {
       const rawContent = await selectedFile.readText();
       const normalizedContent = normalizePreferencesText(rawContent, selectedFile.name);
       document.getElementById('prefsInput').value = normalizedContent;
-      doParse(normalizedContent);
+      doParse(normalizedContent, selectedFile.name, file);
     } catch (err) {
       console.error('ZIP extraction failed:', err);
       showToast(`ZIP extraction failed: ${err.message}`, 'error');
@@ -14469,7 +14814,7 @@ async function handleFile(file) {
       }
       const normalized = normalizePreferencesText(raw, file.name);
       document.getElementById('prefsInput').value = normalized;
-      doParse(normalized);
+      doParse(normalized, file.name, file);
     };
     reader.onerror = () => showToast('Failed to read file', 'error');
     reader.readAsText(file);
@@ -14511,6 +14856,7 @@ function setupEventListeners() {
   document.getElementById('analyzeBtn')?.addEventListener('click', () => doParse());
   document.getElementById('clearBtn')?.addEventListener('click', () => {
     resetCompanionFiles();
+    setUploadedFileName('');
     document.getElementById('prefsInput').value = '';
     document.getElementById('rawCharCount').textContent = '0 characters';
     document.getElementById('docSummaryBar').style.display = 'none';
@@ -15032,7 +15378,8 @@ function entityComparisonValues(entity) {
   const decoded = {category:entity.category, dis:entity.dis, markers:entity.markers || entity.tags,
     curVal:entity.curVal, unit:entity.unit, siteRef:entity.siteRef, floorRef:entity.floorRef,
     roomRef:entity.roomRef, equipRef:entity.equipRef, deviceRef:entity.deviceRef,
-    gatewayRef:entity.gatewayRef, ccuRef:entity.ccuRef, pointCategory:entity.pointCategory,
+    gatewayRef:entity.gatewayRef, ccuRef:entity.ccuRef, scheduleRef:entity.scheduleRef, pointDefinitionRef:entity.pointDefinitionRef,
+    specialScheduleRef:entity.specialScheduleRef, vacationRef:entity.vacationRef, pointCategory:entity.pointCategory,
     hisInterpolate:entity.hisInterpolate, activePriority:entity.activePriority};
   return {...raw,...Object.fromEntries(Object.entries(decoded).filter(([,value]) => value !== undefined)),
     priorityArray:entity.priorityArray};
@@ -15052,11 +15399,11 @@ function entityRecordStatuses(rows) {
 function entityComparisonColumns(view) {
   const columns = view === 'entities' ? [
     ['Category & Entity ID',['category','id']],['Display Name (dis)',['dis']],['Tags',['markers','tags']],
-    ['Current Value',['curVal','activePriority','days','range']],['Unit',['unit']],
-    ['References',['siteRef','floorRef','roomRef','equipRef','deviceRef','gatewayRef','ccuRef']],['Actions',[]]
+    ['Current Value',['curVal','activePriority','days','range','pointDefinitions','unoccupiedZoneSetback','scheduleGroup','temperatureMode','organization','reason']],['Unit',['unit']],
+    ['References',['siteRef','organizationRef','organization_ref','floorRef','roomRef','equipRef','deviceRef','gatewayRef','ccuRef','scheduleRef','schedule_ref','pointDefinitionRef','point_definition_ref','specialScheduleRef','special_schedule_ref','vacationRef','vacation_ref']],['Actions',[]]
   ] : view === 'points' ? [
     ['Point ID',['id']],['Point Name (dis)',['dis']],['Point Type',['pointCategory']],['hisInterpolate',['hisInterpolate']],
-    ['Parent References',['siteRef','floorRef','roomRef','equipRef','deviceRef','gatewayRef','ccuRef']],
+    ['Parent References',['siteRef','organizationRef','organization_ref','floorRef','roomRef','equipRef','deviceRef','gatewayRef','ccuRef','scheduleRef','schedule_ref','pointDefinitionRef','point_definition_ref','specialScheduleRef','special_schedule_ref','vacationRef','vacation_ref']],
     ['Telemetry (curVal)',['curVal']],['Active Priority (Winning Lvl)',['activePriority']],['Actions',[]]
   ] : [
     ['Point ID',['id']],['Point Name (dis)',['dis']],['Winning Value',['activePriority.value']],
@@ -15071,6 +15418,27 @@ function entityComparisonColumns(view) {
   return columns.map(([title,fields],index) => ({title,fields,index,
     visible:!['Tags','Unit'].includes(title) && (!selected.length || index < 2 || index === columns.length - 1 ||
       fields.some(field => selected.some(key => key === field || key.startsWith(`${field}.`) || field.startsWith(`${key}.`))))}));
+}
+
+function applyEntityComparisonColumns(tr, columns, view) {
+  if (view === 'entities' && tr.classList.contains('entity-schedule-row')) {
+    if (tr.cells.length !== 6) return;
+    for (let index = 0; index < 3; index++) tr.cells[index].hidden = !columns[index].visible;
+    const merged = tr.cells[3];
+    const span = columns.slice(3, 6).filter(column => column.visible).length;
+    merged.hidden = span === 0;
+    merged.colSpan = Math.max(1, span);
+    merged.querySelector('[data-schedule-value]').hidden = !columns[3].visible;
+    merged.querySelector('[data-schedule-references]').hidden = !columns[5].visible;
+    tr.cells[4].hidden = !columns[6].visible;
+    return;
+  }
+  if (tr.cells.length !== columns.length + 1) return;
+  columns.forEach(column => {
+    const cell = tr.cells[column.index];
+    cell.hidden = !column.visible;
+    if (['Current Value','Telemetry (curVal)','Winning Value'].includes(column.title)) cell.classList.add('entity-current-value');
+  });
 }
 
 function entityDifferenceLabel(path) {
@@ -15469,12 +15837,7 @@ function renderEntityComparison(rows) {
       }
       for (const tr of table.rows) {
         if (tr.cells.length === 1) { tr.cells[0].colSpan = columns.filter(column => column.visible).length + 1; continue; }
-        if (tr.cells.length !== columns.length + 1) continue;
-        columns.forEach(column => {
-          const cell = tr.cells[column.index];
-          cell.hidden = !column.visible;
-          if (['Current Value','Telemetry (curVal)','Winning Value'].includes(column.title)) cell.classList.add('entity-current-value');
-        });
+        applyEntityComparisonColumns(tr, columns, view);
       }
     }
     analyzerParser.entityComparisonRenderer.highlightSearch(panel,view,document.getElementById('search').value);
@@ -15535,9 +15898,9 @@ function wireEntityComparisonControls(root, parsed, entities, refresh) {
   }
 }
 
-async function copyEntityComparisonText(value, element) {
+async function copyEntityComparisonText(value, element, message) {
   try {
-    const text = String(value).trim();
+    const text = message ? String(value) : String(value).trim();
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(text);
     } else {
@@ -15563,7 +15926,7 @@ async function copyEntityComparisonText(value, element) {
         setTimeout(() => { element.style.color = previous; },1200);
       }
     }
-    showComparisonCopyToast(`Copied ${text}`);
+    showComparisonCopyToast(message || `Copied ${text}`);
   } catch (error) {
     console.error('Entity comparison copy failed:',error);
     document.getElementById('error').textContent = `Could not copy entity data: ${error.message}`;
@@ -15597,8 +15960,10 @@ function showEntityComparisonDialog(entity, priority) {
   document.querySelector('.entity-comparison-dialog')?.remove();
   const dialog = document.createElement('dialog');
   dialog.className = 'entity-comparison-dialog entity-comparison ccu-tablet-comparison';
-  const show = (title,html) => {
-    dialog.innerHTML = `<div class="card-header"><span class="card-title"></span><button type="button" class="btn" data-close>Close</button></div><div class="card-body">${html}</div>`;
+  let copyValue;
+  const show = (title,html,copyData) => {
+    copyValue = copyData;
+    dialog.innerHTML = `<div class="card-header"><span class="card-title"></span><div style="display:flex;gap:8px;align-items:center;"><button type="button" class="btn" data-copy title="Copy inspection data" aria-label="Copy inspection data">📋</button><button type="button" class="btn" data-close>Close</button></div></div><div class="card-body">${html}</div>`;
     dialog.querySelector('.card-title').textContent = priority ? `Priority Array: ${entity.dis}` : title;
   };
   if (priority) analyzerParser.entityComparisonRenderer.priority(entity.id,show);
@@ -15608,6 +15973,7 @@ function showEntityComparisonDialog(entity, priority) {
     return;
   }
   document.body.appendChild(dialog);
+  dialog.querySelector('[data-copy]').addEventListener('click',event => copyEntityComparisonText(copyValue ?? dialog.querySelector('.card-body').innerText,event.currentTarget,'Inspection data copied'));
   dialog.querySelector('[data-close]').addEventListener('click',() => dialog.close());
   dialog.addEventListener('close',() => dialog.remove());
   if (priority) {
@@ -16922,6 +17288,138 @@ function initializeToolkitUpdates(history, orderedToolTitles) {
   render();
 }
 initializeToolkitUpdates([
+  {
+    "id": "analyzer-uploaded-file-name-20261213",
+    "timestamp": "2026-12-13T00:52:00+05:30",
+    "title": "Uploaded filename in data source",
+    "files": [
+      "remote_ccu_logs_analyzer.html"
+    ],
+    "changes": [
+      "Keep the uploaded filename and size visible in the data-source header, including for ZIP archives."
+    ]
+  },
+  {
+    "id": "analyzer-source-banners-20261213",
+    "timestamp": "2026-12-13T00:37:57+05:30",
+    "title": "Source details across analyzer views",
+    "files": [
+      "remote_ccu_logs_analyzer.html"
+    ],
+    "changes": [
+      "Show source file and section information for preferences, sanity reports and other views without an existing source banner."
+    ]
+  },
+  {
+    "id": "consistent-schedule-values-20261213",
+    "timestamp": "2026-12-13T00:15:08+05:30",
+    "title": "Consistent schedule values",
+    "files": [
+      "remote_ccu_logs_analyzer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Use consistent heating and cooling value formatting for schedules, vacations and special schedules without rounding or estimating limits."
+    ]
+  },
+  {
+    "id": "special-schedule-midnight-20261213",
+    "timestamp": "2026-12-13T00:09:33+05:30",
+    "title": "Special schedule display corrections",
+    "files": [
+      "remote_ccu_logs_analyzer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Format 24:00 end times, show heating before cooling setpoints, and place the timestamp on the final displayed date."
+    ]
+  },
+  {
+    "id": "special-vacation-reference-lists-20261212",
+    "timestamp": "2026-12-12T23:44:12+05:30",
+    "title": "Multiple schedule and vacation references",
+    "files": [
+      "remote_ccu_logs_analyzer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Decode specialScheduleRef and vacationRef lists and show a copy action for each referenced ID."
+    ]
+  },
+  {
+    "id": "special-vacation-references-20261212",
+    "timestamp": "2026-12-12T23:28:37+05:30",
+    "title": "Special schedule and vacation references",
+    "files": [
+      "remote_ccu_logs_analyzer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Show and copy specialScheduleRef and vacationRef alongside other entity and point references."
+    ]
+  },
+  {
+    "id": "special-schedule-dates-20261212",
+    "timestamp": "2026-12-12T21:55:13+05:30",
+    "title": "Special schedule date ranges",
+    "files": [
+      "remote_ccu_logs_analyzer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Display special schedules by date with their time window, setpoints and limits, followed by one modification timestamp."
+    ]
+  },
+  {
+    "id": "point-schedules-20261212",
+    "timestamp": "2026-12-12T20:21:05+05:30",
+    "title": "Point schedules and point-definition references",
+    "files": [
+      "remote_ccu_logs_analyzer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Display nested point schedules with their query, default, units, daily values and schedule group in separate sections.",
+      "Show and copy pointDefinitionRef with other entity and point references."
+    ]
+  },
+  {
+    "id": "inspect-copy-schedule-details-20261212",
+    "timestamp": "2026-12-12T19:47:37+05:30",
+    "title": "Quick inspection copy and schedule details",
+    "files": [
+      "remote_ccu_logs_analyzer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Copy inspection data from the dialog header, including original entity data or priority-array JSON.",
+      "Show organization and reason on separate lines for schedules and vacations when available."
+    ]
+  },
+  {
+    "id": "schedule-wide-entity-rows-20261212",
+    "timestamp": "2026-12-12T19:33:49+05:30",
+    "title": "More room for schedule and vacation details",
+    "files": [
+      "remote_ccu_logs_analyzer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Expand schedule and vacation details across the Current Value, Unit and References columns in All Entities, while keeping references available below the details."
+    ]
+  },
+  {
+    "id": "schedule-ref-20261212",
+    "timestamp": "2026-12-12T19:26:59+05:30",
+    "title": "Schedule references in CCU entity views",
+    "files": [
+      "remote_ccu_logs_analyzer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Show scheduleRef with the other entity and point references. Copy it as a query matching both the reference and the referenced schedule's ID."
+    ]
+  },
   {
     "id": "shared-toolkit-app-20261212",
     "timestamp": "2026-12-12T18:40:00+05:30",

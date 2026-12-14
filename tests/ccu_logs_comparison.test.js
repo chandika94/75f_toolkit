@@ -279,6 +279,362 @@ test('embedded Renatus renderer reuses analyzer metrics and paginates its three 
   assert.equal(result.summary.writablePointsCount,1);
 });
 
+test('schedule references are parsed, rendered, searchable and retained in comparison filters', () => {
+  const parser = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
+    .map(match => match[1]).find(script => script.includes('const analyzerParser = (() =>'));
+  const doc = {documentElement:{dataset:{}},querySelectorAll(){return [];},addEventListener(){},getElementById(){return null;}};
+  const real = vm.createContext({document:doc,window:{addEventListener(){}},localStorage:{getItem(){},setItem(){}},
+    console,TextDecoder,TextEncoder});
+  vm.runInContext(parser, real);
+  const result = vm.runInContext(`(() => {
+    const id = 'b8ed52dd-6632-45d9-baff-a4f9dff6426d';
+    const parsed = analyzerParser.parseEntitySection(JSON.stringify([
+      {id:'@point',dis:'Point',type:'point',scheduleRef:'@'+id},
+      {id:'@other',dis:'Other',type:'point',schedule_ref:'@'+id},
+      {id:'@'+id,dis:'Schedule',type:'schedule'},
+      {id:'@unrelated',dis:'Unrelated',type:'point'}
+    ]),'entities.json').parsed;
+    const renderer = analyzerParser.entityComparisonRenderer;
+    const query = renderer.referenceQuery('scheduleRef','@'+id);
+    const pane = {};
+    renderer.render(pane,parsed);
+    const entitiesMarkup = pane.innerHTML;
+    renderer.actions.switchEntitySubView('points');
+    renderer.render(pane,parsed,false);
+    return {parsed,query,entitiesMarkup,pointsMarkup:pane.innerHTML,
+      matches:parsed.entities.map(entity => renderer.matchesSearch(entity,query))};
+  })()`, real);
+  const id = 'b8ed52dd-6632-45d9-baff-a4f9dff6426d';
+  assert.equal(result.query, `((scheduleRef==\\"${id}\\" or scheduleRef==@${id}) or (id==\\"${id}\\" or id==@${id}))`);
+  assert.equal(result.parsed.entities[0].scheduleRef.replace(/^@/, ''), id);
+  assert.equal(result.parsed.entities[1].scheduleRef.replace(/^@/, ''), id);
+  assert.deepEqual(Array.from(result.matches), [true,true,true,false]);
+  assert.match(result.entitiesMarkup, /data-entity-reference="scheduleRef"/);
+  assert.match(result.pointsMarkup, /data-entity-reference="scheduleRef"/);
+  for (const field of ['scheduleRef','schedule_ref']) {
+    vm.runInContext(`state.selectedFields = new Set([JSON.stringify(['Renatus Entities','$["${field}"]'])]);`,ctx);
+    for (const view of ['entities','points']) {
+      const title = view === 'entities' ? 'References' : 'Parent References';
+      assert.equal(ctx.entityComparisonColumns(view).find(column => column.title === title).visible,true);
+    }
+  }
+  vm.runInContext('state.selectedFields.clear()',ctx);
+});
+
+test('schedule and vacation rows use a wider merged cell while preserving references and other rows', () => {
+  const parser = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
+    .map(match => match[1]).find(script => script.includes('const analyzerParser = (() =>'));
+  const doc = {documentElement:{dataset:{}},querySelectorAll(){return [];},addEventListener(){},getElementById(){return null;}};
+  const real = vm.createContext({document:doc,window:{addEventListener(){}},localStorage:{getItem(){},setItem(){}},
+    console,TextDecoder,TextEncoder});
+  vm.runInContext(parser,real);
+  const markup = vm.runInContext(`(() => {
+    const parsed = analyzerParser.parseEntitySection(JSON.stringify([
+      {id:'@sched',dis:'Schedule',schedule:true,unoccupiedZoneSetback:5,scheduleGroup:2,temperatureMode:1,organization:'Mendon Upton Schools',reason:'those spaces needing extra time',siteRef:'@site',days:[{day:1,sthh:8,stmm:0,ethh:17,etmm:0}]},
+      {id:'@vac',dis:'Vacation',vacation:true,schedule:true,organization:'<Facilities>',reason:'Annual closure',siteRef:'@site',range:{stdt:'2026-01-01',etdt:'2026-01-03'}},
+      {id:'@point',dis:'Point',point:true,organization:'Not schedule metadata',siteRef:'@site',curVal:10,unit:'F'},
+      {id:'@occupancy',dis:'Occupancy',building:true,occupancy:true,days:[{day:1,sthh:8,ethh:17}]}
+    ]),'entities.json').parsed;
+    const pane = {}; analyzerParser.entityComparisonRenderer.render(pane,parsed);
+    return pane.innerHTML;
+  })()`,real);
+  const rows = [...markup.matchAll(/<tr class="entity-item-row[^"]*"[\s\S]*?<\/tr>/g)].map(match => match[0]);
+  assert.equal(rows.length,4);
+  for (const row of rows.slice(0,2)) {
+    assert.match(row,/class="entity-item-row entity-schedule-row"/);
+    assert.match(row,/class="entity-schedule-data" colspan="3"/);
+    assert.match(row,/data-schedule-value/);
+    assert.match(row,/data-schedule-references/);
+    assert.match(row,/data-entity-reference="siteRef"/);
+    assert.doesNotMatch(row,/max-width: 232px/);
+  }
+  assert.match(rows[0],/08:00 - 17:00/);
+  assert.match(rows[0],/<div>unoccupiedZoneSetback - <strong>5<\/strong><\/div><div>scheduleGroup - <strong>2 \(Weekday \+ Weekend\)<\/strong><\/div><div>temperatureMode - <strong>1 \(Dual Setpoint Variable Deadband\)<\/strong><\/div><div>organization - <strong>Mendon Upton Schools<\/strong><\/div><div>reason - <strong>those spaces needing extra time<\/strong><\/div>/);
+  assert.match(rows[1],/2026-01-01/);
+  assert.match(rows[1],/<div data-schedule-value[^>]*><div><div>2026-01-01<\/div><div>2026-01-03<\/div><\/div>/);
+  assert.match(rows[1],/<div>organization - <strong>&lt;Facilities&gt;<\/strong><\/div><div>reason - <strong>Annual closure<\/strong><\/div>/);
+  assert.match(rows[3],/font-family: var\(--font-mono\); font-size: 11px;/);
+  for (const row of rows.slice(2)) {
+    assert.match(row,/class="entity-current-value"/);
+    assert.doesNotMatch(row,/entity-schedule-data/);
+    assert.doesNotMatch(row,/<div>organization -/);
+  }
+});
+
+test('comparison field selection maps merged schedule cells without hiding actions or deltas', () => {
+  const makeRow = () => {
+    const value = {}, references = {};
+    const cells = Array.from({length:6},() => ({classList:{add(){}}}));
+    cells[3].querySelector = selector => selector === '[data-schedule-value]' ? value : references;
+    return {cells,value,references,classList:{contains: name => name === 'entity-schedule-row'}};
+  };
+  for (const [field, expectedSpan, showValue, showRefs] of [
+    ['',2,true,true], ['days',1,true,false], ['range',1,true,false],
+    ['unoccupiedZoneSetback',1,true,false], ['scheduleGroup',1,true,false], ['temperatureMode',1,true,false],
+    ['organization',1,true,false], ['reason',1,true,false], ['organizationRef',1,false,true],
+    ['scheduleRef',1,false,true], ['pointDefinitionRef',1,false,true], ['point_definition_ref',1,false,true],
+    ['specialScheduleRef',1,false,true], ['special_schedule_ref',1,false,true], ['vacationRef',1,false,true], ['vacation_ref',1,false,true],
+    ['pointDefinitions',1,true,false], ['unit',0,false,false], ['dis',0,false,false]
+  ]) {
+    vm.runInContext(`state.selectedFields = new Set(${field ? `[JSON.stringify(['Renatus Entities','$["${field}"]'])]` : '[]'});`,ctx);
+    const columns = ctx.entityComparisonColumns('entities');
+    const row = makeRow();
+    ctx.applyEntityComparisonColumns(row,columns,'entities');
+    assert.equal(row.cells[3].hidden,expectedSpan === 0,field);
+    assert.equal(row.cells[3].colSpan,Math.max(1,expectedSpan),field);
+    assert.equal(row.value.hidden,!showValue,field);
+    assert.equal(row.references.hidden,!showRefs,field);
+    assert.equal(row.cells[4].hidden,false,field);
+    assert.equal(row.cells[5].hidden,undefined,field);
+  }
+  vm.runInContext('state.selectedFields.clear()',ctx);
+});
+
+test('HayStackEntity schedule metadata preserves full quoted values in the shared renderer', () => {
+  const parser = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
+    .map(match => match[1]).find(script => script.includes('const analyzerParser = (() =>'));
+  const doc = {documentElement:{dataset:{}},querySelectorAll(){return [];},addEventListener(){},getElementById(){return null;}};
+  const real = vm.createContext({document:doc,window:{addEventListener(){}},localStorage:{getItem(){},setItem(){}},
+    console,TextDecoder,TextEncoder});
+  vm.runInContext(parser,real);
+  const markup = vm.runInContext(`(() => {
+    const raw = 'HayStackEntity(Id=example, allEntries={example={id:@example dis:"School" organization:"Mendon Upton Schools" organizationRef:@org reason:"those spaces needing extra time" schedule scheduleGroup:2 temperatureMode:1 unoccupiedZoneSetback:5 days:[{day:1 sthh:6 ethh:18}]}})';
+    const parsed = analyzerParser.parseEntitySection(raw,'entities.txt').parsed;
+    const pane = {}; analyzerParser.entityComparisonRenderer.render(pane,parsed);
+    return pane.innerHTML;
+  })()`,real);
+  assert.match(markup,/<div>organization - <strong>Mendon Upton Schools<\/strong><\/div><div>reason - <strong>those spaces needing extra time<\/strong><\/div>/);
+  assert.match(markup,/<div>scheduleGroup - <strong>2 \(Weekday \+ Weekend\)<\/strong><\/div>/);
+  assert.match(markup,/data-entity-reference="organizationRef"/);
+});
+
+test('special schedules render every date with range details and one final timestamp', () => {
+  const parser = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
+    .map(match => match[1]).find(script => script.includes('const analyzerParser = (() =>'));
+  const doc = {documentElement:{dataset:{}},querySelectorAll(){return [];},addEventListener(){},getElementById(){return null;}};
+  const real = vm.createContext({document:doc,window:{addEventListener(){}},localStorage:{getItem(){},setItem(){}},
+    console,TextDecoder,TextEncoder});
+  vm.runInContext(parser,real);
+  real.raw = 'HayStackEntity(Id=example, allEntries={example={id:@example dis:"Special Event" lastModifiedDateTime:2026-11-29T17:45:49.637+00:00 UTC organization:"SIT_Vkc" range:{coolingUserLimitMax:85 coolingUserLimitMin:75 heatingUserLimitMax:80 coolingDeadband:2 etmm:45 coolVal:78 sthh:0.0 etdt:2026-12-05 heatingDeadband:2 ethh:23 heatVal:74 heatingUserLimitMin:70 stdt:2026-11-29 stmm:15} schedule shared special temp temperatureMode:0.0}})';
+  const result = vm.runInContext(`(() => {
+    const renderer = analyzerParser.entityComparisonRenderer;
+    const parsed = analyzerParser.parseEntitySection(raw,'entities.txt').parsed;
+    const pane = {}; renderer.render(pane,parsed);
+    const inputs = [
+      {id:'@single',schedule:true,special:true,range:{stdt:'2028-02-29',etdt:'2028-02-29',sthh:0,stmm:0,ethh:23,etmm:59,heatVal:0}},
+      {id:'@invalid',schedule:true,special:true,range:{stdt:'2026-02-30',etdt:'2026-03-01'}},
+      {id:'@large',schedule:true,special:true,range:{stdt:'2000-01-01',etdt:'2100-01-01'}},
+      {id:'@ordinary',schedule:true,range:{stdt:'2026-01-01',etdt:'2026-01-02'}},
+      {id:'@vac',vacation:true,schedule:true,range:{stdt:'2026-01-01',etdt:'2026-01-03'}}
+    ];
+    const json = analyzerParser.parseEntitySection(JSON.stringify(inputs),'entities.json').parsed;
+    const jsonPane = {}; renderer.render(jsonPane,json);
+    return {parsed,markup:pane.innerHTML,jsonMarkup:jsonPane.innerHTML};
+  })()`,real);
+  const content = result.markup.match(/<div data-schedule-value[^>]*>([\s\S]*?)<div style="margin-top: 6px;">/)[1];
+  for (const date of ['2026-11-29','2026-11-30','2026-12-01','2026-12-02','2026-12-03','2026-12-04','2026-12-05']) {
+    assert.ok(content.includes(`${date} (00:15 - 23:45) (74 - 78) [70 - 80 (2) | 75 - 85 (2)]`),date);
+  }
+  assert.equal((content.match(/@Nov/g) || []).length,1);
+  assert.match(content,/<div>2026-12-05 \(00:15 - 23:45\) \(74 - 78\) \[70 - 80 \(2\) \| 75 - 85 \(2\)\] @Nov[^<]+<\/div>/);
+  assert.doesNotMatch(content,/No Schedule Events Configured/);
+  assert.match(result.markup,/temperatureMode - <strong>0\.0 \(Dual Setpoint Fixed Deadband\)<\/strong>/);
+  const rows = [...result.jsonMarkup.matchAll(/<tr class="entity-item-row[^"]*"[\s\S]*?<\/tr>/g)].map(match => match[0]);
+  assert.match(rows[0],/2028-02-29 \(00:00 - 23:59\) heatVal: 0/);
+  assert.match(rows[1],/invalid or missing date range/);
+  assert.match(rows[2],/Showing 3660 of \d+ days/);
+  assert.match(rows[3],/No Schedule Events Configured/);
+  assert.match(rows[4],/2026-01-01/);
+  assert.match(rows[4],/2026-01-03/);
+});
+
+test('special schedule displays midnight end and heat before cool on the timestamped date', () => {
+  const parser = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
+    .map(match => match[1]).find(script => script.includes('const analyzerParser = (() =>'));
+  const doc = {documentElement:{dataset:{}},querySelectorAll(){return [];},addEventListener(){},getElementById(){return null;}};
+  const real = vm.createContext({document:doc,window:{addEventListener(){}},localStorage:{getItem(){},setItem(){}},
+    console,TextDecoder,TextEncoder});
+  vm.runInContext(parser,real);
+  real.raw = 'HayStackEntity(Id=example, allEntries={example={id:@example heating schedule lastModifiedDateTime:2026-12-12T18:10:48.387+00:00 UTC special organization:"SIT_Vkc" cooling range:{coolingUserLimitMax:90 coolingUserLimitMin:70 heatingUserLimitMax:70 coolingDeadband:0.5 etmm:0.0 coolVal:80 sthh:0.0 etdt:2026-12-12 heatingDeadband:0.5 ethh:24 heatVal:70 heatingUserLimitMin:60 stdt:2026-12-12 stmm:0.0} temperatureMode:1}})';
+  const markup = vm.runInContext(`(() => {
+    const parsed = analyzerParser.parseEntitySection(raw,'entities.txt').parsed;
+    const pane = {}; analyzerParser.entityComparisonRenderer.render(pane,parsed);
+    return pane.innerHTML;
+  })()`,real);
+  assert.match(markup,/<div>2026-12-12 \(00:00 - 24:00\) \(70 - 80\) \[60 - 70 \(0\.5\) \| 70 - 90 \(0\.5\)\] @Dec[^<]+<\/div>/);
+  assert.match(markup,/temperatureMode - <strong>1 \(Dual Setpoint Variable Deadband\)<\/strong>/);
+  assert.match(markup,/organization - <strong>SIT_Vkc<\/strong>/);
+});
+
+test('schedule types preserve exact schedulable values and label incomplete fields', () => {
+  const parser = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
+    .map(match => match[1]).find(script => script.includes('const analyzerParser = (() =>'));
+  const doc = {documentElement:{dataset:{}},querySelectorAll(){return [];},addEventListener(){},getElementById(){return null;}};
+  const real = vm.createContext({document:doc,window:{addEventListener(){}},localStorage:{getItem(){},setItem(){}},
+    console,TextDecoder,TextEncoder});
+  vm.runInContext(parser,real);
+  const rows = vm.runInContext(`(() => {
+    const values = {sthh:0,stmm:0,ethh:24,etmm:0,heatVal:70.5,coolVal:80.25,
+      heatingUserLimitMin:60,heatingUserLimitMax:70,heatingDeadband:0.5,
+      coolingUserLimitMin:70,coolingUserLimitMax:125,coolingDeadband:0};
+    const range = {...values,stdt:'2026-12-12',etdt:'2026-12-12'};
+    const parsed = analyzerParser.parseEntitySection(JSON.stringify([
+      {id:'@normal',schedule:true,days:[{day:0,...values}]},
+      {id:'@special',schedule:true,special:true,range},
+      {id:'@vacation',schedule:true,vacation:true,range},
+      {id:'@point-schedule',schedule:true,pointSchedule:true,pointDefinitions:[{dis:'Point',days:[{day:0,val:1,...values}]}]},
+      {id:'@partial',schedule:true,days:[{day:1,sthh:8,heatVal:0,heatingDeadband:0.5,coolingUserLimitMin:70}]}
+    ]),'entities.json').parsed;
+    const pane = {}; analyzerParser.entityComparisonRenderer.render(pane,parsed);
+    return [...pane.innerHTML.matchAll(/<tr class="entity-item-row[^"]*"[\\s\\S]*?<\\/tr>/g)].map(match=>match[0]);
+  })()`,real);
+  for (const row of Array.from(rows).slice(0,4)) {
+    assert.ok(row.includes('(00:00 - 24:00) (70.5 - 80.25) [60 - 70 (0.5) | 70 - 125 (0)]'));
+  }
+  assert.match(rows[3],/Value - <strong>1<\/strong>/);
+  assert.match(rows[4],/sthh: 8 heatVal: 0 heatingDeadband: 0\.5 coolingUserLimitMin: 70/);
+  assert.doesNotMatch(rows[4],/NaN|undefined/);
+});
+
+test('point schedules parse nested Haystack and JSON definitions and render separate schedules', () => {
+  const parser = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
+    .map(match => match[1]).find(script => script.includes('const analyzerParser = (() =>'));
+  const doc = {documentElement:{dataset:{}},querySelectorAll(){return [];},addEventListener(){},getElementById(){return null;}};
+  const real = vm.createContext({document:doc,window:{addEventListener(){}},localStorage:{getItem(){},setItem(){}},
+    console,TextDecoder,TextEncoder});
+  vm.runInContext(parser,real);
+  const raw = String.raw`HayStackEntity(Id=sched, allEntries={sched={id:@sched point schedule pointSchedule dis:"Plant Override" organization:"SIT" reason:"Plant Override" pointDefinitions:[{days:[{day:0.0 sthh:7 stmm:0.0 ethh:19 etmm:0.0 val:1},{day:1 sthh:7 stmm:0 ethh:19 etmm:0 val:0}] dis:"Plant Override" id:@first unit:"en,m³/h,inH₂O,°F,cfm,bar,kWh" defaultValue:2 tags:"[override, plant]" query:"override and plant and schedulable and writable and point" scheduleGroup:3 builderType:"BUILDER"},{days:[{day:0 sthh:7 ethh:19 val:75}] dis:"Heating" id:@second unit:"°F" defaultValue:80 tags:"[shortDis]" query:"(shortDis == \"Building {Supply}\") and point" scheduleGroup:2 builderType:"BUILDER"}]}})`;
+  real.raw = raw;
+  const result = vm.runInContext(`(() => {
+    const parsed = analyzerParser.parseEntitySection(raw,'entities.txt').parsed;
+    const pane = {}; analyzerParser.entityComparisonRenderer.render(pane,parsed);
+    const input = [{id:'@json',schedule:true,pointSchedule:true,pointDefinitions:[{id:'@json-def',dis:'JSON',days:[{day:2,sthh:8,ethh:9,val:0}],defaultValue:0,tags:['a','b'],scheduleGroup:0}]}];
+    const json = analyzerParser.parseEntitySection(JSON.stringify(input),'entities.json').parsed;
+    const jsonPane = {}; analyzerParser.entityComparisonRenderer.render(jsonPane,json);
+    return {parsed,markup:pane.innerHTML,jsonMarkup:jsonPane.innerHTML};
+  })()`,real);
+  const entity = result.parsed.entities[0];
+  assert.equal(entity.category,'schedule');
+  assert.equal(entity.pointDefinitions.length,2);
+  assert.equal(entity.pointDefinitions[0].days.length,2);
+  assert.equal(entity.pointDefinitions[1].query,'(shortDis == "Building {Supply}") and point');
+  assert.match(result.markup,/ID - <strong>first<\/strong>/);
+  assert.match(result.markup,/Query - <strong>override and plant and schedulable and writable and point<\/strong>/);
+  assert.match(result.markup,/Tags - <strong>\[override, plant\]<\/strong>/);
+  assert.match(result.markup,/Mon \(07:00 - 19:00\) Value - <strong>1<\/strong>/);
+  assert.match(result.markup,/Tue \(07:00 - 19:00\) Value - <strong>0<\/strong>/);
+  assert.match(result.markup,/Schedule Group - <strong>3 \(Everyday Schedule\)<\/strong>/);
+  assert.match(result.markup,/border-top: 1px solid var\(--border-color\)/);
+  assert.match(result.markup,/ID - <strong>second<\/strong>/);
+  assert.match(result.jsonMarkup,/Default Value - <strong>0<\/strong>/);
+  assert.match(result.jsonMarkup,/Tags - <strong>\[a, b\]<\/strong>/);
+  assert.match(result.jsonMarkup,/Schedule Group - <strong>0 \(7 Day Schedule\)<\/strong>/);
+});
+
+test('point-definition references normalize and render in both entity and point views', () => {
+  const parser = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
+    .map(match => match[1]).find(script => script.includes('const analyzerParser = (() =>'));
+  const doc = {documentElement:{dataset:{}},querySelectorAll(){return [];},addEventListener(){},getElementById(){return null;}};
+  const real = vm.createContext({document:doc,window:{addEventListener(){}},localStorage:{getItem(){},setItem(){}},
+    console,TextDecoder,TextEncoder});
+  vm.runInContext(parser,real);
+  const result = vm.runInContext(`(() => {
+    const parsed = analyzerParser.parseEntitySection(JSON.stringify([
+      {id:'@a',point:true,pointDefinitionRef:'@def'},
+      {id:'@b',point:true,point_definition_ref:'@def'}
+    ]),'entities.json').parsed;
+    const renderer = analyzerParser.entityComparisonRenderer;
+    const pane = {}; renderer.render(pane,parsed);
+    const entities = pane.innerHTML;
+    renderer.actions.switchEntitySubView('points'); renderer.render(pane,parsed,false);
+    return {parsed,entities,points:pane.innerHTML,match:parsed.entities.map(e => renderer.matchesSearch(e,'pointDefinitionRef==@def'))};
+  })()`,real);
+  assert.deepEqual(Array.from(result.match),[true,true]);
+  assert.equal((result.entities.match(/data-entity-reference="pointDefinitionRef"/g) || []).length,2);
+  assert.equal((result.points.match(/data-entity-reference="pointDefinitionRef"/g) || []).length,2);
+  for (const entity of result.parsed.entities) assert.equal(entity.pointDefinitionRef,'@def');
+  for (const field of ['pointDefinitionRef','point_definition_ref']) {
+    vm.runInContext(`state.selectedFields = new Set([JSON.stringify(['Renatus Entities','$["${field}"]'])]);`,ctx);
+    assert.equal(ctx.entityComparisonColumns('points').find(column => column.title === 'Parent References').visible,true);
+  }
+  vm.runInContext('state.selectedFields.clear()',ctx);
+});
+
+test('special schedule and vacation references normalize and render in both entity and point views', () => {
+  const parser = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
+    .map(match => match[1]).find(script => script.includes('const analyzerParser = (() =>'));
+  const doc = {documentElement:{dataset:{}},querySelectorAll(){return [];},addEventListener(){},getElementById(){return null;}};
+  const real = vm.createContext({document:doc,window:{addEventListener(){}},localStorage:{getItem(){},setItem(){}},
+    console,TextDecoder,TextEncoder});
+  vm.runInContext(parser,real);
+  const result = vm.runInContext(`(() => {
+    const parsed = analyzerParser.parseEntitySection(JSON.stringify([
+      {id:'@a',point:true,specialScheduleRef:'@special',vacationRef:'@vacation'},
+      {id:'@b',point:true,special_schedule_ref:'@special',vacation_ref:'@vacation'}
+    ]),'entities.json').parsed;
+    const renderer = analyzerParser.entityComparisonRenderer;
+    const pane = {}; renderer.render(pane,parsed);
+    const entities = pane.innerHTML;
+    renderer.actions.switchEntitySubView('points'); renderer.render(pane,parsed,false);
+    return {parsed,entities,points:pane.innerHTML,
+      match:parsed.entities.map(e => renderer.matchesSearch(e,'specialScheduleRef==@special and vacationRef==@vacation'))};
+  })()`,real);
+  assert.deepEqual(Array.from(result.match),[true,true]);
+  for (const key of ['specialScheduleRef','vacationRef']) {
+    assert.equal((result.entities.match(new RegExp(`data-entity-reference="${key}"`,'g')) || []).length,2);
+    assert.equal((result.points.match(new RegExp(`data-entity-reference="${key}"`,'g')) || []).length,2);
+    assert.ok(result.parsed.entities.every(entity => entity[key] === (key === 'vacationRef' ? '@vacation' : '@special')));
+  }
+  for (const field of ['specialScheduleRef','special_schedule_ref','vacationRef','vacation_ref']) {
+    vm.runInContext(`state.selectedFields = new Set([JSON.stringify(['Renatus Entities','$["${field}"]'])]);`,ctx);
+    assert.equal(ctx.entityComparisonColumns('points').find(column => column.title === 'Parent References').visible,true);
+  }
+  vm.runInContext('state.selectedFields.clear()',ctx);
+});
+
+test('Haystack and JSON list references render and search each member independently', () => {
+  const parser = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
+    .map(match => match[1]).find(script => script.includes('const analyzerParser = (() =>'));
+  const doc = {documentElement:{dataset:{}},querySelectorAll(){return [];},addEventListener(){},getElementById(){return null;}};
+  const real = vm.createContext({document:doc,window:{addEventListener(){}},localStorage:{getItem(){},setItem(){}},
+    console,TextDecoder,TextEncoder});
+  vm.runInContext(parser,real);
+  real.raw = 'HayStackEntity(Id=example, allEntries={@example={id:@example room specialScheduleRef:[@first,@second] vacationRef:[@third,@fourth]}})';
+  const result = vm.runInContext(`(() => {
+    const renderer = analyzerParser.entityComparisonRenderer;
+    const parsed = analyzerParser.parseEntitySection(raw,'entities.txt').parsed;
+    const pane = {}; renderer.render(pane,parsed);
+    const json = analyzerParser.parseEntitySection(JSON.stringify([
+      {id:'@a',point:true,specialScheduleRef:['@first','@second'],vacationRef:['@third','@fourth']},
+      {id:'@b',point:true,special_schedule_ref:'[@first, @second]',vacation_ref:'["@third","@fourth"]'},
+      {id:'@empty',point:true,specialScheduleRef:[],vacationRef:'[]'},
+      {id:'@bad',point:true,vacationRef:'[@broken'}
+    ]),'entities.json').parsed;
+    const jsonPane = {}; renderer.render(jsonPane,json);
+    const entityView = jsonPane.innerHTML;
+    renderer.actions.switchEntitySubView('points'); renderer.render(jsonPane,json,false);
+    const query = renderer.referenceQuery('vacationRef','@fourth');
+    return {parsed,markup:pane.innerHTML,json,entityView,points:jsonPane.innerHTML,query,
+      match:json.entities.map(entity => renderer.matchesSearch(entity,query)),
+      notMatch:json.entities.map(entity => renderer.matchesSearch(entity,'vacationRef!=@fourth')),
+      presence:json.entities.map(entity => renderer.matchesSearch(entity,'vacationRef'))};
+  })()`,real);
+  assert.deepEqual(Array.from(result.parsed.entities[0].specialScheduleRef),['@first','@second']);
+  assert.deepEqual(Array.from(result.parsed.entities[0].vacationRef),['@third','@fourth']);
+  for (const [key, ids] of [['specialScheduleRef',['first','second']],['vacationRef',['third','fourth']]]) {
+    assert.equal((result.markup.match(new RegExp(`data-entity-reference="${key}"`,'g')) || []).length,2);
+    for (const id of ids) {
+      assert.ok(result.markup.includes(`copyParentReference('${key}', '${id}'`));
+      assert.ok(result.entityView.includes(`copyParentReference('${key}', '${id}'`));
+      assert.ok(result.points.includes(`copyParentReference('${key}', '${id}'`));
+    }
+  }
+  assert.deepEqual(Array.from(result.match),[true,true,false,false]);
+  assert.deepEqual(Array.from(result.notMatch),[false,false,true,true]);
+  assert.deepEqual(Array.from(result.presence),[true,true,false,true]);
+  assert.match(result.entityView,/Unable to decode vacationRef/);
+});
+
 test('embedded parser preserves profile and equip markers alongside partial tag lists', () => {
   const parser = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
     .map(match => match[1]).find(script => script.includes('const analyzerParser = (() =>'));

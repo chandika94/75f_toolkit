@@ -5510,6 +5510,138 @@ function initializeToolkitUpdates(history, orderedToolTitles) {
 }
 initializeToolkitUpdates([
   {
+    "id": "analyzer-uploaded-file-name-20261213",
+    "timestamp": "2026-12-13T00:52:00+05:30",
+    "title": "Uploaded filename in data source",
+    "files": [
+      "remote_ccu_logs_analyzer.html"
+    ],
+    "changes": [
+      "Keep the uploaded filename and size visible in the data-source header, including for ZIP archives."
+    ]
+  },
+  {
+    "id": "analyzer-source-banners-20261213",
+    "timestamp": "2026-12-13T00:37:57+05:30",
+    "title": "Source details across analyzer views",
+    "files": [
+      "remote_ccu_logs_analyzer.html"
+    ],
+    "changes": [
+      "Show source file and section information for preferences, sanity reports and other views without an existing source banner."
+    ]
+  },
+  {
+    "id": "consistent-schedule-values-20261213",
+    "timestamp": "2026-12-13T00:15:08+05:30",
+    "title": "Consistent schedule values",
+    "files": [
+      "remote_ccu_logs_analyzer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Use consistent heating and cooling value formatting for schedules, vacations and special schedules without rounding or estimating limits."
+    ]
+  },
+  {
+    "id": "special-schedule-midnight-20261213",
+    "timestamp": "2026-12-13T00:09:33+05:30",
+    "title": "Special schedule display corrections",
+    "files": [
+      "remote_ccu_logs_analyzer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Format 24:00 end times, show heating before cooling setpoints, and place the timestamp on the final displayed date."
+    ]
+  },
+  {
+    "id": "special-vacation-reference-lists-20261212",
+    "timestamp": "2026-12-12T23:44:12+05:30",
+    "title": "Multiple schedule and vacation references",
+    "files": [
+      "remote_ccu_logs_analyzer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Decode specialScheduleRef and vacationRef lists and show a copy action for each referenced ID."
+    ]
+  },
+  {
+    "id": "special-vacation-references-20261212",
+    "timestamp": "2026-12-12T23:28:37+05:30",
+    "title": "Special schedule and vacation references",
+    "files": [
+      "remote_ccu_logs_analyzer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Show and copy specialScheduleRef and vacationRef alongside other entity and point references."
+    ]
+  },
+  {
+    "id": "special-schedule-dates-20261212",
+    "timestamp": "2026-12-12T21:55:13+05:30",
+    "title": "Special schedule date ranges",
+    "files": [
+      "remote_ccu_logs_analyzer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Display special schedules by date with their time window, setpoints and limits, followed by one modification timestamp."
+    ]
+  },
+  {
+    "id": "point-schedules-20261212",
+    "timestamp": "2026-12-12T20:21:05+05:30",
+    "title": "Point schedules and point-definition references",
+    "files": [
+      "remote_ccu_logs_analyzer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Display nested point schedules with their query, default, units, daily values and schedule group in separate sections.",
+      "Show and copy pointDefinitionRef with other entity and point references."
+    ]
+  },
+  {
+    "id": "inspect-copy-schedule-details-20261212",
+    "timestamp": "2026-12-12T19:47:37+05:30",
+    "title": "Quick inspection copy and schedule details",
+    "files": [
+      "remote_ccu_logs_analyzer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Copy inspection data from the dialog header, including original entity data or priority-array JSON.",
+      "Show organization and reason on separate lines for schedules and vacations when available."
+    ]
+  },
+  {
+    "id": "schedule-wide-entity-rows-20261212",
+    "timestamp": "2026-12-12T19:33:49+05:30",
+    "title": "More room for schedule and vacation details",
+    "files": [
+      "remote_ccu_logs_analyzer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Expand schedule and vacation details across the Current Value, Unit and References columns in All Entities, while keeping references available below the details."
+    ]
+  },
+  {
+    "id": "schedule-ref-20261212",
+    "timestamp": "2026-12-12T19:26:59+05:30",
+    "title": "Schedule references in CCU entity views",
+    "files": [
+      "remote_ccu_logs_analyzer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Show scheduleRef with the other entity and point references. Copy it as a query matching both the reference and the referenced schedule's ID."
+    ]
+  },
+  {
     "id": "shared-toolkit-app-20261212",
     "timestamp": "2026-12-12T18:40:00+05:30",
     "title": "One installable toolkit app",

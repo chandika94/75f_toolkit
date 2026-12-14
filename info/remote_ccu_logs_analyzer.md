@@ -22,11 +22,12 @@ This page analyzes logs collected remotely from a CCU tablet.
 - **Alerts**: shown by severity (info, success, warning, error), with a priority table and the raw data.
 - **Stability events**: ANR watchdogs, crash dumps and reboot cycles.
 - **Device information**: tablet details, network interfaces, memory, bundle app status and size, and system properties. Numeric-looking tablet serial numbers are displayed as identifiers, preserving leading zeros in text logs.
-- **BACnet objects**: BACnet Config groups tagged objects by room and equipment using `roomRef` and `equipRef`. System profiles with `roomRef` of `@SYSTEM` are grouped by their `ccuRef` and show the CCU name when it can be resolved. The section header counts CCUs represented by system profiles or BACnet CCU devices, BACnet device entities categorized as rooms or equipment, and non-device objects including unassigned objects. These totals cover the complete dataset regardless of the selected device. Each room or CCU header counts the equipment and non-device objects currently displayed there, including objects assigned directly to a room. It also shows each equipment profile's `domainName` and `sourceModelVersion`; identical profile/version pairs are combined. Unresolved references remain visible. View all devices or select one, expand or collapse the displayed hierarchy, scroll back to the panel top, and export the selection to Excel offline. Object tables show all rows without a nested vertical scrollbar. The Renatus Entities category filter also offers BACnet.
+- **BACnet objects**: BACnet Config identifies the configuration source and, when loaded, the separate entity source used for BACnet objects. It groups tagged objects by room and equipment using `roomRef` and `equipRef`. System profiles with `roomRef` of `@SYSTEM` are grouped by their `ccuRef` and show the CCU name when it can be resolved. The section header counts CCUs represented by system profiles or BACnet CCU devices, BACnet device entities categorized as rooms or equipment, and non-device objects including unassigned objects. These totals cover the complete dataset regardless of the selected device. Each room or CCU header counts the equipment and non-device objects currently displayed there, including objects assigned directly to a room. It also shows each equipment profile's `domainName` and `sourceModelVersion`; identical profile/version pairs are combined. Unresolved references remain visible. View all devices or select one, expand or collapse the displayed hierarchy, scroll back to the panel top, and export the selection to Excel offline. Object tables show all rows without a nested vertical scrollbar. The Renatus Entities category filter also offers BACnet.
+- **Energy calculation caches**: `EnergyAsAFirstClassCitizenEvaluation*` equipment caches show their consumption point, linked equipment, calculation method, timestamp, retention period, unit, and available cumulative consumption or current readings. Use the table header filters to narrow results by any column, including raw data. Equipment and site timezone are resolved from the Renatus entity data when available; timestamps fall back to explicitly labeled UTC. Retention values are shown without assuming a time unit.
 - **USB events**: attach and detach, port open/configure, data transfer (TX/RX), errors and timeouts, and the Control Module link. Filter by device and action, and sort by timestamp.
 - **Mtklog folders**: details for each folder, including retention.
 - **Copy buttons** for individual values and sections.
-- **pointRef copy** includes both reference and entity-ID criteria: `((pointRef==\"point-id\" or pointRef==@point-id) or (id==\"point-id\" or id==@point-id))`. Pasting it finds entities referencing that point and the point itself. Other reference copies remain unchanged.
+- **pointRef and scheduleRef copies** include both reference and entity-ID criteria. For example, `((scheduleRef==\"schedule-id\" or scheduleRef==@schedule-id) or (id==\"schedule-id\" or id==@schedule-id))` finds entities referencing that schedule and the schedule itself. Other reference copies remain unchanged.
 
 ## Renatus search query reference
 
@@ -63,7 +64,26 @@ Tag expressions support nested parentheses, with precedence **not**, then **and*
 
 Tag, reference-presence, and field-comparison criteria can be combined with `and`, `or`, `not`, and nested parentheses. For example, `roomRef and roomRef!=SYSTEM` excludes both system references and entities without a room reference. Unsupported or malformed expressions fall back to exact tag/field-name matching, not substring matching.
 
-References display their full keys: `siteRef`, `organizationRef`, `ccuRef`, `gatewayRef`, `floorRef`, `roomRef`, `equipRef`, `deviceRef`, and `pointRef`. Search `equipRef` for reference presence; searching `equip` does not select or highlight the reference label merely because it contains that word.
+References display their full keys: `siteRef`, `organizationRef`, `ccuRef`, `gatewayRef`, `floorRef`, `roomRef`, `equipRef`, `deviceRef`, `pointRef`, `scheduleRef`, `pointDefinitionRef`, `specialScheduleRef`, and `vacationRef`. Search `equipRef` for reference presence; searching `equip` does not select or highlight the reference label merely because it contains that word.
+Views show the source file and section where available; pasted content is labeled
+as such. A sanity report extracted from preferences identifies its parent section.
+The data-source header shows the uploaded filename and size, including the ZIP
+archive name and compressed size.
+Multiple `specialScheduleRef` and `vacationRef` values are shown and copied individually.
+
+In the All Entities view, schedule and vacation rows combine the Current Value, Unit
+and References columns into a wider area for schedule details. References remain
+visible and copyable below the details; other entity rows retain their usual columns.
+When present, `organization` and `reason` appear on separate lines with the details.
+Point schedules display each nested point definition with its query, defaults, unit,
+tags, daily values and schedule group, separated by solid lines.
+Special schedules show each date in their range with its time window, setpoints and
+limits, with one modification timestamp on the last displayed date. Very long ranges are capped at
+3,660 displayed days with an explicit notice.
+Schedule and vacation values use heating before cooling and preserve source
+precision; incomplete fields are labeled instead of estimated.
+The copy icon in an inspection dialog copies its data; for entities it copies the
+original source, and for priority arrays it copies the array as JSON.
 
 Marker lists are combined with marker-valued entity fields, even when `tags` or `_markers` contains only a partial list. Boolean operands also match populated key/value tags: `profile and equip` requires a `profile` key (for example, `profile:"HYPERSTATSPLIT_CPU"`) and the `equip` marker, not an `equipRef`. Matching keys missing from the visible Tags column appear as highlighted key/value badges beside the entity name. Single-key searches such as `profile` use the same highlighting.
 

@@ -38,7 +38,7 @@ Explicit `==text` / `!=text` Renatus subview searches include visible Delta / Di
 
 Click an entity ID or reference copy button to copy an analyzer-style filter expression for searching. Reference buttons temporarily show a checkmark and a toast displays the copied expression; clipboard failures are reported. Main and subview search accept copied expressions; use `id==@entity-id` for a standalone ID.
 
-Copying `pointRef` includes both reference and entity-ID criteria: `((pointRef==\"point-id\" or pointRef==@point-id) or (id==\"point-id\" or id==@point-id))`. Pasting it finds entities referencing that point and the point itself. Other reference copies remain unchanged.
+Copying `pointRef` or `scheduleRef` includes both reference and entity-ID criteria. For example, `((scheduleRef==\"schedule-id\" or scheduleRef==@schedule-id) or (id==\"schedule-id\" or id==@schedule-id))` finds entities referencing that schedule and the schedule itself. Other reference copies remain unchanged.
 
 Renatus search supports exact field criteria such as `ccuRef==@controller` or `ccuRef!="controller"`, including copied parenthesized expressions joined with `or`. Quoted and `@`-prefixed reference IDs are equivalent. A leading `==text` includes matching search text; `!=text` excludes it. Plain text matches exact tags or populated field names only. Main and subview search use the same rules; exports respect the resulting selection.
 
@@ -115,7 +115,22 @@ Field comparisons inspect the displayed entity's current fields (B for matched/a
 
 Tag, reference-presence, and field-comparison criteria can be combined with `and`, `or`, `not`, and nested parentheses. For example, `roomRef and roomRef!=SYSTEM` excludes both system references and entities without a room reference. Unsupported or malformed expressions fall back to exact tag/field-name matching. Other comparison components retain their existing plain-text searches; this query syntax applies to Renatus Entities.
 
-References display their full keys: `siteRef`, `organizationRef`, `ccuRef`, `gatewayRef`, `floorRef`, `roomRef`, `equipRef`, `deviceRef`, and `pointRef`. Search `equipRef` for reference presence; searching `equip` does not select or highlight the reference label merely because it contains that word.
+References display their full keys: `siteRef`, `organizationRef`, `ccuRef`, `gatewayRef`, `floorRef`, `roomRef`, `equipRef`, `deviceRef`, `pointRef`, `scheduleRef`, `pointDefinitionRef`, `specialScheduleRef`, and `vacationRef`. Search `equipRef` for reference presence; searching `equip` does not select or highlight the reference label merely because it contains that word.
+Multiple `specialScheduleRef` and `vacationRef` values are shown and copied individually.
+
+In the inline All Entities view, schedule and vacation rows use the combined width
+of Current Value, Unit and References for their details. References remain visible
+and copyable below the details, and field selection still controls their visibility.
+When present, `organization` and `reason` appear on separate lines with the details.
+Point schedules show their nested point definitions as separate schedule blocks;
+point-definition fields and references can be selected in the comparison filter.
+Special schedules show each date in their range with its time window, setpoints and
+limits, with one modification timestamp on the last displayed date. Very long ranges are capped at
+3,660 displayed days with an explicit notice.
+Schedule and vacation values use heating before cooling and preserve source
+precision; incomplete fields are labeled instead of estimated.
+The copy icon in entity and priority-array inspection dialogs copies the original
+entity source or the priority array JSON, respectively.
 
 Marker lists are combined with marker-valued entity fields, even when `tags` or `_markers` contains only a partial list. Boolean operands also match populated key/value tags: `profile and equip` requires a `profile` key (for example, `profile:"HYPERSTATSPLIT_CPU"`) and the `equip` marker, not an `equipRef`. Matching keys missing from the visible Tags column appear as highlighted key/value badges beside the entity name. Single-key searches such as `profile` use the same highlighting.
 

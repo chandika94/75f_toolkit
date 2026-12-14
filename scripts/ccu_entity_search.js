@@ -1,7 +1,27 @@
 function buildEntityReferenceQuery(key, rawValue) {
   const value = String(rawValue || '').replace(/^@+/, '').trim();
   const reference = `(${key}==\\"${value}\\" or ${key}==@${value})`;
-  return key === 'pointRef' ? `(${reference} or (id==\\"${value}\\" or id==@${value}))` : reference;
+  return key === 'pointRef' || key === 'scheduleRef' ? `(${reference} or (id==\\"${value}\\" or id==@${value}))` : reference;
+}
+
+function entityReferenceValues(value) {
+  if (value === undefined || value === null || value === '') return [];
+  let values = value;
+  if (typeof value === 'string') {
+    const text = value.trim();
+    if (!text) return [];
+    if (text.startsWith('[')) {
+      if (!text.endsWith(']')) return null;
+      try { values = JSON.parse(text); }
+      catch (error) {
+        const inner = text.slice(1, -1).trim();
+        values = inner ? inner.split(',').map(item => item.trim().replace(/^"([^"]*)"$/, '$1')) : [];
+      }
+    } else values = [text];
+  }
+  if (!Array.isArray(values)) return null;
+  if (values.some(item => typeof item !== 'string' || !item.trim() || /[\[\],"]/.test(item))) return null;
+  return values.map(item => item.trim().replace(/^[rs]:/, ''));
 }
 
 function normalizeEntitySearchQuery(value) {
@@ -67,7 +87,8 @@ function entitySearchField(entity, key) {
     const actualKey = Object.keys(source).find(field => field.toLowerCase() === name);
     if (actualKey !== undefined) {
       const value = source[actualKey];
-      if (value !== undefined && value !== null && value !== '' && value !== 'null' && value !== 'undefined') return {present:true,value};
+      if (Array.isArray(value) && value.length === 0) return {present:false,value:undefined};
+      if (value !== undefined && value !== null && value !== '' && value !== 'null' && value !== 'undefined' && (!Array.isArray(value) || value.length)) return {present:true,value};
     }
   }
   return {present:false,value:undefined};
@@ -90,7 +111,7 @@ function matchesEntitySearch(entity, query, searchText) {
         const comparison = token.match(/^(\w+)\s*(==|!=)\s*(?:"([^"]*)"|@?(.+))$/);
         if (comparison) {
           const actual = entitySearchField(entity,comparison[1]);
-          const matches = actual.present && normalize(actual.value) === normalize(comparison[3] ?? comparison[4]);
+          const matches = actual.present && (Array.isArray(actual.value) ? actual.value : [actual.value]).some(value => normalize(value) === normalize(comparison[3] ?? comparison[4]));
           values.push(comparison[2] === '!=' ? !matches : matches);
         } else values.push(tags.has(token) || entitySearchField(entity,token).present);
       }
@@ -115,7 +136,7 @@ function matchesEntitySearch(entity, query, searchText) {
   if (clauses.length && position === expression.length) {
     return clauses.some(({key,operator,value}) => {
       const actual = entitySearchField(entity,key);
-      const matches = actual.present && normalize(actual.value) === normalize(value);
+      const matches = actual.present && (Array.isArray(actual.value) ? actual.value : [actual.value]).some(item => normalize(item) === normalize(value));
       return operator === '!=' ? !matches : matches;
     });
   }

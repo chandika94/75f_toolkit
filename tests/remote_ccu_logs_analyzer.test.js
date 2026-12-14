@@ -11,9 +11,9 @@ assert.ok(script);
 const ctx = vm.createContext({ console, TextEncoder });
 for (const name of ['finalizeValue', 'formatBytes', 'formatDurationMs', 'formatEntityDuration', 'parseEntityEnumEntries', 'formatEntityEnumValue', 'parseRebootData',
   'renderRebootPane', 'filterRebootTable', 'showCycleDetails', 'setupRebootChartTooltip', 'renderRebootCharts', 'parseCcuInfoData', 'escapeHtml', 'renderParentReferences', 'renderCcuTabletInfoSection',
-  'hasBacnetData', 'bacnetText', 'bacnetRef', 'buildBacnetGroups', 'bacnetGroupLocation', 'bacnetLocationKey', 'bacnetExportRows', 'buildEntityReferenceQuery', 'normalizeEntitySearchQuery', 'isEntityMarkerValue', 'entitySearchTags', 'parseEntityTagSearch', 'entitySearchField', 'matchesEntitySearch', 'getFilteredEntities',
+  'hasBacnetData', 'bacnetText', 'bacnetRef', 'buildBacnetGroups', 'bacnetGroupLocation', 'bacnetLocationKey', 'bacnetExportRows', 'entityReferenceValues', 'buildEntityReferenceQuery', 'normalizeEntitySearchQuery', 'isEntityMarkerValue', 'entitySearchTags', 'parseEntityTagSearch', 'entitySearchField', 'matchesEntitySearch', 'getFilteredEntities',
   'setBacnetObjectsExpanded', 'scrollToBacnetObjectsTop', 'renderBacnetObjectsPanel', 'renderBacnetObjects',
-  'escapeXml', 'colIndexToLetter', 'createZip', 'sanitizeSheetName', 'makeUniqueSheetNames', 'buildWorksheetXml', 'buildMultiSheetXlsxFile']) {
+  'openModal', 'inspectAlert', 'renderPaneContent', 'setUploadedFileName', 'parseUsbEventsData', 'renderUsbEventsTableRows', 'setAnrThreadsExpanded', 'parseEnergyEquipmentCaches', 'parseEnergyData', 'resolveIanaTimezone', 'formatSiteTime', 'renderEnergyEquipmentCaches', 'filterEnergyCaches', 'resetEnergyCacheFilters', 'renderEnergyAsAPane', 'escapeXml', 'colIndexToLetter', 'createZip', 'sanitizeSheetName', 'makeUniqueSheetNames', 'buildWorksheetXml', 'buildMultiSheetXlsxFile']) {
   const start = script.indexOf(`function ${name}(`);
   const end = script.indexOf('\n}', start) + 2;
   assert.ok(start >= 0 && end > start, name);
@@ -43,10 +43,292 @@ test('pointRef copies include the referenced entity ID without changing other re
   assert.ok(ctx.renderParentReferences({pointRef:id}).includes(ctx.escapeHtml(query)));
 });
 
+test('scheduleRef displays and copies a query matching the referenced schedule and referencing entities', () => {
+  const id = 'b8ed52dd-6632-45d9-baff-a4f9dff6426d';
+  const query = `((scheduleRef==\\"${id}\\" or scheduleRef==@${id}) or (id==\\"${id}\\" or id==@${id}))`;
+  assert.equal(ctx.buildEntityReferenceQuery('scheduleRef', `@${id}`), query);
+  for (const entity of [{scheduleRef:`@${id}`},{raw:{scheduleRef:id}},{id:`@${id}`},{raw:{id}}]) {
+    assert.equal(ctx.matchesEntitySearch(entity,query),true);
+  }
+  assert.equal(ctx.matchesEntitySearch({id:'@other',scheduleRef:'@other'},query),false);
+  for (const entity of [{scheduleRef:id},{raw:{scheduleRef:id}},{raw:{schedule_ref:id}}]) {
+    const markup = ctx.renderParentReferences(entity);
+    assert.match(markup, /data-entity-reference="scheduleRef"/);
+    assert.ok(markup.includes(ctx.escapeHtml(query)));
+    assert.ok(markup.includes(`copyParentReference('scheduleRef', '${id}'`));
+  }
+});
+
+test('pointDefinitionRef is displayed and copied as a reference query', () => {
+  const query = '(pointDefinitionRef==\\"definition-id\\" or pointDefinitionRef==@definition-id)';
+  for (const entity of [{pointDefinitionRef:'@definition-id'},{raw:{point_definition_ref:'@definition-id'}}]) {
+    const markup = ctx.renderParentReferences(entity);
+    assert.match(markup,/data-entity-reference="pointDefinitionRef"/);
+    assert.ok(markup.includes(ctx.escapeHtml(query)));
+  }
+  assert.equal(ctx.buildEntityReferenceQuery('pointDefinitionRef','@definition-id'),query);
+  assert.equal(ctx.matchesEntitySearch({pointDefinitionRef:'@definition-id'},query),true);
+});
+
+test('special schedule and vacation references display and copy reference queries', () => {
+  for (const [key, alias] of [['specialScheduleRef','special_schedule_ref'], ['vacationRef','vacation_ref']]) {
+    const query = `(${key}==\\"reference-id\\" or ${key}==@reference-id)`;
+    for (const entity of [{[key]:'@reference-id'}, {raw:{[alias]:'@reference-id'}}]) {
+      const markup = ctx.renderParentReferences(entity);
+      assert.match(markup,new RegExp(`data-entity-reference="${key}"`));
+      assert.ok(markup.includes(ctx.escapeHtml(query)));
+      assert.ok(markup.includes(`copyParentReference('${key}', 'reference-id'`));
+    }
+    assert.equal(ctx.buildEntityReferenceQuery(key,'@reference-id'),query);
+    assert.equal(ctx.matchesEntitySearch({[key]:'@reference-id'},query),true);
+  }
+});
+
 test('analyzer current values wrap in a bounded column instead of widening the entity table', () => {
   assert.match(html,/class="entity-current-value"[^>]*width: 220px; min-width: 200px; max-width: 260px;/);
   assert.match(html,/max-width: 232px; white-space: normal; overflow-wrap: anywhere;/);
   assert.match(html,/valHtml\.replace\(\/white-space: nowrap\/g, 'white-space: normal; overflow-wrap: anywhere'\)/);
+});
+
+test('inspection copy uses the supplied original data and refreshes on every dialog', () => {
+  const elements = {
+    detailsModal:{classList:{add(){}}},
+    modalTitle:{}, modalBody:{innerText:'Visible details'},
+    copyModalBtn:{}
+  };
+  let copied;
+  ctx.document = {getElementById(id) { return elements[id]; }};
+  ctx.copyText = (value, label) => { copied = {value,label}; };
+  ctx.openModal('Entity','<pre>ignored</pre>','  original\nsource  ');
+  elements.copyModalBtn.onclick();
+  assert.equal(copied.value,'  original\nsource  ');
+  assert.equal(copied.label,'Inspection data');
+  ctx.openModal('Alert','<div>Visible details</div>');
+  elements.copyModalBtn.onclick();
+  assert.equal(copied.value,'Visible details');
+});
+
+test('USB events do not infer missing ports for CM4 or other devices', () => {
+  for (const input of [
+    '[ATTACHED] CM4 connected',
+    JSON.stringify([{type:'ATTACHED',device:'CM4'}]),
+    [{type:'ATTACHED',device:'CM4'}]
+  ]) {
+    const event = ctx.parseUsbEventsData(input).events[0];
+    assert.ok(!event.port || event.port === 'N/A' || event.port === 'NA');
+  }
+  for (const input of [
+    '[ATTACHED] CM4 port: /dev/ttyS1',
+    JSON.stringify([{type:'ATTACHED',device:'CM4',port:'/dev/ttyS1'}]),
+    [{type:'ATTACHED',device:'CM4',port:'/dev/ttyS1'}]
+  ]) assert.equal(ctx.parseUsbEventsData(input).events[0].port,'/dev/ttyS1');
+  const tbody = {};
+  ctx.document = {getElementById(id) { return id === 'usbEventsTableBody' ? tbody : null; }};
+  ctx.renderUsbEventsTableRows([
+    {id:1,timestamp:'time',type:'EVENT',device:'Control Mote (CM4)',port:'N/A',details:'CM4',raw:'CM4'},
+    {id:2,timestamp:'time',type:'EVENT',device:'USB',port:'N/A',details:'event',raw:'event'},
+    {id:3,timestamp:'time',type:'EVENT',device:'CM4',port:'/dev/ttyS1',details:'CM4',raw:'CM4'}
+  ]);
+  assert.equal((tbody.innerHTML.match(/Not available/g) || []).length,2);
+  assert.match(tbody.innerHTML,/\/dev\/ttyS1/);
+  assert.doesNotMatch(tbody.innerHTML,/Internal TI|>Internal</);
+});
+
+test('alert inspection expands conditional and definition items without nested scroll areas', () => {
+  const alert = {index:4,title:'Rule',severity:'SEVERE',alertType:'CUSTOMER VISIBLE',emitter:'test',enabled:true,cleanedMessage:'Message',rawMessage:'Expression',conditionals:Array.from({length:25},(_, i) => ({condition:`condition-${i}`})),rawItem:{text:'long'.repeat(100)}};
+  ctx.currentParsedDoc = {sections:{ccu_alerts:{parsed:{alerts:[alert]}}}};
+  let content = '';
+  const original = ctx.openModal;
+  ctx.openModal = (title, body) => { content = body; };
+  ctx.inspectAlert(4);
+  ctx.openModal = original;
+  const blocks = [...content.matchAll(/<pre style="([^"]*)">([\s\S]*?)<\/pre>/g)];
+  assert.equal(blocks.length,2);
+  for (const [, style] of blocks) {
+    assert.doesNotMatch(style,/max-height|overflow:\s*auto/);
+    assert.match(style,/white-space: pre-wrap/);
+    assert.match(style,/overflow-wrap: anywhere/);
+  }
+  assert.match(blocks[0][2],/condition-24/);
+  assert.ok(blocks[1][2].includes('long'.repeat(100)));
+  ctx.currentParsedDoc = null;
+});
+
+test('crash dump stack traces expand and wrap without changing other trace views', () => {
+  const style = html.match(/\.crash-card \.stack-trace-box,\s*\.anr-trace-box\s*\{([^}]*)\}/);
+  assert.ok(style);
+  assert.match(style[1],/max-height:\s*none/);
+  assert.match(style[1],/overflow:\s*visible/);
+  assert.match(style[1],/white-space:\s*pre-wrap/);
+  assert.match(style[1],/overflow-wrap:\s*anywhere/);
+  assert.match(script,/class="crash-card"[\s\S]*?class="stack-trace-box"/);
+});
+
+test('ANR main and worker thread stack traces both use expanded wrapping', () => {
+  assert.match(script,/class="stack-trace-box anr-trace-box">\$\{escapeHtml\(p\.mainThread\.stack/);
+  assert.match(script,/class="stack-trace-box anr-trace-box">\$\{escapeHtml\(t\.stack/);
+});
+
+test('ANR bulk controls expand and collapse only currently displayed threads', () => {
+  const items = [true,false,true].map(open => ({
+    open, arrow:{textContent:open ? '▲' : '▼'},
+    classList:{toggle(name, value) { assert.equal(name,'open'); this.owner.open = value; }},
+    querySelector() { return this.arrow; }
+  }));
+  items.forEach(item => { item.classList.owner = item; });
+  const container = {querySelectorAll(selector) { assert.equal(selector,'.thread-item'); return items; }};
+  ctx.document = {getElementById(id) { return id === 'threadsListContainer' ? container : null; }};
+  ctx.setAnrThreadsExpanded(true);
+  assert.ok(items.every(item => item.open && item.arrow.textContent === '▲'));
+  ctx.setAnrThreadsExpanded(false);
+  assert.ok(items.every(item => !item.open && item.arrow.textContent === '▼'));
+  assert.match(script,/class="filter-toolbar anr-thread-toolbar"[\s\S]*?id="threadSearchInput"[\s\S]*?class="filter-group anr-thread-actions"[\s\S]*?Expand All[\s\S]*?Collapse All/);
+});
+
+test('preference and generic views show escaped file and section provenance without duplicating existing banners', () => {
+  vm.runInContext(`const SECTION_CONFIG = {
+    'a75f.io.renatus_preferences':{name:'CCU Preferences',icon:'P'},
+    'ccu_sanity_report':{name:'Sanity Report',icon:'S'},
+    'CCU_Info':{name:'CCU System Info',icon:'I'}
+  };`,ctx);
+  for (const name of ['renderRenatusPrefsPane','renderSanityReportPane','renderGenericPane','renderCcuInfoPane']) {
+    ctx[name] = pane => { pane.innerHTML = '<div>Existing content</div>'; };
+  }
+  const pane = {innerHTML:'',insertAdjacentHTML(position,markup) { assert.equal(position,'afterbegin'); this.innerHTML = markup + this.innerHTML; }};
+  for (const key of ['a75f.io.renatus_preferences','HyperstatFanMode','ccu_replace_status','replacing_ccu_info','ccu_replace_bacnet_config','dashboard']) {
+    ctx.renderPaneContent(pane,key,{name:key,sourceFile:'folder/<prefs>.txt'});
+    assert.match(pane.innerHTML,/Source:.*folder\/&lt;prefs&gt;\.txt/s);
+    assert.ok(pane.innerHTML.includes(`>${key}</strong>`));
+    assert.match(pane.innerHTML,/Existing content/);
+  }
+  ctx.renderPaneContent(pane,'ccu_sanity_report',{name:'ccu_sanity_report',sourceSection:'a75f.io.renatus_preferences',sourceFile:'prefs.txt'});
+  assert.match(pane.innerHTML,/Section:.*a75f\.io\.renatus_preferences.*Item:.*ccu_sanity_report/s);
+  ctx.renderPaneContent(pane,'CCU_Info',{name:'CCU_Info'});
+  assert.equal(pane.innerHTML,'<div>Existing content</div>');
+});
+
+test('BACnet Config identifies the actual configuration and entity sources', () => {
+  ctx.renderBacnetConfigPane = pane => { pane.innerHTML = '<div>Existing content</div>'; };
+  const pane = {innerHTML:'',insertAdjacentHTML(position,markup) { this.innerHTML = markup + this.innerHTML; }};
+  const config = {name:'BACnet_Config',sourceFile:'Renatus_Prefs.txt'};
+  ctx.currentParsedDoc = {sections:{Renatus_Entity:{name:'Renatus_Entity_<writable>.txt',parsed:{entities:[]}}}};
+  ctx.renderPaneContent(pane,'BACnet_Config',config);
+  assert.match(pane.innerHTML,/Source:.*Renatus_Prefs\.txt.*Section:.*BACnet_Config/s);
+  assert.match(pane.innerHTML,/BACnet objects source:.*Renatus_Entity_&lt;writable&gt;\.txt/s);
+
+  ctx.currentParsedDoc.sections.Renatus_Entity = {name:'Renatus_Entity',sourceFile:'Renatus_Prefs.txt'};
+  ctx.renderPaneContent(pane,'BACnet_Config',config);
+  assert.match(pane.innerHTML,/BACnet objects source:.*Renatus_Prefs\.txt.*Section:.*Renatus_Entity/s);
+
+  ctx.currentParsedDoc = {docType:'Standalone Renatus Entity & Writable Model',sections:{Renatus_Entity:{name:'Renatus_Entity_Writable.json',sourceFile:'actual.txt'}}};
+  ctx.renderPaneContent(pane,'BACnet_Config',{name:'BACnet_Config',derivedFromEntities:true});
+  assert.match(pane.innerHTML,/BACnet objects source:.*actual\.txt/s);
+  assert.doesNotMatch(pane.innerHTML,/Section:|Renatus_Entity_Writable\.json|>Source:/);
+
+  ctx.currentParsedDoc = {sections:{}};
+  ctx.renderPaneContent(pane,'BACnet_Config',config);
+  assert.doesNotMatch(pane.innerHTML,/BACnet objects source:/);
+  ctx.currentParsedDoc = null;
+});
+
+test('energy equipment caches preserve nested records and resolve equipment and site time', () => {
+  const raw = `# EquipmentMap
+equipment_caches { key: "@point-1" value { nameplate_based_equipment_cache { base { consumption_point_i_d: "@point-1" last_calculation_timestamp: 1795178700000 retention_period: 15 unit: "kWh" } } } }
+equipment_caches { key: "@point-2" value { external_equipment_cache { base { consumption_point_i_d: "@point-2" last_calculation_timestamp: 1795178700000 retention_period: 0 unit: "kWh" } last_cumulative_consumption: 2957423.0 } } }
+equipment_caches { key: "@point-3" value { ct_based_equipment_cache { base { consumption_point_i_d: "@point-3" } total_current_readings: 0.15000000000000002 } } }`;
+  const data = ctx.parseEnergyData(raw,'EnergyAsAFirstClassCitizenEvaluation.txt');
+  assert.equal(data.records.length,3);
+  assert.equal(data.records[1].cumulative,'2957423.0');
+  assert.equal(data.records[1].retention,'0');
+  assert.equal(data.records[2].currentReadings,'0.15000000000000002');
+  assert.equal(data.records[0].cumulative,null);
+  ctx.currentParsedDoc = {sections:{Renatus_Entity:{name:'Renatus_Entity_Writable.txt',parsed:{entities:[
+    {id:'@point-1',dis:'Total <Energy>',equipRef:'@equip-1',siteRef:'@site-1'},
+    {id:'equip-1',dis:'AHU 1',siteRef:'@site-1'},
+    {id:'site-1',category:'site',tz:'America/New_York'}
+  ]}}}};
+  const pane = {};
+  ctx.renderEnergyEquipmentCaches(pane,data);
+  assert.match(pane.innerHTML,/AHU 1/);
+  assert.match(pane.innerHTML,/Total &lt;Energy&gt;/);
+  assert.match(pane.innerHTML,/America\/New_York/);
+  assert.ok(pane.innerHTML.includes(ctx.formatSiteTime(new Date(1795178700000).toISOString(),'America/New_York')));
+  assert.match(pane.innerHTML,/External \(Modbus \/ BACnet\)/);
+  assert.match(pane.innerHTML,/2957423\.0 kWh/);
+  assert.match(pane.innerHTML,/CT-based/);
+  assert.match(pane.innerHTML,/0\.15000000000000002/);
+  assert.equal((pane.innerHTML.match(/data-energy-cache-filter=/g) || []).length,8);
+  assert.match(pane.innerHTML,/aria-label="Filter Raw"/);
+  assert.doesNotMatch(pane.innerHTML,/15 days|Projected Energy Savings|SP Kallang/);
+  ctx.currentParsedDoc.sections.Renatus_Entity.parsed.entities.push({id:'equip-1',dis:'Duplicate equipment'});
+  ctx.renderEnergyEquipmentCaches(pane,data);
+  assert.match(pane.innerHTML,/Not found \/ ambiguous/);
+  assert.doesNotMatch(pane.innerHTML,/AHU 1/);
+  ctx.currentParsedDoc.sections.Renatus_Entity.parsed.entities[0].siteRef = '@missing-site';
+  ctx.renderEnergyEquipmentCaches(pane,data);
+  assert.match(pane.innerHTML,/UTC; site timezone unavailable/);
+  ctx.currentParsedDoc = {sections:{}};
+  ctx.renderEnergyEquipmentCaches(pane,data);
+  assert.match(pane.innerHTML,/UTC; site timezone unavailable/);
+  assert.match(pane.innerHTML,/Renatus entity data not loaded/);
+  ctx.currentParsedDoc = null;
+});
+
+test('energy cache column filters combine case-insensitively and reset', () => {
+  const inputs = Array.from({length:8},(_, index) => ({dataset:{energyCacheFilter:String(index)},value:''}));
+  const rows = [
+    {cells:['AHU','Point 1','Nameplate','Nov 1','15','kWh','—','raw alpha'].map(textContent => ({textContent}))},
+    {cells:['AHU','Point 2','External','Nov 2','15','kWh','5','raw beta'].map(textContent => ({textContent}))},
+    {cells:['Pump','Point 3','External','Nov 2','5','kWh','0','raw gamma'].map(textContent => ({textContent}))}
+  ];
+  const count = {}, empty = {};
+  const card = {
+    querySelectorAll(selector) { return selector === '[data-energy-cache-filter]' ? inputs : rows; },
+    querySelector(selector) { return selector === '[data-energy-cache-count]' ? count : empty; }
+  };
+  const control = {closest() { return card; }};
+  inputs[0].value = ' ahu ';
+  inputs[2].value = 'EXTERNAL';
+  ctx.filterEnergyCaches(control);
+  assert.deepEqual(rows.map(row => row.hidden),[true,false,true]);
+  assert.equal(count.textContent,'Showing 1 of 3 records');
+  assert.equal(empty.hidden,true);
+  inputs[7].value = 'missing';
+  ctx.filterEnergyCaches(control);
+  assert.equal(empty.hidden,false);
+  assert.equal(count.textContent,'Showing 0 of 3 records');
+  ctx.resetEnergyCacheFilters(control);
+  assert.ok(inputs.every(input => input.value === ''));
+  assert.ok(rows.every(row => !row.hidden));
+  assert.equal(count.textContent,'Showing 3 of 3 records');
+  assert.equal(empty.hidden,true);
+});
+
+test('energy cache parser reports incomplete data and preserves unknown cache types', () => {
+  const raw = 'equipment_caches { key: "@x" value { custom_equipment_cache { base { unit: "kWh" } } } }\nequipment_caches { key: "@broken"';
+  const parsed = ctx.parseEnergyData(raw,'energy.txt');
+  assert.equal(parsed.records.length,1);
+  assert.equal(parsed.records[0].cacheType,'custom_equipment_cache');
+  assert.match(parsed.errors[0],/Incomplete equipment_caches block/);
+  ctx.currentParsedDoc = {sections:{}};
+  const pane = {};
+  ctx.renderEnergyAsAPane(pane,{parsed});
+  assert.match(pane.innerHTML,/role="alert"/);
+  assert.match(pane.innerHTML,/custom_equipment_cache/);
+  ctx.currentParsedDoc = null;
+});
+
+test('data source filename uses text content and clears when no file is selected', () => {
+  const label = {};
+  ctx.document = {getElementById(id) { return id === 'uploadedFileName' ? label : null; }};
+  ctx.setUploadedFileName('<archive>.zip',1536);
+  assert.equal(label.textContent,'File: <archive>.zip (1.5 KB)');
+  assert.equal(label.hidden,false);
+  ctx.setUploadedFileName('empty.txt',0);
+  assert.equal(label.textContent,'File: empty.txt (0 B)');
+  ctx.setUploadedFileName('');
+  assert.equal(label.textContent,'');
+  assert.equal(label.hidden,true);
 });
 
 test('entity search supports field equality and inequality including copied OR expressions', () => {
@@ -174,7 +456,7 @@ test('mixed presence and field criteria exclude SYSTEM without including missing
 });
 
 test('reference labels use full keys and bare searches do not match reference key substrings', () => {
-  const keys = ['siteRef','organizationRef','ccuRef','gatewayRef','floorRef','roomRef','equipRef','deviceRef','pointRef'];
+  const keys = ['siteRef','organizationRef','ccuRef','gatewayRef','floorRef','roomRef','equipRef','deviceRef','pointRef','scheduleRef','pointDefinitionRef','specialScheduleRef','vacationRef'];
   const entity = Object.fromEntries(keys.map(key => [key,'@parent-id']));
   const markup = ctx.renderParentReferences(entity);
   for (const key of keys) {
