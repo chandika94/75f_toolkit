@@ -2285,7 +2285,101 @@ function initializeToolkitUpdates(history, orderedToolTitles) {
 }
 initializeToolkitUpdates([
   {
-    "id": "analyzer-uploaded-file-name-20261213",
+    "id": "remote-ccu-logs-analyzer-20261215",
+    "timestamp": "2026-12-15T02:23:44+05:30",
+    "title": "OTA diagnostics, reset alerts and accurate USB events",
+    "files": [
+      "remote_ccu_logs_analyzer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Separate firmware and sequence OTA attempts at actual request boundaries, identify transfer hops from packet evidence, and show sequence names, slave IDs and trigger times without merging later retries into earlier successes.",
+      "Track Device-to-Sensor OTA progress and independent Sensor Info diagnostics, preserving recorded node and sensor addresses, firmware evidence and supporting source records.",
+      "Combine transfer progress and timing into one reference table and merge OTA alerts with reboot messages into a chronological timeline. Add consistent per-attempt Expand, Collapse, Top and Graph controls and workspace-wide expansion actions.",
+      "Highlight timestamps and link retained evidence to original Android logcat lines. Decode metadata names, preserve multiline raw records, and remember the raw viewer's text-wrapping preference.",
+      "Show standalone DEVICE REBOOT and CM RESET events for Creating alert and Fixing expired event alert operations, even without OTA progress. Merge repeated occurrences and retain recorded alert IDs, node addresses and slave IDs.",
+      "Recognize mixed Android logcat uploads without treating every line as a USB event. Keep only explicit USB event and host device addition/removal records, preserve timestamps, avoid fabricated ports and report the last recorded CM connection state.",
+      "Clarify completed scans with no matching diagnostics and the separate 64 MB full-text preferences limit. Share parser improvements with CCU Logs Comparison without claiming additional comparison-screen parity."
+    ]
+  },
+  {
+    "id": "aff3871",
+    "timestamp": "2026-12-14T20:21:33+05:30",
+    "title": "Multi-device OTA progress, timing and failure tracking",
+    "files": [
+      "remote_ccu_logs_analyzer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Stream direct or zipped Android logcat uploads with arbitrary filenames, UTF-8/UTF-16 support, scan progress and automatic Data Source collapse.",
+      "Track sequential OTA attempts by node, device type and firmware version. Summarize total duration and outcomes, with separate CCU-to-CM and CM-to-device packet progress and timing.",
+      "Correlate non-zero firmware alert IDs and post-OTA reboots. Surface failures, including errors before transfer starts, without mistaking timeout checks or downloads for completion.",
+      "Explore individual or combined OTA timelines using a PCN-style time brush, date presets, exact-time filters and node-aware packet tooltips.",
+      "Inspect complete firmware metadata with hex/signed-decimal signatures, and view or copy original alerts, reboots and errors with source line ranges, horizontal scrolling and optional wrapping."
+    ]
+  },
+  {
+    "id": "56245f7",
+    "timestamp": "2026-12-14T19:45:00+08:00",
+    "title": "EaaS equipment caches and diagnostic improvements",
+    "files": [
+      "remote_ccu_logs_analyzer.html",
+      "ccu_logs_comparison.html",
+      "haystack_domain_models_comparison.html",
+      "haystack_domain_points_decoder.html",
+      "json_data_explorer.html",
+      "pcn_settings_decoder.html",
+      "pi_loop_simulator.html",
+      "recommended_versions.html",
+      "smartnode_regular_update_decoder.html",
+      "timezone_comparison.html"
+    ],
+    "changes": [
+      "Decode nested EnergyAsAFirstClassCitizenEvaluation equipment_caches for nameplate-based, external, CT-based and unknown cache types.",
+      "Resolve consumption points, referenced equipment and site timezones from Renatus entities. Display recorded retention, units, cumulative consumption and current readings without fabricating missing values, with explicit UTC fallback when needed.",
+      "Add per-column filters, combined filtering, visible record counts and reset controls to equipment-cache views.",
+      "Expand diagnostic inspection content, add ANR thread bulk controls, remove inferred USB port labels and distinguish BACnet configuration and object sources.",
+      "Refresh shared navigation and Release Notes bundles across the toolkit; diagnostic feature changes apply to the analyzer and its embedded comparison parser, not new comparison component coverage."
+    ]
+  },
+  {
+    "id": "analyzer-bacnet-source-attribution-56245f7",
+    "timestamp": "2026-12-14T19:45:00+08:00",
+    "title": "Separate BACnet configuration and object sources",
+    "files": [
+      "remote_ccu_logs_analyzer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Identify the preferences file supplying BACnet configuration separately from the entity file supplying BACnet objects. Keep entity-only BACnet views from claiming a configuration source that was not loaded."
+    ]
+  },
+  {
+    "id": "analyzer-diagnostic-inspection-layout-56245f7",
+    "timestamp": "2026-12-14T19:45:00+08:00",
+    "title": "Expanded alert, crash and ANR inspection",
+    "files": [
+      "remote_ccu_logs_analyzer.html"
+    ],
+    "changes": [
+      "Display complete alert rule conditionals and definitions, crash call stacks and ANR main/worker thread stacks without nested vertical scrollbars. Wrap long content while allowing the containing inspection view to scroll.",
+      "Add Expand All and Collapse All to the ANR Thread Dump Explorer for displayed, filtered threads. Align state filters and bulk actions to the right of search, wrapping controls on narrow screens."
+    ]
+  },
+  {
+    "id": "analyzer-usb-port-evidence-56245f7",
+    "timestamp": "2026-12-14T19:45:00+08:00",
+    "title": "Evidence-based USB port labels",
+    "files": [
+      "remote_ccu_logs_analyzer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Remove inferred Internal and /dev/ttyS1 (Internal TI) port/device fallbacks from USB text/JSON parsing and rendering. Preserve explicitly logged ports and show unavailable port information rather than guessing."
+    ]
+  },
+  {
+    "id": "analyzer-uploaded-file-name-56245f7",
     "timestamp": "2026-12-13T00:52:00+05:30",
     "title": "Uploaded filename in data source",
     "files": [
@@ -2296,7 +2390,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "analyzer-source-banners-20261213",
+    "id": "analyzer-source-banners-56245f7",
     "timestamp": "2026-12-13T00:37:57+05:30",
     "title": "Source details across analyzer views",
     "files": [
@@ -2307,7 +2401,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "consistent-schedule-values-20261213",
+    "id": "consistent-schedule-values-56245f7",
     "timestamp": "2026-12-13T00:15:08+05:30",
     "title": "Consistent schedule values",
     "files": [
@@ -2319,7 +2413,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "special-schedule-midnight-20261213",
+    "id": "special-schedule-midnight-56245f7",
     "timestamp": "2026-12-13T00:09:33+05:30",
     "title": "Special schedule display corrections",
     "files": [
@@ -2331,7 +2425,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "special-vacation-reference-lists-20261212",
+    "id": "special-vacation-reference-lists-56245f7",
     "timestamp": "2026-12-12T23:44:12+05:30",
     "title": "Multiple schedule and vacation references",
     "files": [
@@ -2343,7 +2437,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "special-vacation-references-20261212",
+    "id": "special-vacation-references-56245f7",
     "timestamp": "2026-12-12T23:28:37+05:30",
     "title": "Special schedule and vacation references",
     "files": [
@@ -2355,7 +2449,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "special-schedule-dates-20261212",
+    "id": "special-schedule-dates-56245f7",
     "timestamp": "2026-12-12T21:55:13+05:30",
     "title": "Special schedule date ranges",
     "files": [
@@ -2367,7 +2461,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "point-schedules-20261212",
+    "id": "point-schedules-56245f7",
     "timestamp": "2026-12-12T20:21:05+05:30",
     "title": "Point schedules and point-definition references",
     "files": [
@@ -2380,7 +2474,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "inspect-copy-schedule-details-20261212",
+    "id": "inspect-copy-schedule-details-56245f7",
     "timestamp": "2026-12-12T19:47:37+05:30",
     "title": "Quick inspection copy and schedule details",
     "files": [
@@ -2393,7 +2487,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "schedule-wide-entity-rows-20261212",
+    "id": "schedule-wide-entity-rows-56245f7",
     "timestamp": "2026-12-12T19:33:49+05:30",
     "title": "More room for schedule and vacation details",
     "files": [
@@ -2405,7 +2499,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "schedule-ref-20261212",
+    "id": "schedule-ref-56245f7",
     "timestamp": "2026-12-12T19:26:59+05:30",
     "title": "Schedule references in CCU entity views",
     "files": [
@@ -2417,7 +2511,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "shared-toolkit-app-20261212",
+    "id": "shared-toolkit-app-b6dd0dc",
     "timestamp": "2026-12-12T18:40:00+05:30",
     "title": "One installable toolkit app",
     "files": [
@@ -2438,7 +2532,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "tool-title-spacing-20261212",
+    "id": "tool-title-spacing-b6dd0dc",
     "timestamp": "2026-12-12T18:35:00+05:30",
     "title": "Consistent tool title sections",
     "files": [
@@ -2450,7 +2544,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "navigation-install-controls-20261212",
+    "id": "navigation-install-controls-b6dd0dc",
     "timestamp": "2026-12-12T18:30:08+05:30",
     "title": "Consistent navigation and app installation",
     "files": [
@@ -2471,7 +2565,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "excel-header-colors-20261212",
+    "id": "excel-header-colors-b6dd0dc",
     "timestamp": "2026-12-12T18:19:04+05:30",
     "title": "Consistent Excel export headers",
     "files": [
@@ -2486,7 +2580,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "recommended-excel-repair-20261212",
+    "id": "recommended-excel-repair-b6dd0dc",
     "timestamp": "2026-12-12T18:01:56+05:30",
     "title": "Recommended Versions Excel export compatibility",
     "files": [
@@ -2498,7 +2592,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "recommended-bundle-notes-20261212",
+    "id": "recommended-bundle-notes-b6dd0dc",
     "timestamp": "2026-12-12T15:48:30+05:30",
     "title": "Release notes in recommended bundle comparison",
     "files": [
@@ -2510,7 +2604,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "exact-renatus-search-20261212",
+    "id": "exact-renatus-search-b6dd0dc",
     "timestamp": "2026-12-12T14:14:54+05:30",
     "title": "Exact Renatus searches and local app launcher",
     "files": [
@@ -2524,7 +2618,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "ccu-logs-comparison-20261211",
+    "id": "ccu-logs-comparison-235442b",
     "timestamp": "2026-12-11T03:13:21+05:30",
     "title": "CCU Logs Comparison",
     "files": [
@@ -2540,7 +2634,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "remote-ccu-bacnet-reboot-20261211",
+    "id": "remote-ccu-bacnet-reboot-6e6f2a2",
     "timestamp": "2026-12-11T03:07:21+05:30",
     "title": "Remote CCU BACnet and reboot analysis",
     "files": [
@@ -2554,7 +2648,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "json-data-explorer-20261210",
+    "id": "json-data-explorer-0a29960",
     "timestamp": "2026-12-10T23:27:16+05:30",
     "title": "JSON Data Explorer",
     "files": [
@@ -2601,7 +2695,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "toolkit-user-guides-20261209",
+    "id": "toolkit-user-guides-f666f55",
     "timestamp": "2026-12-09T07:18:21+05:30",
     "title": "User guides for every toolkit tool",
     "files": [

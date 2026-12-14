@@ -958,55 +958,118 @@ function isExcludedSection(name) {
          lower.startsWith('ibg_');
 }
 
-// High performance native streaming PKZIP extractor
-async function unzipBuffer(buffer) {
-  const view = new DataView(buffer);
+// Read ZIP directories by range; keep compressed members on disk until streamed.
+async function unzipBuffer(input) {
+  const archive = typeof input.slice === 'function' && typeof input.stream === 'function' ? input : new Blob([input]);
+  const read = async (offset, length) => {
+    if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(length) || offset < 0 || length < 0 || offset + length > archive.size) {
+      throw new Error('Invalid ZIP entry range.');
+    }
+    return new DataView(await archive.slice(offset, offset + length).arrayBuffer());
+  };
+  const uint64 = (view, offset) => {
+    const value = view.getBigUint64(offset, true);
+    if (value > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('ZIP64 value exceeds the supported safe integer range.');
+    return Number(value);
+  };
+  const tailOffset = Math.max(0, archive.size - 65557);
+  const view = await read(tailOffset, archive.size - tailOffset);
   let eocdOffset = -1;
-  for (let i = buffer.byteLength - 22; i >= Math.max(0, buffer.byteLength - 65557); i--) {
-    if (view.getUint32(i, true) === 0x06054b50) {
+  for (let i = view.byteLength - 22; i >= 0; i--) {
+    if (view.getUint32(i, true) === 0x06054b50 && i + 22 + view.getUint16(i + 20, true) === view.byteLength) {
       eocdOffset = i;
       break;
     }
   }
   if (eocdOffset === -1) throw new Error('Not a valid ZIP archive (EOCD signature missing)');
 
-  const numEntries = view.getUint16(eocdOffset + 10, true);
-  const cdSize = view.getUint32(eocdOffset + 12, true);
-  const cdOffset = view.getUint32(eocdOffset + 16, true);
-  const baseOffset = (eocdOffset >= cdSize + cdOffset) ? (eocdOffset - cdSize - cdOffset) : 0;
+  if (view.getUint16(eocdOffset + 4, true) !== 0 || view.getUint16(eocdOffset + 6, true) !== 0) throw new Error('Multi-disk ZIP archives are not supported.');
+  let numEntries = view.getUint16(eocdOffset + 10, true);
+  let cdSize = view.getUint32(eocdOffset + 12, true);
+  let cdOffset = view.getUint32(eocdOffset + 16, true);
+  let directoryEnd = tailOffset + eocdOffset;
+  if (numEntries === 0xffff || cdSize === 0xffffffff || cdOffset === 0xffffffff) {
+    const locator = await read(directoryEnd - 20, 20);
+    if (locator.getUint32(0, true) !== 0x07064b50) throw new Error('ZIP64 directory locator is missing.');
+    if (locator.getUint32(4, true) !== 0 || locator.getUint32(16, true) !== 1) throw new Error('Multi-disk ZIP64 archives are not supported.');
+    directoryEnd = uint64(locator, 8);
+    const zip64 = await read(directoryEnd, 56);
+    if (zip64.getUint32(0, true) !== 0x06064b50) throw new Error('ZIP64 directory record is missing.');
+    if (zip64.getUint32(16, true) !== 0 || zip64.getUint32(20, true) !== 0) throw new Error('Multi-disk ZIP64 archives are not supported.');
+    numEntries = uint64(zip64, 32);
+    cdSize = uint64(zip64, 40);
+    cdOffset = uint64(zip64, 48);
+  }
+  const baseOffset = Math.max(0, directoryEnd - cdSize - cdOffset);
 
   const files = [];
-  let curr = (baseOffset > 0 && view.getUint32(cdOffset, true) !== 0x02014b50) ? (cdOffset + baseOffset) : cdOffset;
+  let curr = cdOffset;
+  if (baseOffset > 0 && (await read(curr, 4)).getUint32(0, true) !== 0x02014b50) curr += baseOffset;
+  const cdEnd = curr + cdSize;
 
   for (let i = 0; i < numEntries; i++) {
-    if (curr + 46 > buffer.byteLength) break;
-    if (view.getUint32(curr, true) !== 0x02014b50) break;
-
-    const compressionMethod = view.getUint16(curr + 10, true);
-    const compressedSize = view.getUint32(curr + 20, true);
-    const uncompressedSize = view.getUint32(curr + 24, true);
-    const fileNameLen = view.getUint16(curr + 28, true);
-    const extraLen = view.getUint16(curr + 30, true);
-    const commentLen = view.getUint16(curr + 32, true);
-    const localHeaderOffset = view.getUint32(curr + 42, true);
-
-    const nameBytes = new Uint8Array(buffer, curr + 46, fileNameLen);
+    if (curr + 46 > cdEnd) throw new Error('Truncated ZIP directory.');
+    const header = await read(curr, 46);
+    if (header.getUint32(0, true) !== 0x02014b50) throw new Error('Invalid ZIP directory entry.');
+    const flags = header.getUint16(8, true);
+    const compressionMethod = header.getUint16(10, true);
+    let compressedSize = header.getUint32(20, true);
+    let uncompressedSize = header.getUint32(24, true);
+    const fileNameLen = header.getUint16(28, true);
+    const extraLen = header.getUint16(30, true);
+    const commentLen = header.getUint16(32, true);
+    let localHeaderOffset = header.getUint32(42, true);
+    const variable = await read(curr + 46, fileNameLen + extraLen);
+    const nameBytes = new Uint8Array(variable.buffer, 0, fileNameLen);
     const fileName = new TextDecoder('utf-8').decode(nameBytes);
+    const needsZip64 = uncompressedSize === 0xffffffff || compressedSize === 0xffffffff || localHeaderOffset === 0xffffffff;
+    let hasZip64 = false;
+    for (let offset = fileNameLen; offset + 4 <= variable.byteLength;) {
+      const id = variable.getUint16(offset, true);
+      const length = variable.getUint16(offset + 2, true);
+      const end = offset + 4 + length;
+      if (end > variable.byteLength) throw new Error('Invalid ZIP extra field.');
+      if (id === 1) {
+        hasZip64 = true;
+        let valueOffset = offset + 4;
+        const next = () => {
+          if (valueOffset + 8 > end) throw new Error('Truncated ZIP64 extra field.');
+          const value = uint64(variable, valueOffset);
+          valueOffset += 8;
+          return value;
+        };
+        if (uncompressedSize === 0xffffffff) uncompressedSize = next();
+        if (compressedSize === 0xffffffff) compressedSize = next();
+        if (localHeaderOffset === 0xffffffff) localHeaderOffset = next();
+      }
+      offset = end;
+    }
+    if (needsZip64 && !hasZip64) throw new Error(`ZIP64 size information is missing for ${fileName}.`);
     curr += 46 + fileNameLen + extraLen + commentLen;
+    if (curr > cdEnd) throw new Error('Truncated ZIP directory entry.');
 
     if (fileName.endsWith('/')) continue;
 
     let actualLocalOffset = localHeaderOffset;
-    if (actualLocalOffset + 4 <= buffer.byteLength && view.getUint32(actualLocalOffset, true) !== 0x04034b50) {
-      if (baseOffset > 0 && actualLocalOffset + baseOffset + 4 <= buffer.byteLength && view.getUint32(actualLocalOffset + baseOffset, true) === 0x04034b50) {
-        actualLocalOffset += baseOffset;
-      }
+    let local = await read(actualLocalOffset, 30);
+    if (local.getUint32(0, true) !== 0x04034b50 && baseOffset > 0) {
+      actualLocalOffset += baseOffset;
+      local = await read(actualLocalOffset, 30);
     }
-
-    if (actualLocalOffset + 30 <= buffer.byteLength) {
-      const localNameLen = view.getUint16(actualLocalOffset + 26, true);
-      const localExtraLen = view.getUint16(actualLocalOffset + 28, true);
+    if (local.getUint32(0, true) !== 0x04034b50) throw new Error(`Invalid ZIP local header for ${fileName}.`);
+    {
+      const localNameLen = local.getUint16(26, true);
+      const localExtraLen = local.getUint16(28, true);
       const dataOffset = actualLocalOffset + 30 + localNameLen + localExtraLen;
+      if (!Number.isSafeInteger(dataOffset + compressedSize) || dataOffset + compressedSize > archive.size) throw new Error(`Invalid ZIP data range for ${fileName}.`);
+      const openStream = () => {
+        if (flags & 1) throw new Error(`Encrypted ZIP member is not supported: ${fileName}`);
+        const stream = archive.slice(dataOffset, dataOffset + compressedSize).stream();
+        if (compressionMethod === 0) return stream;
+        if (compressionMethod !== 8) throw new Error(`Unsupported compression method: ${compressionMethod}`);
+        if (typeof DecompressionStream === 'undefined') throw new Error('DecompressionStream is not supported in this browser.');
+        return stream.pipeThrough(new DecompressionStream('deflate-raw'));
+      };
 
       files.push({
         name: fileName,
@@ -1015,57 +1078,39 @@ async function unzipBuffer(buffer) {
         uncompressedSize,
         dataOffset,
         async readOtaProgress(onProgress) {
-          if (uncompressedSize === 0 || compressedSize === 0) return parseOtaLogProgress('');
-          const bytes = new Uint8Array(buffer, dataOffset, compressedSize);
-          if (compressionMethod === 8) {
-            if (typeof DecompressionStream === 'undefined') throw new Error('DecompressionStream is not supported in this browser.');
-            try {
-              return await scanOtaLogStream(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')), onProgress);
-            } catch (rawError) {
-              try {
-                return await scanOtaLogStream(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')), onProgress);
-              } catch (error) {
-                throw new Error(`Decompression failed: ${rawError.message}; ${error.message}`);
-              }
-            }
-          }
-          if (compressionMethod !== 0) throw new Error(`Unsupported compression method: ${compressionMethod}`);
-          return scanOtaLogStream(new Blob([bytes]).stream(), onProgress);
+          return scanOtaLogStream(openStream(), update => {
+            if (update.bytesRead > uncompressedSize || (update.done && update.bytesRead !== uncompressedSize)) throw new Error(`Uncompressed ZIP size does not match the directory for ${fileName}.`);
+            if (onProgress) onProgress(update);
+          });
         },
         async readText() {
-          if (uncompressedSize === 0 || compressedSize === 0) return '';
-          if (compressionMethod === 0) {
-            const bytes = new Uint8Array(buffer, dataOffset, uncompressedSize);
-            return new TextDecoder('utf-8').decode(bytes);
-          } else if (compressionMethod === 8) {
-            // Deflated data must be strictly bounded to compressedSize!
-            const rawBytes = new Uint8Array(buffer, dataOffset, compressedSize);
-            if (typeof DecompressionStream !== 'undefined') {
-              try {
-                const ds = new DecompressionStream('deflate-raw');
-                const stream = new Response(rawBytes).body.pipeThrough(ds);
-                return await new Response(stream).text();
-              } catch (deflateRawErr) {
-                // Fallback to standard deflate if deflate-raw errors
-                try {
-                  const ds2 = new DecompressionStream('deflate');
-                  const stream2 = new Response(rawBytes).body.pipeThrough(ds2);
-                  return await new Response(stream2).text();
-                } catch (deflateErr) {
-                  throw new Error(`Decompression failed: ${deflateRawErr.message}`);
-                }
-              }
-            } else {
-              throw new Error('DecompressionStream is not supported in this browser.');
-            }
-          } else {
-            throw new Error(`Unsupported compression method: ${compressionMethod}`);
-          }
+          return readBoundedLogText(openStream(), uncompressedSize);
         }
       });
     }
   }
   return files;
+}
+
+async function readBoundedLogText(stream, size = 0) {
+  const limit = 64 * 1024 * 1024;
+  const reader = stream.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    if (size > limit) throw new Error('This file is too large for full-text preferences inspection (64 MB limit). Large Android logcat files must use streaming OTA analysis.');
+    while (true) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > limit) throw new Error('Full-text inspection exceeds 64 MB. Use streaming OTA analysis for large Android logcat files.');
+      chunks.push(value);
+    }
+    return await new Blob(chunks).text();
+  } finally {
+    await reader.cancel();
+    reader.releaseLock();
+  }
 }
 
 // Convert Android XML SharedPreferences to Renatus Prefs text
@@ -1125,6 +1170,8 @@ function convertXmlToPrefsText(xmlStr, fileName = '') {
 function normalizePreferencesText(rawText, fileName = '') {
   if (!rawText) return '';
   const trimmed = rawText.trim();
+
+  if (parseAndroidLogcatLine(trimmed)) return trimmed;
 
   if (trimmed.startsWith('<?xml') || trimmed.includes('<map>')) {
     return convertXmlToPrefsText(trimmed, fileName);
@@ -1189,6 +1236,13 @@ function parsePrefsDocument(text) {
     excludedCount: 0,
     parseTimestamp: new Date()
   };
+
+  if (!cleanText.includes('- - - ') && parseAndroidLogcatLine(cleanText)) {
+    result.docType = 'Android Logcat';
+    const usbEvents = parseUsbEventsSection(cleanText, 'Android logcat');
+    if (usbEvents.parsed.totalEvents) result.sections['Renatus_USB_Events'] = usbEvents;
+    return result;
+  }
 
   // Check if standalone rebootDataCache (no "- - - " delimiter)
   if (!cleanText.includes('- - - ') && (cleanText.includes('Reboot Started') || cleanText.includes('rebootTimestamp:'))) {
@@ -2341,12 +2395,24 @@ function parseCcuInfoData(rawInput, fileName = '') {
 }
 
 // Renatus USB Events Parsers
+function parseAndroidLogcatLine(text) {
+  const match = text.match(/^((?:\d{4}-)?\d{2}-\d{2}[ \t]+\d{2}:\d{2}:\d{2}(?:\.\d+)?)[ \t]+\d+[ \t]+\d+[ \t]+[VDIWEFAS][ \t]+([^:\r\n]+?):[ \t]*(.*)$/m);
+  return match ? {timestamp:match[1],tag:match[2].trim(),message:match[3]} : null;
+}
+
+function isUsbLogcatEvent(record) {
+  if (!record) return false;
+  if (record.tag === 'CCU_USB_EVENT') return true;
+  return record.tag === 'UsbHostManager' &&
+    /^(?:USB device (?:attached|detached|removed)\b|(?:Added|Removed) device\b)/i.test(record.message);
+}
+
 function parseUsbEventsSection(rawText, name = 'Renatus_USB_Events') {
   const parsed = parseUsbEventsData(rawText, name);
   return {
     name: name,
     type: 'usbEvents',
-    rawText: rawText,
+    rawText: parsed.rawText,
     entries: parsed.entries,
     parsed: parsed
   };
@@ -2356,18 +2422,24 @@ function parseUsbEventsData(rawInput, fileName = '') {
   let events = [];
   let rawText = typeof rawInput === 'string' ? rawInput : JSON.stringify(rawInput, null, 2);
   let entries = {};
+  const isLogcatInput = typeof rawInput === 'string' && !!parseAndroidLogcatLine(rawInput);
 
   const parseLineDetails = (text, defaultType = 'EVENT') => {
     let rest = text.trim();
     let timestamp = 'N/A';
+    const logcat = parseAndroidLogcatLine(rest);
+    if (logcat) {
+      timestamp = logcat.timestamp;
+      rest = logcat.message;
+    }
     const tsMatch = rest.match(/^(?:\[?(\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}:\d{2}(?:\.\d+)?)\]?\s*)/);
     if (tsMatch) {
-      timestamp = tsMatch[1];
+      if (!logcat) timestamp = tsMatch[1];
       rest = rest.substring(tsMatch[0].length).trim();
     }
 
-    const isAttached = /attach|connected|inserted|plugged|device_add|ACTION_USB_DEVICE_ATTACHED/i.test(rest) || defaultType === 'ATTACHED';
-    const isDetached = /detach|disconnected|removed|unplugged|device_remove|ACTION_USB_DEVICE_DETACHED/i.test(rest) || defaultType === 'DETACHED';
+    const isAttached = /\b(?:attach(?:ed)?|connected|inserted|plugged|device_add|ACTION_USB_DEVICE_ATTACHED)\b|^Added device\b/i.test(rest) || defaultType === 'ATTACHED';
+    const isDetached = /\b(?:detach(?:ed)?|disconnected|removed|unplugged|device_remove|ACTION_USB_DEVICE_DETACHED)\b/i.test(rest) || defaultType === 'DETACHED';
 
     let type = defaultType;
     let status = 'INFO';
@@ -2416,11 +2488,11 @@ function parseUsbEventsData(rawInput, fileName = '') {
     if (serialMatch) serial = cleanDevVal(serialMatch[1]);
 
     // Robust product / device detection: check product name first, then device
-    const prodMatch = rest.match(/(?:mProductName|Product\s*Name|productName|Product)[:=\s]+["']?([^,;()"\n\]}]+)["']?/i);
+    const prodMatch = rest.match(/\b(?:mProductName|Product\s*Name|productName|Product)[:=\s]+["']?([^,;()"\n\]}]+)["']?/i);
     if (prodMatch && cleanDevVal(prodMatch[1])) {
       device = cleanDevVal(prodMatch[1]);
     } else {
-      const devMatch = rest.match(/(?:Device|deviceName|device)[:=\s]+["']?([^,;()"\n\]}]+)["']?/i);
+      const devMatch = rest.match(/\b(?:Device|deviceName)[:=]\s*["']?([^,;()"\n\]}]+)["']?/i);
       if (devMatch && cleanDevVal(devMatch[1])) {
         device = cleanDevVal(devMatch[1]);
       }
@@ -2442,7 +2514,7 @@ function parseUsbEventsData(rawInput, fileName = '') {
     }
 
     // Robust port detection
-    const explicitPort = rest.match(/(?:Port|port|comPort|mPort)[:=\s]+["']?([^,;()"\n\]}]+)["']?/i);
+    const explicitPort = rest.match(/\b(?:Port|comPort|mPort)[:=\s]+["']?([^,;()"\n\]}]+)["']?/i);
     if (explicitPort && cleanDevVal(explicitPort[1])) {
       let pVal = cleanDevVal(explicitPort[1]);
       pVal = pVal.replace(/\s+(?:Status|Baud|Rate|Speed|VID|PID|Serial|VendorId|ProductId)[:=\s].*$/i, '').trim();
@@ -2582,6 +2654,7 @@ function parseUsbEventsData(rawInput, fileName = '') {
     for (const line of lines) {
       const tr = line.trim();
       if (!tr || tr.startsWith('#') || tr.startsWith('//') || tr.startsWith('==')) continue;
+      if (isLogcatInput && !isUsbLogcatEvent(parseAndroidLogcatLine(tr))) continue;
       const parsed = parseLineDetails(tr);
       events.push({
         id: eventId++,
@@ -2602,6 +2675,8 @@ function parseUsbEventsData(rawInput, fileName = '') {
     }
   }
 
+  if (isLogcatInput) rawText = events.map(event => event.raw).join('\n');
+
   events.forEach((ev, idx) => {
     entries[`Event_${idx + 1}`] = ev;
   });
@@ -2612,6 +2687,8 @@ function parseUsbEventsData(rawInput, fileName = '') {
   const uniquePorts = [...new Set(events.map(e => e.port).filter(p => p && p !== 'N/A' && p !== 'NA'))];
   const errorCount = events.filter(e => e.status === 'ERROR' || e.status === 'TIMEOUT').length;
   const lastEvent = events.length > 0 ? events[events.length - 1].timestamp : 'N/A';
+  const lastCmConnection = isLogcatInput ? [...events].reverse().find(event =>
+    event.device === 'Control Mote (CM4)' && (event.isAttached || event.isDetached)) : null;
 
   const summary = {
     fileName: fileName || 'Renatus_USB_Events.txt',
@@ -2619,10 +2696,11 @@ function parseUsbEventsData(rawInput, fileName = '') {
     attachedCount,
     detachedCount,
     connectedDevices: uniqueDevices.length > 0 ? uniqueDevices.join(', ') : (events.length > 0 ? 'Active USB Controller' : 'None'),
-    activePorts: uniquePorts.length > 0 ? uniquePorts.join(', ') : 'COM 1',
+    activePorts: uniquePorts.length > 0 ? uniquePorts.join(', ') : 'Not recorded',
     errorCount,
     lastEventTime: lastEvent,
-    cmLinkStatus: events.some(e => /CM_LINK|CM_SYNC|Control Module/i.test(e.details) || e.device.includes('Control Module')) ? 'Synchronized (Active)' : (errorCount > 3 ? 'Degraded' : 'Active')
+    cmLinkStatus: isLogcatInput ? (lastCmConnection ? (lastCmConnection.isDetached ? 'Disconnected' : 'Connected') : 'Not recorded') :
+      (events.some(e => /CM_LINK|CM_SYNC|Control Module/i.test(e.details) || e.device.includes('Control Module')) ? 'Synchronized (Active)' : (errorCount > 3 ? 'Degraded' : 'Active'))
   };
 
   return {
@@ -5790,7 +5868,7 @@ const OTA_DEVICE_TYPE_DEFINITIONS = [
   { ordinal: 4,  deviceName: 'SmartStat Back', enumConst: 'SMART_STAT_BACK_DEVICE_TYPE', fwFolder: '', component: '', isSensor: false, category: 'Backplate' },
   { ordinal: 5,  deviceName: 'HIA', enumConst: 'HIA_DEVICE_TYPE', fwFolder: '', component: '', isSensor: false, category: 'Adapter' },
   { ordinal: 6,  deviceName: 'HyperStat', enumConst: 'HYPER_STAT_DEVICE_TYPE', fwFolder: 'hs_fw/', component: 'hyperstat', isSensor: false, category: 'Thermostat' },
-  { ordinal: 7,  deviceName: 'Dummy Device', enumConst: 'DUMMY_DEVICE_TYPE', fwFolder: '', component: '', isSensor: false, category: 'Internal Placeholder', note: 'HelioNode(8) matches FW component type(7)' },
+  { ordinal: 7,  deviceName: 'Dummy Device', enumConst: 'DUMMY_DEVICE_TYPE', fwFolder: '', component: '', isSensor: false, category: 'Internal Placeholder' },
   { ordinal: 8,  deviceName: 'HelioNode', enumConst: 'HELIO_NODE_DEVICE_TYPE', fwFolder: 'hn_fw/', component: 'helionode', isSensor: false, category: 'Node Controller' },
   { ordinal: 9,  deviceName: 'HyperStat', enumConst: 'HYPERSTAT_SPLIT_DEVICE_TYPE', fwFolder: 'hs_fw/', component: 'hyperstatsplit', isSensor: false, category: 'Thermostat Split', note: 'HyperStat Split' },
   { ordinal: 10, deviceName: 'ConnectModule', enumConst: 'CONNECT_MODULE_DEVICE_TYPE', fwFolder: 'connect_fw/', component: 'hyperstatsplit', isSensor: false, category: 'Module' },
@@ -5802,9 +5880,9 @@ const OTA_DEVICE_TYPE_DEFINITIONS = [
   { ordinal: 16, deviceName: 'MySense', enumConst: 'MySense', fwFolder: 'mysense_fw/', component: 'Tags.MYSENSE', isSensor: true, category: 'Sensor' },
   { ordinal: 17, deviceName: 'IdroCore', enumConst: 'FIRMWARE_DEVICE_IDROCONTROL', fwFolder: 'idrocore_fw/', component: 'Tags.IDRO', isSensor: false, category: 'Idro Control' },
   { ordinal: 18, deviceName: 'IdroComm', enumConst: 'FIRMWARE_DEVICE_IDROCOM', fwFolder: 'idrocomm_fw/', component: 'Tags.IDRO', isSensor: false, category: 'Idro Comm' },
-  { ordinal: 19, deviceName: 'ConnectModule', enumConst: 'CONNECT_MODULE_SEQUENCE_TYPE', fwFolder: 'connect_seq/', component: '', isSensor: false, category: 'Sequence File', note: 'Sequence type, not actual FW' },
-  { ordinal: 20, deviceName: 'PcnModule', enumConst: 'PCN_MODULE_SEQUENCE_TYPE', fwFolder: 'pcn_seq/', component: '', isSensor: false, category: 'Sequence File', note: 'Sequence type, not actual FW' },
-  { ordinal: 21, deviceName: 'MySense', enumConst: 'MYSTAT_SPLIT_DEVICE_TYPE', fwFolder: 'mysense_fw/', component: 'Tags.MYSTAT_SPLIT', isSensor: false, category: 'MyStat Split Node', note: 'MyStat Split stat: MySense image, node rather than sensor (must stay last)' }
+  { ordinal: 19, deviceName: 'MyStat Split', enumConst: 'MYSTAT_SPLIT_DEVICE_TYPE', fwFolder: 'mss_fw/', component: 'mystatSplit', isSensor: false, category: 'Thermostat Split' },
+  { ordinal: 20, deviceName: 'VeroSense', enumConst: 'VEROSENSE', fwFolder: 'verosense_fw/', component: 'verosense', isSensor: true, category: 'Sensor' },
+  { ordinal: 21, deviceName: 'ConnectModule Sequence', enumConst: 'CONNECT_MODULE_SEQUENCE_TYPE', fwFolder: 'connect_seq/', component: '', isSensor: false, category: 'Sequence File', note: 'Sequence type, not actual FW' }
 ];
 
 const OTA_DEVICE_TYPE_MAP = {};
@@ -5826,7 +5904,36 @@ function getOtaDeviceInfo(val) {
   const str = String(val).trim();
   const byConst = OTA_DEVICE_TYPE_DEFINITIONS.find(d => d.enumConst.toLowerCase() === str.toLowerCase() || d.deviceName.toLowerCase() === str.toLowerCase());
   if (byConst) return byConst;
+  const resolved = resolveOtaFirmwareType(str, 'device');
+  if (resolved) return resolved;
   return { ordinal: val, deviceName: String(val), enumConst: String(val), isUnknown: true };
+}
+
+function resolveOtaFirmwareType(value, namespace = 'component') {
+  const deviceTypes = ['FIRMWARE_DEVICE_WIRELESS_RTH','FIRMWARE_DEVICE_SMART_NODE','FIRMWARE_DEVICE_CONTROL_MOTE',
+    'FIRMWARE_DEVICE_SMART_STAT','FIRMWARE_DEVICE_SMART_STAT_REMOTE','FIRMWARE_DEVICE_SMART_LITE',
+    'FIRMWARE_DEVICE_SMART_STAT_BACK','FIRMWARE_DEVICE_HYPERSTAT','FIRMWARE_DEVICE_HELIONODE',
+    'FIRMWARE_DEVICE_HYPERSTAT_SPLIT','FIRMWARE_DEVICE_CONNECT_MODULE','FIRMWARE_DEVICE_HYPERSTAT_INTERFACE_BOARD',
+    'FIRMWARE_DEVICE_MY_STAT','FIRMWARE_DEVICE_WIRED_MULTISENSOR','FIRMWARE_DEVICE_SMART_NODE2',
+    'FIRMWARE_DEVICE_WIRELESS_MULTISENSOR','FIRMWARE_DEVICE_MYSENSE','FIRMWARE_DEVICE_IDROCORE',
+    'FIRMWARE_DEVICE_IDROCORE_COM','FIRMWARE_DEVICE_MYSTAT_SPLIT','FIRMWARE_DEVICE_VEROSENSE'];
+  const components = [0,1,2,3,null,null,4,6,8,9,10,null,12,13,14,15,16,17,18,19,20];
+  const sensorAliases = {WIRED_POR_MULTISENSOR:13,WIRELESS_MULTISENSOR:15,MY_SENSE:16,VEROSENSE:20};
+  const text = String(value ?? '').trim();
+  if (!text) return null;
+  let ordinal = null;
+  const deviceIndex = /^\d+$/.test(text) && namespace === 'device' ? Number(text) : deviceTypes.indexOf(text);
+  if (deviceIndex >= 0 && deviceIndex < deviceTypes.length && components[deviceIndex] === null) {
+    return {ordinal:deviceIndex, deviceName:deviceTypes[deviceIndex], enumConst:deviceTypes[deviceIndex], isSensor:false, category:'Device'};
+  }
+  if (/^\d+$/.test(text)) ordinal = namespace === 'device' ? components[Number(text)] : Number(text);
+  else {
+    const index = deviceTypes.indexOf(text);
+    if (index >= 0) ordinal = components[index];
+    else if (namespace === 'sensor' && Object.hasOwn(sensorAliases,text)) ordinal = sensorAliases[text];
+  }
+  return OTA_DEVICE_TYPE_DEFINITIONS.find(item => ordinal !== null && item.ordinal === ordinal ||
+    item.enumConst.toLowerCase() === text.toLowerCase() || item.deviceName.toLowerCase() === text.toLowerCase()) || null;
 }
 
 function toggleElementDisplay(id) {
@@ -7014,7 +7121,8 @@ function parseUsbTimeForSort(t) {
   if (typeof t === 'number') return t;
   const num = Number(t);
   if (!isNaN(num) && num > 1e9) return num;
-  const d = Date.parse(String(t).replace(' ', 'T'));
+  const text = /^\d{2}-\d{2}\s+\d{2}:/.test(String(t)) ? `2000-${t}` : String(t);
+  const d = Date.parse(text.replace(' ', 'T'));
   if (!isNaN(d)) return d;
   return 0;
 }
@@ -12171,6 +12279,8 @@ const SECTION_CONFIG = {
   'usb_device_list': { name: 'USB Devices', icon: '🔌', badgeType: 'devices' },
   'otaCache': { name: 'OTA Cache', icon: '📦', badgeType: 'keys' },
   'seqCache': { name: 'Sequence Cache', icon: '🔀', badgeType: 'keys' },
+  'sensorDiagnostics': { name: 'Sensor Diagnostics', icon: '📡', badgeType: 'sensors' },
+  'resetEvents': { name: 'Reset Events', icon: '↻', badgeType: 'alerts' },
   'ccu_sequences': { name: 'CCU Sequences', icon: '📜', badgeType: 'items' },
   'ccu_bundle_ota': { name: 'Bundle OTA', icon: '📑', badgeType: 'keys' },
   'system_settings': { name: 'System Settings', icon: '🔒', badgeType: 'keys' },
@@ -12199,6 +12309,8 @@ const SECTION_ORDER = [
   'usb_device_list',
   'otaCache',
   'seqCache',
+  'sensorDiagnostics',
+  'resetEvents',
   'ccu_sequences',
   'ccu_bundle_ota',
   'system_settings',
@@ -12290,6 +12402,10 @@ function renderSectionTabBar(sections) {
     } else if (key === 'usb_device_list') {
       const uCount = (sec.parsed && Array.isArray(sec.parsed)) ? sec.parsed.length : (Array.isArray(sec.entries['usb_device_list']) ? sec.entries['usb_device_list'].length : Object.keys(sec.entries).length);
       badgeText = `${uCount} ${uCount === 1 ? 'device' : 'devices'}`;
+    } else if (key === 'resetEvents') {
+      badgeText = `${sec.otaLogs.reduce((count,log) => count + (log.progress.resetAlerts?.length || 0),0)} alerts`;
+    } else if (key === 'sensorDiagnostics') {
+      badgeText = `${sec.otaLogs.reduce((count,log) => count + (log.progress.sensorInfo?.length || 0),0)} sensors`;
     } else if (key === 'otaCache' || key === 'seqCache') {
       const devType = sec.entries['DEVICE_TYPE'];
       if (devType !== undefined && devType !== -1) {
@@ -12407,6 +12523,10 @@ function renderPaneContent(paneEl, key, secData) {
     renderRemoteStatusPane(paneEl, secData);
   } else if (key === 'backfill_cache') {
     renderBackfillCachePane(paneEl, secData);
+  } else if (key === 'resetEvents') {
+    paneEl.innerHTML = renderResetEvents(secData.otaLogs);
+  } else if (key === 'sensorDiagnostics') {
+    paneEl.innerHTML = renderSensorInfo(secData.otaLogs);
   } else if (key === 'otaCache' || key === 'seqCache' || key === 'ccu_bundle_ota') {
     renderOtaPane(paneEl, key, secData);
   } else if (key === 'ccu_sequences') {
@@ -12433,7 +12553,7 @@ function renderPaneContent(paneEl, key, secData) {
       `<div style="font-size: 13px; color: var(--text-secondary);">Source: <strong style="font-family: var(--font-mono); color: var(--accent-teal);">${escapeHtml(source)}</strong>${section}${nested}</div>`;
     const objectsSource = entitySource
       ? `<div style="font-size: 13px; color: var(--text-secondary);">BACnet objects source: <strong style="font-family: var(--font-mono); color: var(--accent-teal);">${escapeHtml(entitySource)}</strong>${entitySectionName}</div>` : '';
-    const otaSource = key === 'otaCache' && secData.otaLogs?.length
+    const otaSource = (key === 'otaCache' || key === 'seqCache') && secData.otaLogs?.length
       ? `<div style="font-size: 13px; color: var(--text-secondary);">OTA progress source: <strong style="font-family: var(--font-mono); color: var(--accent-teal);">${secData.otaLogs.map(log => escapeHtml(log.name)).join(', ')}</strong></div>` : '';
     paneEl.insertAdjacentHTML('afterbegin', `
       <div class="notice-banner info" style="margin-bottom: 20px;">
@@ -13847,16 +13967,17 @@ async function scanOtaLogStream(stream, onProgress) {
   let decoder = null;
   let prefix = new Uint8Array(0);
   let pending = '';
-  let bytesRead = 0, attempts = 0, lastUpdate = 0, lineNumber = 0;
-  const evidence = [];
-  const lineNumbers = [];
+  let discardingLine = false;
+  let bytesRead = 0, lastUpdate = 0, lineNumber = 0;
+  const parser = createOtaLogParser();
+  const isEvidence = line => /\b(?:CCU_OTA_PROCESS|OTA_PROCESS|CCU_DOWNLOAD|CCU_SENSOR_OTA|CCU_ALERTS)\s*:|^\s*(?:Sensor (?:Type|connection|version|serial number)|Server (?:Type|Ota status)|Sequence number|Node ota error code|Firmware version)\s*:|\bCmToCcuOtaStatus_t\b|Reboot Alert:|mTitle='(?:FIRMWARE OTA UPDATE|SEQUENCE|DEVICE REBOOT|CM RESET)|\bCCU_SERIAL\s*:\s*(?:[{}[\]]|"|-?\d|true\b|false\b|null\b|[A-F\d]{2}\s|Incoming Hexadecimal:|Message Type:)/i.test(line);
   const collect = line => {
     lineNumber++;
+    if (discardingLine) { discardingLine = false; return; }
     if (line.endsWith('\r')) line = line.slice(0,-1);
-    if (/\b(?:CCU_OTA_PROCESS|OTA_PROCESS|CCU_DOWNLOAD)\s*:|\bCmToCcuOtaStatus_t\b|Reboot Alert:|mTitle='FIRMWARE OTA UPDATE|\bCCU_SERIAL\s*:\s*(?:[{}[\]]|"|-?\d|true\b|false\b|null\b|Message Type:.*_FIRMWARE_METADATA)/i.test(line)) {
-      evidence.push(line);
-      lineNumbers.push(lineNumber);
-      if (/Starting OTA update for device type/i.test(line)) attempts++;
+    if (isEvidence(line)) {
+      if (line.length > 4 * 1024 * 1024) throw new Error(`Log line ${lineNumber} exceeds 4 MB; this is not a supported Android logcat line.`);
+      parser.push(line, lineNumber);
     }
   };
   try {
@@ -13881,114 +14002,286 @@ async function scanOtaLogStream(stream, onProgress) {
         start = end + 1;
       }
       pending = pending.slice(start);
+      if (discardingLine) pending = '';
+      else if (pending.length > 4 * 1024 * 1024) {
+        if (isEvidence(pending)) throw new Error(`Log line ${lineNumber + 1} exceeds 4 MB; this is not a supported Android logcat line.`);
+        discardingLine = true;
+        pending = '';
+      }
       if (onProgress && Date.now() - lastUpdate >= 100) {
-        onProgress({bytesRead, attempts, done:false});
+        onProgress({bytesRead, attempts:parser.attempts, done:false});
         lastUpdate = Date.now();
         await new Promise(resolve => setTimeout(resolve, 0));
       }
     }
     pending += decoder ? decoder.decode() : new TextDecoder().decode(prefix);
     if (pending) collect(pending);
+  } catch (error) {
+    await reader.cancel(error);
+    throw error;
   } finally {
     reader.releaseLock();
   }
-  const result = parseOtaLogProgress(evidence.join('\n'), lineNumbers);
-  if (onProgress) onProgress({bytesRead, attempts:result.sessions.length, done:true});
+  const result = parser.finish();
+  if (onProgress) onProgress({bytesRead, attempts:result.sessions.length, sensorInfoCount:result.sensorInfo?.length || 0, resetAlertCount:result.resetAlerts?.length || 0, done:true});
   return result;
 }
 
 function parseOtaLogProgress(content, lineNumbers = null) {
-  let packet = null, target = '', version = '', address = '', latestEvent = null, found = false;
+  const parser = createOtaLogParser();
+  let index = 0;
+  for (const line of content.split(/\r?\n/)) {
+    parser.push(line, lineNumbers?.[index] ?? index + 1);
+    index++;
+  }
+  return parser.finish();
+}
+
+function createOtaLogParser() {
+  let packet = null, target = '', version = '', address = '', latestEvent = null;
   let history = [];
   let startedAt = '';
   let deviceStatus = null;
+  let statuses = [], transferStarted = false, explicitRequest = false;
+  let kind = 'firmware', serverId = null, sequenceId = null;
+  let metadataIdentity = '';
+  let startEvidence = [];
   const sessions = [];
   const lifecycleEvents = [];
+  const resetAlerts = [];
+  const resetAlertBlocks = new Map();
+  const resetAlertOccurrences = new Map();
+  const sensorOtaCollector = createSensorOtaCollector();
+  const sensorInfoCollector = createSensorInfoCollector();
+  const metadata = createOtaMetadataCollector(record => {
+    const data = record.data, meta = data?.metadata;
+    if (!meta) return;
+    const sequence = /_SEQUENCE_METADATA$/.test(data.messageType);
+    const nextAddress = String(data.lwMeshAddress ?? '');
+    const nextServer = data.serverId ?? meta.slaveId ?? null;
+    const identity = JSON.stringify([sequence,meta.deviceType,meta.majorVersion,meta.minorVersion,meta.sequenceId,nextAddress,nextServer]);
+    if ((kind === 'sequence') !== sequence || (address && nextAddress && address !== nextAddress) ||
+        (serverId !== null && nextServer !== null && serverId !== nextServer) ||
+        (sequence && sequenceId !== null && sequenceId !== meta.sequenceId) || (metadataIdentity && metadataIdentity !== identity) ||
+        (metadataIdentity && (history.length || deviceStatus || errors.length || statuses.some(status => /SUCCEEDED|UPDATE_FAILED|UPDATE_CANCELLED/.test(status.code))))) {
+      reset(record.timestamp, '', '', record.start);
+      startIndex = record.start;
+    }
+    kind = sequence ? 'sequence' : 'firmware';
+    metadataIdentity = identity;
+    serverId = nextServer;
+    sequenceId = sequence ? meta.sequenceId ?? null : null;
+    if (!startedAt) { startedAt = record.timestamp; startIndex = record.start; }
+    if (!startEvidence.length) startEvidence.push({timestamp:record.timestamp,rawRecords:record.rawRecords,rawLineNumbers:record.rawLineNumbers});
+    if (nextAddress) address = nextAddress;
+    if (sequence) {
+      target = 'CONNECT_MODULE_SEQUENCE_TYPE';
+      version = meta.sequenceId === undefined ? '' : String(meta.sequenceId);
+    } else if (meta.deviceType !== undefined) target = String(meta.deviceType);
+  });
   let lineIndex = 0, startIndex = 0;
   let stageTimes = {};
   let errors = [];
   const threadStages = new Map();
+  const sequenceRequestThreads = new Set();
+  const cmErrorThreads = new Set();
   const save = () => {
-    if (target || address || packet || deviceStatus || errors.length) sessions.push({found:true, packet, history, target, version, address, latestEvent, startedAt, deviceStatus, startIndex, stageTimes, errors});
+    if (target || address || packet || deviceStatus || errors.length) sessions.push({found:true, kind, serverId, sequenceId, packet, history, target, version, address, latestEvent, startedAt, startEvidence, deviceStatus, startIndex, stageTimes, errors, statuses});
   };
-  for (const line of content.split(/\r?\n/)) {
+  const reset = (timestamp, nextTarget = '', nextVersion = '', boundaryIndex = lineIndex) => {
+    save();
+    if (sessions.length) {
+      sessions.at(-1).nextRequestAt = timestamp;
+      sessions.at(-1).nextRequestIndex = boundaryIndex;
+    }
+    packet = null; history = []; latestEvent = null; deviceStatus = null;
+    startedAt = timestamp; startIndex = lineIndex; stageTimes = {}; errors = []; statuses = [];
+    address = ''; target = nextTarget; version = nextVersion; transferStarted = false;
+    kind = 'firmware'; serverId = null; sequenceId = null;
+    metadataIdentity = '';
+    startEvidence = [];
+    threadStages.clear();
+    cmErrorThreads.clear();
+  };
+  const push = (line, sourceLine) => {
     lineIndex++;
-    const sourceLine = lineNumbers?.[lineIndex - 1] ?? lineIndex;
+    sensorInfoCollector.push(line, sourceLine, lineIndex);
+    sensorOtaCollector.push(line, lineIndex, sourceLine);
+    metadata.push(line, lineIndex, sourceLine);
     const eventTimestamp = line.match(/(?:\d{4}-\d{2}-\d{2}|\d{2}-\d{2})\s+\d{2}:\d{2}:\d{2}(?:\.\d+)?/)?.[0] || '';
-    for (const alert of line.matchAll(/Alert\{[^}]*\}/g)) {
-      const title = alert[0].match(/\bmTitle='(FIRMWARE OTA UPDATE[^']*)'/)?.[1];
+    const sensorLine = line.match(/^(.*?)\bCCU_SENSOR_OTA\s*:\s*(.*)$/i);
+    if (sensorLine) return;
+    let alertText = line;
+    let alertRaw = [line], alertLines = [sourceLine], alertTimestamp = eventTimestamp;
+    const alertTag = line.match(/^(.*?)\bCCU_ALERTS\s*:\s*(.*)$/);
+    if (alertTag) {
+      const thread = alertTag[1].trim().match(/\s(\d+)\s+(\d+)\s+[VDIWEF]\s*$/)?.slice(1).join(':') || '';
+      if (/\b(?:Creating alert|Fixing expired event alert)\b/.test(alertTag[2].split('Alert{')[0]) && /Alert\{.*mTitle='(?:DEVICE REBOOT|CM RESET)'/.test(alertTag[2]) && !alertTag[2].includes('}')) {
+        if (resetAlertBlocks.size >= 256 && !resetAlertBlocks.has(thread)) throw new Error('Too many unfinished reset alert threads.');
+        resetAlertBlocks.set(thread,{text:alertTag[2],raw:[line],lines:[sourceLine],timestamp:eventTimestamp});
+        return;
+      }
+      const block = resetAlertBlocks.get(thread);
+      if (block) {
+        if (block.text.length + alertTag[2].length > 1024 * 1024 || block.raw.length >= 32) throw new Error(`Reset alert at line ${block.lines[0]} exceeds its supported size.`);
+        block.text += '\n' + alertTag[2]; block.raw.push(line); block.lines.push(sourceLine);
+        if (!alertTag[2].includes('}')) return;
+        resetAlertBlocks.delete(thread);
+        alertText = block.text; alertRaw = block.raw; alertLines = block.lines; alertTimestamp = block.timestamp;
+      }
+    }
+    for (const alert of alertText.matchAll(/Alert\{[^}]*\}/g)) {
+      const resetTitle = alert[0].match(/\bmTitle='(DEVICE REBOOT|CM RESET)'/)?.[1];
+      if (resetTitle) {
+        if (!/\b(?:Creating alert|Fixing expired event alert)\b/.test(alertText.split('Alert{')[0])) continue;
+        const body = alert[0];
+        const id = Number(body.match(/\bid=(\d+)/)?.[1] || 0);
+        const eventTime = body.match(/\bstartTime=(\d+)/)?.[1] || '';
+        const message = body.match(/\bmMessage='([^']*)'/)?.[1] || '';
+        const equipment = body.match(/\bequipName='([^']*)'/)?.[1] || '';
+        const address = message.match(/\b(?:address|addr)\s*:\s*(\d+)/i)?.[1] || equipment.match(/-(\d+)$/)?.[1] || '';
+        const serverId = message.match(/\b(?:serverId|slaveId)\s*[:=]\s*(\d+)/i)?.[1] ?? null;
+        const key = JSON.stringify([resetTitle,body.match(/\bequipId='([^']*)'/)?.[1] || equipment,eventTime || id || message]);
+        let record = resetAlertOccurrences.get(key);
+        if (!record) {
+          record = {title:resetTitle,id,eventTime,message,equipment,address,serverId,timestamp:alertTimestamp,lineNumber:alertLines[0],rawRecords:[],rawLineNumbers:[]};
+          resetAlerts.push(record);
+          resetAlertOccurrences.set(key,record);
+        }
+        if (id > 0) record.id = id;
+        if (record.rawRecords.length < 64 && !record.rawRecords.includes(alertRaw[0])) {
+          record.rawRecords.push(...alertRaw);
+          record.rawLineNumbers.push(...alertLines);
+        }
+        continue;
+      }
+      const title = alert[0].match(/\bmTitle='((?:FIRMWARE OTA UPDATE|SEQUENCE)[^']*)'/)?.[1];
       if (!title) continue;
       lifecycleEvents.push({kind:'alert', index:lineIndex, lineNumber:sourceLine, timestamp:eventTimestamp, title, raw:line,
         id:Number(alert[0].match(/\bid=(\d+)/)?.[1] || 0),
-        address:alert[0].match(/\baddress\s*:\s*(\d+)/i)?.[1] || '',
+        address:alert[0].match(/\baddress\s*:\s*(\d+)/i)?.[1] ||
+          (/^SEQUENCE/.test(title) ? alert[0].match(/\bequipName='[^']*-(\d+)'/)?.[1] : '') || '',
         version:alert[0].match(/\bwith version\s+([^\s',}]+)/i)?.[1] || '',
         eventTime:alert[0].match(/\bstartTime=(\d+)/)?.[1] || '',
+        target:alert[0].match(/\b(?:started|ended) for\s+(\S+)\s+address:/i)?.[1] || '',
         message:alert[0].match(/\bmMessage='([^']*)'/)?.[1] || ''});
     }
     const reboot = line.match(/Reboot Alert:\s*(.*)/i);
     if (reboot) lifecycleEvents.push({kind:'reboot', index:lineIndex, lineNumber:sourceLine, timestamp:eventTimestamp, raw:line,
       address:reboot[1].match(/\baddr\s*:\s*(\d+)/i)?.[1] || '', message:reboot[1]});
     const match = line.match(/^(.*?)\b(CCU_OTA_PROCESS|OTA_PROCESS|CCU_DOWNLOAD|CCU_SERIAL)\s*:\s*(.*)$/i);
-    if (!match) continue;
-    if (/^CCU_SERIAL$/i.test(match[2]) && !/\bCmToCcuOtaStatus_t\b/i.test(match[3])) continue;
-    found = true;
+    if (!match) return;
+    const thread = match[1].trim().match(/\s(\d+)\s+(\d+)\s+[VDIWEF]\s*$/)?.slice(1).join(':') || '';
+    if (/^CCU_SERIAL$/i.test(match[2]) &&
+        /\bCCU_TO_CM_OVER_USB_(?:FIRMWARE|SEQUENCE)_PACKET(?:_LARGE)?\b/.test(match[3])) {
+      if (thread) threadStages.set(thread, 'CCU to CM');
+    }
+    if (/^CCU_SERIAL$/i.test(match[2]) && !/\bCmToCcuOtaStatus_t\b/i.test(match[3])) return;
     const timestamp = match[1].trim().match(/(?:\d{4}-\d{2}-\d{2}|\d{2}-\d{2})\s+\d{2}:\d{2}:\d{2}(?:\.\d+)?/)?.[0] || '';
     const message = match[3];
-    const thread = match[1].trim().match(/\s\d+\s+(\d+)\s+[VDIWEF]\s*$/)?.[1] || '';
+    if (/\bsequenceRequest:\s*Intent\b|\baddSequenceRequest:/.test(message) && thread) {
+      sequenceRequestThreads.add(thread);
+      if (sequenceRequestThreads.size > 256) sequenceRequestThreads.delete(sequenceRequestThreads.values().next().value);
+    }
+    if (/\bhandleOtaUpdateStartRequest:\s*called started a request\b/.test(message)) {
+      reset(timestamp);
+      if (sequenceRequestThreads.has(thread)) {
+        kind = 'sequence';
+        target = 'CONNECT_MODULE_SEQUENCE_TYPE';
+      }
+    }
     const start = message.match(/Starting OTA update for device type\s+(\S+)\s+to version\s+(\S+)/i);
-    if (start) {
-      save();
-      packet = null;
-      history = [];
-      latestEvent = null;
-      deviceStatus = null;
+    if (/\bSequence OTA update\b|\bSkipping sequence update\b|\bSEQUENCE_(?:RECEIVED|COPY_AVAILABLE|UPDATE_COMPLETE|UPDATE_FAILED)\b/i.test(message) && kind !== 'sequence') {
+      reset(timestamp, 'CONNECT_MODULE_SEQUENCE_TYPE');
+      kind = 'sequence';
       startedAt = timestamp;
-      startIndex = lineIndex;
-      stageTimes = {};
-      errors = [];
-      address = '';
-      target = start[1];
-      version = start[2];
-      threadStages.clear();
+    }
+    if (start) {
+      reset(timestamp, start[1], start[2]);
+      if (/_SEQUENCE_TYPE$/.test(start[1])) kind = 'sequence';
+      explicitRequest = true;
+    }
+    const instructions = message.match(/Validating update instructions:\s*(\S+)/i);
+    if (instructions) {
+      const file = instructions[1].match(/(?:^|[/\\])([^/\\]+?)(?:_v|_)(\d+\.\d+)(?:\.\w+)?$/i);
+      if (!explicitRequest || transferStarted || history.length || errors.length) reset(timestamp, file?.[1] || '', file?.[2] || '');
+      explicitRequest = false;
     }
     if (/CM asks for packet/i.test(message)) threadStages.set(thread, 'CCU to CM');
     if (/CmToCcuOtaStatus_t|CM to Device process/i.test(message)) threadStages.set(thread, 'CM to Device');
     const node = message.match(/Starting to update device with address\s+(\S+)/i);
     if (node) {
-      if (address && address !== node[1]) {
-        save();
-        packet = null;
-        history = [];
-        target = '';
-        version = '';
-        latestEvent = null;
-        deviceStatus = null;
-        threadStages.clear();
-        startedAt = timestamp;
-        startIndex = lineIndex;
-        stageTimes = {};
-        errors = [];
-      }
+      if (transferStarted || (address && address !== node[1])) reset(timestamp, target, version);
+      if (!startedAt) { startedAt = timestamp; startIndex = lineIndex; }
       address = node[1];
+      transferStarted = true;
     }
-    const failure = /\bError (?:Report|Handling) from\b|\bOTA_UPDATE_(?:FAILED|ABORTED|CANCELLED)\b|\b(?:OTA|update|download|validation|metadata|firmware|signature)\b.*\b(?:failed|failure|aborted|cancelled|invalid|timed out)\b|\b(?:failed|unable) to (?:download|update|validate)\b|\b(?:error|exception)\s*:|\b(?:OTA|update|download)\b.*\btimeout (?:occurred|expired|reached)\b/i.test(message);
-    if ((failure || (errors.length && /\bError Detail from\b/i.test(message))) && !/\b(?:timeout check|timeout timer|stopOtaUpdateTimeoutTimer)\b/i.test(message)) {
+    const diagnostic = message.match(/update(?:Ota|SequenceOta)StatusPoint updated\s+(\d+)\s*:\s*([A-Z][A-Z_0-9]+)/);
+    if (diagnostic && /^SEQ_/.test(diagnostic[2])) {
+      if (kind !== 'sequence' || (address && address !== diagnostic[1]) ||
+          (diagnostic[2] === 'SEQ_REQUEST_RECEIVED' && (history.length || errors.length || statuses.some(status => /^SEQ_(?:SUCCEEDED|UPDATE_FAILED|UPDATE_CANCELLED)$/.test(status.code))))) {
+        reset(timestamp, 'CONNECT_MODULE_SEQUENCE_TYPE');
+      }
+      kind = 'sequence';
+    }
+    if (diagnostic && (!address || address === diagnostic[1])) {
+      if (!address) address = diagnostic[1];
+      if (!startedAt) { startedAt = timestamp; startIndex = lineIndex; }
+      if (statuses.at(-1)?.code !== diagnostic[2]) statuses.push({timestamp, code:diagnostic[2], message:diagnostic[2], lineNumber:sourceLine, raw:line});
+    }
+    const code = message.match(/\bError type\s*:\s*(\S+)/i)?.[1] || '';
+    const errorNode = message.match(/\bDetail\s+(\d+)/i)?.[1] || message.match(/\[Node Address:\s*(\d+)\]/i)?.[1] || diagnostic?.[1] || '';
+    const cmReport = /\bError (?:Report|Handling|Detail) from\b/i.test(message);
+    const otaError = /^(?:CCU_UPDATE_|FIRMWARE_|OTA_|SEQUENCE_)/.test(code) && code !== 'FIRMWARE_IMAGE_VALID';
+    const scoped = !errorNode || !address || errorNode === address;
+    if (/\bError Report from\b/i.test(message)) {
+      if (otaError && scoped) cmErrorThreads.add(thread);
+      else cmErrorThreads.delete(thread);
+    }
+    if (scoped && /\[SUCCESSFUL\]/.test(message)) statuses.push({timestamp, code:'OTA_SUCCEEDED', message, lineNumber:sourceLine, raw:line});
+    const sequenceEnd = message.match(/(?:PcnConnect)?Sequence OTA update (completed|failed) for Node:\s*(\d+)(?:\s*Server Id\s*(\d+))?/i);
+    if (sequenceEnd && kind === 'sequence' && (!address || sequenceEnd[2] === address) && (sequenceEnd[3] === undefined || serverId === null || Number(sequenceEnd[3]) === Number(serverId))) {
+      address = sequenceEnd[2];
+      if (sequenceEnd[3] !== undefined) serverId = Number(sequenceEnd[3]);
+      const code = sequenceEnd[1].toLowerCase() === 'completed' ? 'SEQ_SUCCEEDED' : 'SEQ_UPDATE_FAILED';
+      statuses.push({timestamp, code, message, lineNumber:sourceLine, raw:line});
+      if (code === 'SEQ_UPDATE_FAILED') errors.push({timestamp, code, message, lineNumber:sourceLine, raw:line});
+    }
+    const failure = scoped && (cmReport ? (otaError || (!code && cmErrorThreads.has(thread))) :
+      /\b(?:OTA|SEQ)_(?:UPDATE_(?:FAILED|ABORTED|CANCELLED)|TIMEOUT|FIRMWARE_DOWNLOAD_FAILED|CCU_TO_CM_FAILED|CM_TO_DEVICE_FAILED)\b|\bMAX_REGISTER_COUNT_REACHED\b|\bNODE_STATUS_VALUE_FW_OTA_FAIL_\w+|\[FAILED\]|\bCM_VERSION_LESS_THAN_MINIMUM\b|\b(?:OTA|update|download|validation|metadata|firmware|signature)\b.*\b(?:failed|failure|aborted|cancelled|invalid|timed out)\b|\b(?:failed|unable) to (?:download|update|validate)\b|\b(?:OTA|update|download)\b.*\btimeout (?:occurred|expired|reached)\b/i.test(message));
+    if (failure && !/\b(?:timeout check|timeout timer|stopOtaUpdateTimeoutTimer)\b/i.test(message)) {
+      if (!address && errorNode) address = errorNode;
       errors.push({timestamp, message, lineNumber:sourceLine, raw:line,
-        code:message.match(/\bError type\s*:\s*(\S+)/i)?.[1] || ''});
+        code:code || diagnostic?.[2] || ''});
     }
     const request = message.match(/\bCM asks for packet\s+(\d+)\s+of\s+(\d+)/i);
-    const status = message.match(/\bCM to Device process\s*:\s*State\s*:\s*(\d+)\s+Data\s*:\s*(\d+)/i);
+    const status = message.match(/\bCM to Device process\s*:\s*State\s*:\s*(\d+|[A-Z_]+)\s+Data\s*:\s*(\d+)/i);
+    if (status && /SEQUENCE_/.test(status[1])) kind = 'sequence';
+    const state = status ? ({FIRMWARE_RECEIVED:'1', SEQUENCE_RECEIVED:'1', CM_DEVICE_IN_PROGRESS:'2', FIRMWARE_COPY_AVAILABLE:'3', SEQUENCE_COPY_AVAILABLE:'3', CM_DEVICE_TIMEOUT:'4', SEQUENCE_UPDATE_COMPLETE:'5', SEQUENCE_UPDATE_FAILED:'6'}[status[1]] || status[1]) : '';
     const recordStage = (stage, completed = false) => {
-      const timing = stageTimes[stage] || (stageTimes[stage] = {startedAt:timestamp, endedAt:'', lastAt:timestamp});
+      const timing = stageTimes[stage] || (stageTimes[stage] = {startedAt:completed ? '' : timestamp, endedAt:'', lastAt:timestamp});
+      const evidence = {timestamp,raw:line,lineNumber:sourceLine};
+      if (!timing.startEvidence && timing.startedAt === timestamp) timing.startEvidence = evidence;
+      if (completed && !timing.endedAt) timing.endEvidence = evidence;
+      timing.lastEvidence = evidence;
       timing.lastAt = timestamp;
       if (completed && !timing.endedAt) timing.endedAt = timestamp;
     };
     if (request) recordStage('CCU to CM');
     if (/CmToCcuOtaStatus_t/i.test(message) || status) recordStage('CM to Device');
-    if (/\bOTA_CCU_TO_CM_(?:FIRMWARE_RECEIVED|PERCENT_COMPLETED_100)\b/.test(message) && stageTimes['CCU to CM']) recordStage('CCU to CM',true);
-    if (/\bOTA_CM_TO_DEVICE_PERCENT_COMPLETED_100\b/.test(message) && stageTimes['CM to Device']) recordStage('CM to Device',true);
-    if (status) deviceStatus = {state:status[1], data:status[2], timestamp};
-    const devicePacket = status?.[1] === '2' ? status[2] : null;
+    if (scoped && /\b(?:OTA|SEQ)_CCU_TO_CM_UPDATE_STARTED\b/.test(message)) recordStage('CCU to CM');
+    if ((scoped && /\b(?:OTA|SEQ)_CCU_TO_CM_FIRMWARE_RECEIVED\b/.test(message)) || state === '1' || state === '3') {
+      recordStage('CCU to CM',true);
+      if (state === '3') stageTimes['CCU to CM'].cached = true;
+    }
+    if (scoped && /\b(?:OTA|SEQ)_CM_TO_DEVICE_PACKET_STARTED\b/.test(message)) recordStage('CM to Device');
+    if (status) deviceStatus = {raw:line,lineNumber:sourceLine,state, stateName:(kind === 'sequence' ?
+      ['NO_INFO_STATE','SEQUENCE_RECEIVED','CM_DEVICE_IN_PROGRESS','SEQUENCE_COPY_AVAILABLE','CM_DEVICE_TIMEOUT','SEQUENCE_UPDATE_COMPLETE','SEQUENCE_UPDATE_FAILED'] :
+      ['NO_INFO_STATE','FIRMWARE_RECEIVED','CM_DEVICE_IN_PROGRESS','FIRMWARE_COPY_AVAILABLE','CM_DEVICE_TIMEOUT'])[Number(state)] || state, data:status[2], timestamp};
+    if (state === '4') errors.push({timestamp, message:'CM-to-device OTA transfer timed out (CM_DEVICE_TIMEOUT).', code:'CM_DEVICE_TIMEOUT', lineNumber:sourceLine, raw:line});
+    if (kind === 'sequence' && state === '5') statuses.push({timestamp,code:'SEQ_SUCCEEDED',message,lineNumber:sourceLine,raw:line});
+    if (kind === 'sequence' && state === '6') errors.push({timestamp,code:'SEQ_UPDATE_FAILED',message,lineNumber:sourceLine,raw:line});
+    const devicePacket = state === '2' ? status[2] : null;
     const knownTotal = history.at(-1)?.total;
     if (request || (devicePacket !== null && knownTotal) || /\btotalPackets\b/i.test(message) || /\bcurrentRunningPacket\b/i.test(message)) {
       const total = request ? [null,request[2]] : devicePacket !== null ? [null,knownTotal] : message.match(/\btotalPackets\s*[:=]\s*(-?\d+(?:\.\d+)?)/i);
@@ -13997,7 +14290,7 @@ function parseOtaLogProgress(content, lineNumbers = null) {
       const currentValue = current ? Number(current[1]) : NaN;
       const valid = Number.isSafeInteger(totalValue) && totalValue > 0 &&
         Number.isSafeInteger(currentValue) && currentValue >= 0 && currentValue <= totalValue;
-      packet = {total: total?.[1] ?? '', current: current?.[1] ?? '', timestamp, valid,
+      packet = {total: total?.[1] ?? '', current: current?.[1] ?? '', timestamp, valid,raw:line,lineNumber:sourceLine,
         stage:threadStages.get(thread) || 'Unclassified',
         percent: valid ? currentValue / totalValue * 100 : null};
       if (valid) {
@@ -14007,66 +14300,488 @@ function parseOtaLogProgress(content, lineNumbers = null) {
         else history.push(packet);
       }
     }
+    if (startEvidence.length < 32 && (
+        timestamp === startedAt || (!history.length && !deviceStatus &&
+        /download|validat|metadata|Starting|started a request|\[STARTUP\]/i.test(message)))) {
+      startEvidence.push({timestamp,raw:line,lineNumber:sourceLine});
+    }
     if (failure || start || node || /CmToCcuOtaStatus_t|CM to Device process/i.test(message) || /\[(?:DOWNLOAD|VALIDATION|METADATA|BINARY|STARTUP|UPDATE)\]/i.test(message) ||
         /(?:OTA_UPDATE_(?:FAILED|COMPLETED|SUCCESS)|download (?:complete|failed))/i.test(message)) {
       latestEvent = {timestamp, tag: match[2], message};
     }
-  }
-  save();
-  attachOtaMetadata(sessions, content, lineNumbers);
-  attachOtaLifecycle(sessions, lifecycleEvents);
-  return {found, packet, history, target, version, address, latestEvent, sessions, deviceStatus};
+  };
+  return {push, get attempts() { return sessions.length + (target || address || packet || deviceStatus || errors.length ? 1 : 0); }, finish() {
+    save();
+    const reboots = metadata.finish(sessions);
+    attachOtaSensorReports(sessions, sensorOtaCollector.finish());
+    const sensorInfo = sensorInfoCollector.finish();
+    attachOtaSensorTargets(sessions,sensorInfo);
+    attachOtaLifecycle(sessions, lifecycleEvents.concat(reboots).sort((a,b) => a.index - b.index));
+    return {found:sessions.length > 0 || sensorInfo.length > 0 || resetAlerts.length > 0, packet, history, target, version, address, latestEvent, sessions, deviceStatus, sensorInfo,resetAlerts};
+  }};
+}
+
+function createSensorOtaCollector() {
+  const threads = new Map(), reports = [];
+  let lastThread = null;
+  const push = (line,index,sourceLine) => {
+    const tagged = line.match(/^(.*?)\bCCU_SENSOR_OTA\s*:\s*(.*)$/i);
+    const thread = tagged ? tagged[1].trim().match(/\s(\d+)\s+(\d+)\s+[VDIWEF]\s*$/)?.slice(1).join(':') || '' : lastThread;
+    const message = tagged ? tagged[2].trim() : line.trim();
+    if (!tagged && (!/^(?:Server (?:Type|Ota status)|Sequence number|Node ota error code|Firmware version)\s*:/i.test(message) ||
+        threads.get(thread)?.lastLine + 1 !== sourceLine)) return;
+    const timestamp = tagged?.[1].match(/(?:\d{4}-\d{2}-\d{2}|\d{2}-\d{2})\s+\d{2}:\d{2}:\d{2}(?:\.\d+)?/)?.[0] || '';
+    if (/^Sensor Info for/i.test(message)) { threads.delete(thread); return; }
+    const header = message.match(/^Sensor OTA Update - Address:\s*(\d+),\s*Status:\s*(\w+)/i);
+    if (header) {
+      if (!threads.has(thread) && threads.size >= 256) throw new Error('Too many unfinished sensor OTA diagnostic threads.');
+      threads.set(thread,{address:header[1],nodeState:header[2],index,header:line,headerLine:sourceLine,lastLine:sourceLine});
+      reports.push({address:header[1],nodeState:header[2],index,timestamp,lineNumber:sourceLine,raw:line});
+      lastThread = thread;
+      return;
+    }
+    const failure = message.match(/Triggering Sensor OTA Fail Alert for deviceType:\s*(\w+),\s*address:\s*(\d+),\s*serverId:\s*([^,]+)/i);
+    if (failure) {
+      reports.push({address:failure[2],sensorType:failure[1],sensorAddress:failure[3].trim(),
+        state:'SERVER_OTA_STATE_SERVER_OTA_FAIL',index,timestamp,lineNumber:sourceLine,raw:line});
+      return;
+    }
+    const context = threads.get(thread);
+    if (!context) return;
+    const sensor = message.match(/^Sensor Address:\s*([^,\s]+)/i);
+    if (sensor) {
+      context.record = {address:context.address,nodeState:context.nodeState,reportIndex:context.index,index,timestamp,
+        sensorAddress:sensor[1],lineNumber:sourceLine,rawRecords:[context.header],rawLineNumbers:[context.headerLine]};
+      reports.push(context.record);
+    }
+    const record = context.record;
+    if (!record || (!sensor && !/^(?:Server (?:Type|Ota status)|Sequence number|Node ota error code|Firmware version)\s*:/i.test(message))) return;
+    if (record.rawRecords.length >= 8) throw new Error(`Sensor OTA record at line ${sourceLine} exceeds its expected field count.`);
+    record.rawRecords.push(line); record.rawLineNumbers.push(sourceLine);
+    const type = message.match(/Server Type:\s*(\w+)/i);
+    const state = message.match(/Server Ota status:\s*(\w+)/i);
+    const packet = message.match(/Sequence number:\s*(\d+)/i);
+    const error = message.match(/Node ota error code:\s*(\w+?)(?=Firmware version:|[\s,]|$)/i);
+    const version = message.match(/Firmware version:\s*(?:major\s+(\d+)\s+(\d+)|(\d+)\.(\d+))/i);
+    if (type) record.sensorType = type[1];
+    if (state) record.state = state[1];
+    if (packet) record.packet = Number(packet[1]);
+    if (error) record.error = error[1];
+    if (version) record.version = `${version[1] ?? version[3]}.${version[2] ?? version[4]}`;
+    context.lastLine = sourceLine; lastThread = thread;
+  };
+  return {push,finish:() => reports};
+}
+
+function createSensorInfoCollector() {
+  const threads = new Map();
+  const sensors = new Map();
+  let lastThread = null;
+  const flush = context => {
+    const record = context?.record;
+    if (!record) return;
+    context.record = null;
+    const key = JSON.stringify([record.address,record.sensorAddress,record.typeCode ?? '']);
+    let sensor = sensors.get(key);
+    if (!sensor) {
+      sensor = {address:record.address,sensorAddress:record.sensorAddress,typeCode:record.typeCode,observations:[]};
+      sensors.set(key,sensor);
+    }
+    const previous = sensor.observations.at(-1);
+    const state = JSON.stringify([record.connection,record.version,record.serialNumber]);
+    if (previous?.state === state) {
+      previous.lastSeen = record.timestamp;
+      previous.reports++;
+      previous.rawRecords = record.rawRecords;
+      previous.rawLineNumbers = record.rawLineNumbers;
+    } else sensor.observations.push({...record,state,firstSeen:record.timestamp,lastSeen:record.timestamp,reports:1,
+      firstEvidence:{rawRecords:record.rawRecords,rawLineNumbers:record.rawLineNumbers}});
+  };
+  const push = (line, sourceLine, index) => {
+    const tagged = line.match(/^(.*?)\bCCU_SENSOR_OTA\s*:\s*(.*)$/i);
+    let thread, message, timestamp = '';
+    if (tagged) {
+      thread = tagged[1].trim().match(/\s(\d+)\s+(\d+)\s+[VDIWEF]\s*$/)?.slice(1).join(':') || '';
+      message = tagged[2].trim();
+      timestamp = tagged[1].match(/(?:\d{4}-\d{2}-\d{2}|\d{2}-\d{2})\s+\d{2}:\d{2}:\d{2}(?:\.\d+)?/)?.[0] || '';
+    } else {
+      if (!/^\s*Sensor (?:Type|connection|version|serial number)\s*:/i.test(line)) return;
+      thread = lastThread;
+      message = line.trim();
+      if (!threads.get(thread)?.record || threads.get(thread).lastLine + 1 !== sourceLine) return;
+    }
+    const header = message.match(/^Sensor Info for\s*-\s*Address:\s*(\d+)/i);
+    if (header) {
+      flush(threads.get(thread));
+      if (!threads.has(thread) && threads.size >= 256) throw new Error('Too many unfinished Sensor Info diagnostic threads.');
+      threads.set(thread,{address:header[1],header:line,headerLine:sourceLine,record:null,lastLine:sourceLine});
+      lastThread = thread;
+      return;
+    }
+    const context = threads.get(thread);
+    if (!context) return;
+    if (/^Sensor OTA Update|^Sensor Info for/i.test(message)) {
+      flush(context);
+      threads.delete(thread);
+      return;
+    }
+    const address = message.match(/^Sensor Address:\s*([^,\s]+)\s*$/i);
+    if (address) {
+      flush(context);
+      context.record = {address:context.address,sensorAddress:address[1],timestamp,index,
+        rawRecords:[context.header,line],rawLineNumbers:[context.headerLine,sourceLine]};
+    } else {
+      const field = message.match(/^Sensor (Type|connection|version|serial number)\s*:\s*(.*?)\s*$/i);
+      if (!field || !context.record) return;
+      const names = {type:'typeCode',connection:'connection',version:'version','serial number':'serialNumber'};
+      if (context.record.rawRecords.length >= 6) throw new Error(`Sensor Info at line ${sourceLine} exceeds its expected field count.`);
+      context.record[names[field[1].toLowerCase()]] = field[2];
+      context.record.rawRecords.push(line);
+      context.record.rawLineNumbers.push(sourceLine);
+      if (timestamp) context.record.timestamp = timestamp;
+    }
+    context.lastLine = sourceLine;
+    lastThread = thread;
+    if (/^Sensor serial number\s*:/i.test(message)) flush(context);
+  };
+  return {push,finish() {
+    for (const context of threads.values()) flush(context);
+    return [...sensors.values()];
+  }};
 }
 
 function attachOtaMetadata(sessions, content, lineNumbers) {
-  const blocks = new Map();
-  for (const session of sessions) session.metadata = [];
+  const collector = createOtaMetadataCollector();
   let index = 0;
   for (const line of content.split(/\r?\n/)) {
     index++;
+    collector.push(line, index, lineNumbers?.[index - 1] ?? index);
+  }
+  collector.finish(sessions);
+}
+
+function createOtaMetadataCollector(onRecord = null) {
+  const blocks = new Map();
+  const hexBlocks = new Map();
+  const records = [];
+  const reboots = [];
+  const push = (line, index, sourceLine) => {
     const match = line.match(/^(.*?)\bCCU_SERIAL\s*:\s*(.*)$/);
-    if (!match) continue;
-    const thread = match[1].trim().match(/\s\d+\s+(\d+)\s+[VDIWEF]\s*$/)?.[1] || '';
+    if (!match) return;
+    const thread = match[1].trim().match(/\s(\d+)\s+(\d+)\s+[VDIWEF]\s*$/)?.slice(1).join(':') || '';
     const body = match[2].trim();
-    if (body === '{') blocks.set(thread,{parts:[], raw:[], lines:[], depth:0, start:index, timestamp:match[1].match(/(?:\d{4}-)?\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}(?:\.\d+)?/)?.[0] || ''});
+    const serialType = body.match(/^Message Type:\s*(SnRebootIndicationMessage_t|PcnRebootIndicationMessage_t)$/);
+    if (/^Message Type:/.test(body)) {
+      hexBlocks.delete(thread);
+      if (serialType) {
+        if (hexBlocks.size >= 256) throw new Error('Too many unfinished serial reboot messages.');
+        hexBlocks.set(thread,{bytes:[], raw:[], lines:[], start:index, pcn:serialType[1].startsWith('Pcn'), timestamp:match[1].match(/(?:\d{4}-)?\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}(?:\.\d+)?/)?.[0] || ''});
+      }
+    }
+    const hex = hexBlocks.get(thread);
+    if (hex) {
+      hex.raw.push(line); hex.lines.push(sourceLine);
+      const bytes = body.replace(/^Incoming Hexadecimal:\s*/, '');
+      if (/^(?:[a-f\d]{2}\s+)*[a-f\d]{2}$/i.test(bytes)) {
+        // Packed SN reboot: nodeStatus is byte 60; PCN appends a server ID.
+        const expected = hex.pcn ? 62 : 61;
+        const values = bytes.split(/\s+/);
+        if (hex.bytes.length + values.length > expected) throw new Error(`Serial reboot packet at line ${sourceLine} exceeds its ${expected}-byte structure.`);
+        for (const byte of values) hex.bytes.push(parseInt(byte,16));
+        if (hex.bytes.length >= expected) {
+          hexBlocks.delete(thread);
+          if (hex.bytes.length === expected) reboots.push({kind:'reboot', index:hex.start, lineNumber:hex.lines[0], timestamp:hex.timestamp,
+            address:String(hex.bytes[1] | hex.bytes[2] << 8), nodeStatus:hex.bytes[60],
+            firmwareVersion:`${hex.bytes[3]}.${hex.bytes[4]}`, secondaryFirmwareVersion:`${hex.bytes[5]}.${hex.bytes[6]}`,
+            deviceTypeCode:hex.bytes[8], pcn:hex.pcn, serverId:hex.pcn ? hex.bytes[61] : null,
+            message:`${hex.pcn ? 'PCN' : 'SN'} reboot packet; nodeStatus: ${hex.bytes[60]}; primary firmware: ${hex.bytes[3]}.${hex.bytes[4]}; secondary firmware: ${hex.bytes[5]}.${hex.bytes[6]}`,
+            rawRecords:hex.raw, rawLineNumbers:hex.lines});
+        }
+      } else if (hex.raw.length > 12) hexBlocks.delete(thread);
+    }
+    if (body.startsWith('{') && !blocks.has(thread)) {
+      if (!blocks.has(thread) && blocks.size >= 256) throw new Error('Too many unfinished CCU_SERIAL JSON messages.');
+      blocks.set(thread,{parts:[], raw:[], lines:[], size:0, depth:0, start:index, timestamp:match[1].match(/(?:\d{4}-)?\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}(?:\.\d+)?/)?.[0] || ''});
+    }
     const block = blocks.get(thread);
-    if (!block) continue;
-    block.parts.push(body); block.raw.push(line); block.lines.push(lineNumbers?.[index - 1] ?? index);
+    if (!block) return;
+    block.size += line.length;
+    if (block.size > 1024 * 1024) throw new Error(`CCU_SERIAL JSON at line ${sourceLine} exceeds the 1 MB per-message limit.`);
+    block.parts.push(body); block.raw.push(line); block.lines.push(sourceLine);
     const structural = body.replace(/"(?:\\.|[^"\\])*"/g,'');
     block.depth += (structural.match(/{/g) || []).length - (structural.match(/}/g) || []).length;
-    if (block.depth > 0) continue;
+    if (block.depth > 0) return;
     blocks.delete(thread);
-    if (!/_FIRMWARE_METADATA/.test(block.parts.join(''))) continue;
-    const session = sessions.filter(candidate => candidate.startIndex <= block.start).at(-1);
-    if (!session) continue;
+    if (!/_(?:FIRMWARE|SEQUENCE)_METADATA|CM_TO_CCU_OVER_USB_(?:SN|PCN)_REBOOT/.test(block.parts.join(''))) return;
+    let data;
     try {
-      const data = JSON.parse(block.parts.join('\n'));
-      if (typeof data.messageType === 'string' && data.messageType.endsWith('_FIRMWARE_METADATA')) session.metadata.push({data, timestamp:block.timestamp, rawRecords:block.raw, rawLineNumbers:block.lines});
+      data = JSON.parse(block.parts.join('\n'));
     } catch (error) {
-      session.metadata.push({error:`Invalid firmware metadata JSON: ${error.message}`, timestamp:block.timestamp, rawRecords:block.raw, rawLineNumbers:block.lines});
+      records.push({start:block.start, error:`Invalid firmware metadata JSON: ${error.message}`, timestamp:block.timestamp, rawRecords:block.raw, rawLineNumbers:block.lines});
+      return;
+    }
+    if (typeof data.messageType === 'string' && /_(?:FIRMWARE|SEQUENCE)_METADATA$/.test(data.messageType)) {
+      const record = {start:block.start, data, timestamp:block.timestamp, rawRecords:block.raw, rawLineNumbers:block.lines};
+      records.push(record);
+      if (onRecord) onRecord(record);
+    } else if (/CM_TO_CCU_OVER_USB_(?:SN|PCN)_REBOOT/.test(data.messageType || '')) {
+      reboots.push({kind:'reboot', index:block.start, lineNumber:block.lines[0], timestamp:block.timestamp,
+        address:String(data.smartNodeAddress ?? ''), nodeStatus:data.nodeStatus,
+        firmwareVersion:Number.isInteger(data.smartNodeMajorFirmwareVersion) && Number.isInteger(data.smartNodeMinorFirmwareVersion) ? `${data.smartNodeMajorFirmwareVersion}.${data.smartNodeMinorFirmwareVersion}` : '',
+        secondaryFirmwareVersion:Number.isInteger(data.rtsMajorFirmwareVersion) && Number.isInteger(data.rtsMinorFirmwareVersion) ? `${data.rtsMajorFirmwareVersion}.${data.rtsMinorFirmwareVersion}` : '',
+        pcn:/PCN/.test(data.messageType), serverId:data.serverId ?? null,
+        deviceType:data.smartNodeDeviceType || '', message:`${data.messageType}; nodeStatus: ${data.nodeStatus}`,
+        rawRecords:block.raw, rawLineNumbers:block.lines});
+    }
+  };
+  return {push, finish(sessions) {
+    for (const session of sessions) session.metadata = [];
+    for (const block of blocks.values()) {
+      if (/_(?:FIRMWARE|SEQUENCE)_METADATA/.test(block.parts.join(''))) records.push({start:block.start, error:'Incomplete firmware metadata JSON in the log.', timestamp:block.timestamp, rawRecords:block.raw, rawLineNumbers:block.lines});
+    }
+    for (const {start, ...record} of records) {
+      let session = sessions.filter(candidate => candidate.startIndex <= start &&
+        (candidate.nextRequestIndex === undefined || start < candidate.nextRequestIndex) &&
+        (record.data?.lwMeshAddress === undefined || !candidate.address || candidate.address === String(record.data.lwMeshAddress))).at(-1);
+      if (!session) {
+        const sequence = /_SEQUENCE_METADATA/.test(record.rawRecords.join('\n'));
+        session = {found:true,kind:sequence ? 'sequence' : 'firmware',target:sequence ? 'CONNECT_MODULE_SEQUENCE_TYPE' : 'Unknown OTA target',
+          address:String(record.data?.lwMeshAddress ?? ''),version:'',startIndex:start,startedAt:record.timestamp,history:[],stageTimes:{},metadata:[],errors:[],statuses:[]};
+        sessions.push(session);
+      }
+      if (session) {
+        session.metadata.push(record);
+        if (record.error) (session.errors ||= []).push({timestamp:record.timestamp,code:'INVALID_OTA_METADATA',message:record.error,
+          lineNumber:record.rawLineNumbers[0],rawRecords:record.rawRecords,rawLineNumbers:record.rawLineNumbers});
+        const firmware = record.data?.metadata;
+        if (firmware) {
+          if (/_SEQUENCE_METADATA$/.test(record.data.messageType)) {
+            session.kind = 'sequence';
+            session.sequenceId = firmware.sequenceId;
+            session.version = firmware.sequenceId === undefined ? '' : String(firmware.sequenceId);
+            session.target = 'CONNECT_MODULE_SEQUENCE_TYPE';
+            session.sequenceName = Array.isArray(firmware.name) ? new TextDecoder().decode(Uint8Array.from(firmware.name)).replace(/\0.*$/s,'') : String(firmware.name ?? '');
+          } else {
+            if (firmware.deviceType !== undefined) session.target = resolveOtaFirmwareType(firmware.deviceType)?.enumConst || String(firmware.deviceType);
+            if (Number.isInteger(firmware.majorVersion) && Number.isInteger(firmware.minorVersion)) session.version = `${firmware.majorVersion}.${firmware.minorVersion}`;
+          }
+          session.serverId = record.data.serverId ?? firmware.slaveId ?? session.serverId ?? null;
+        }
+      }
+    }
+    blocks.clear();
+    hexBlocks.clear();
+    return reboots;
+  }};
+}
+
+function attachOtaSensorReports(sessions, reports) {
+  const sourceSessions = sessions.slice();
+  const inferred = new Map();
+  for (const report of reports) {
+    if (!report.sensorAddress) continue;
+    const info = resolveOtaFirmwareType(report.sensorType,'sensor');
+    let session = sourceSessions.filter(candidate => candidate.kind !== 'sequence' && candidate.address === report.address &&
+      candidate.startIndex <= report.index).at(-1);
+    const requestIndex = session?.startIndex ?? 0;
+    if (session && report.sensorType && (resolveOtaFirmwareType(session.target)?.enumConst || session.target) !== (info?.enumConst || report.sensorType)) {
+      // Other sensor families in the same status report are not this image's targets.
+      if (resolveOtaFirmwareType(session.target)?.isSensor) continue;
+      session = null;
+    }
+    if (!session) {
+      const key = `${requestIndex}:${report.address}:${report.sensorType}`;
+      session = inferred.get(key);
+      if (!session) {
+        session = {found:true, kind:'firmware', isSensor:true, target:info?.enumConst || report.sensorType || 'Sensor OTA', version:'', address:report.address,
+          startIndex:report.reportIndex ?? report.index, startedAt:report.timestamp, history:[], packet:null, stageTimes:{}, errors:[], statuses:[]};
+        inferred.set(key,session);
+        sessions.push(session);
+      }
+    }
+    const sensors = session.sensors || (session.sensors = []);
+    const reportType = info?.enumConst || report.sensorType || session.target;
+    let sensor = sensors.find(item => sensorAddressKey(item.address) === sensorAddressKey(report.sensorAddress) &&
+      (resolveOtaFirmwareType(item.type,'sensor')?.enumConst || item.type) === reportType);
+    if (!sensor) {
+      sensor = {address:report.sensorAddress, type:report.sensorType || session.target, rawRecords:[], rawLineNumbers:[],history:[]};
+      sensors.push(sensor);
+    }
+    if (!sensor.rawRecords.length || sensor.state !== report.state || sensor.packet !== report.packet || sensor.version !== report.version || sensor.error !== report.error) {
+      sensor.rawRecords.push(...(report.rawRecords || [report.raw]));
+      sensor.rawLineNumbers.push(...(report.rawLineNumbers || [report.lineNumber]));
+      sensor.history.push({timestamp:report.timestamp,state:report.state,packet:report.packet,version:report.version,error:report.error});
+    }
+    if (!sensor.startedAt && report.state === 'SERVER_OTA_STATE_SERVER_UPDATE_IN_PROGRESS') sensor.startedAt = report.timestamp;
+    if (!sensor.endedAt && /^SERVER_OTA_STATE_SERVER_(?:UPDATE_PASS|OTA_FAIL)$/.test(report.state)) sensor.endedAt = report.timestamp;
+    if (report.state === 'SERVER_OTA_STATE_SERVER_UPDATE_IN_PROGRESS') {
+      const timing = session.stageTimes['Device to Sensor'] ||= {startedAt:report.timestamp,endedAt:'',lastAt:report.timestamp};
+      timing.lastAt = report.timestamp;
+    }
+    Object.assign(sensor,{state:report.state, packet:report.packet, version:report.version, error:report.error, timestamp:report.timestamp, lineNumber:report.lineNumber});
+    if (report.state === 'SERVER_OTA_STATE_SERVER_OTA_FAIL' && !session.errors.some(error => error.sensorAddress === report.sensorAddress && error.sensorType === report.sensorType)) {
+      session.errors.push({...report, sensorType:report.sensorType, code:report.error || 'SENSOR_OTA_FAILED',
+        message:`${report.sensorType} sensor ${report.sensorAddress}: ${report.error || 'Sensor OTA failed (failure alert recorded)'}`});
     }
   }
-  for (const block of blocks.values()) {
-    if (!/_FIRMWARE_METADATA/.test(block.parts.join(''))) continue;
-    const session = sessions.filter(candidate => candidate.startIndex <= block.start).at(-1);
-    if (session) session.metadata.push({error:'Incomplete firmware metadata JSON in the log.', timestamp:block.timestamp, rawRecords:block.raw, rawLineNumbers:block.lines});
+  for (const header of reports.filter(report => !report.sensorAddress)) {
+    if (sessions.some(session => session.address === header.address && session.startIndex <= header.index &&
+      (session.isSensor || resolveOtaFirmwareType(session.target)?.isSensor))) continue;
+    sessions.push({found:true, kind:'firmware', isSensor:true, target:'Sensor OTA', version:'', address:header.address,
+      startIndex:header.index, startedAt:header.timestamp, history:[], packet:null, stageTimes:{}, errors:[], statuses:[]});
+  }
+  sessions.sort((a,b) => a.startIndex - b.startIndex);
+  for (const session of sessions.filter(candidate => candidate.isSensor || candidate.sensors?.length || resolveOtaFirmwareType(candidate.target)?.isSensor)) {
+    const next = sourceSessions.find(candidate => candidate.address === session.address && candidate.startIndex > session.startIndex);
+    const headers = reports.filter(report => !report.sensorAddress && report.address === session.address &&
+      report.index >= session.startIndex && (!next || report.index < next.startIndex));
+    const last = headers.at(-1);
+    for (const header of headers) {
+      if (session.statuses.at(-1)?.code !== header.nodeState) session.statuses.push({...header,code:header.nodeState,message:header.nodeState});
+    }
+    session.sensorNodeState = last?.nodeState || '';
+    if (last?.nodeState === 'NODE_OTA_STATE_ALL_SENSORS_DISCONNECTED') {
+      session.errors.push({...last,code:last.nodeState,message:'All sensors disconnected; sensor OTA did not complete successfully.'});
+    }
+    session.sensorDoneAt = last?.nodeState === 'NODE_OTA_STATE_ALL_SENSORS_OTA_DONE' ? last.timestamp : '';
+    const inProgress = headers.find(header => header.nodeState === 'NODE_OTA_STATE_SENSOR_OTA_IN_PROGRESS');
+    const imageReceived = headers.find(header => /^NODE_OTA_STATE_IMAGE_(?:RECEIVED|ALREADY_PRESENT)$/.test(header.nodeState));
+    if (imageReceived) {
+      const timing = session.stageTimes['CM to Device'] ||= {startedAt:'',endedAt:'',lastAt:imageReceived.timestamp};
+      timing.endedAt = imageReceived.timestamp;
+      timing.lastAt = imageReceived.timestamp;
+      timing.endEvidence = imageReceived;
+      timing.lastEvidence = imageReceived;
+      timing.cached = imageReceived.nodeState === 'NODE_OTA_STATE_IMAGE_ALREADY_PRESENT';
+    }
+    if (inProgress || session.sensors?.length) {
+      const timing = session.stageTimes['Device to Sensor'] ||= {startedAt:inProgress?.timestamp || '',endedAt:'',lastAt:last?.timestamp || ''};
+      if (inProgress) {
+        timing.startedAt = inProgress.timestamp;
+        timing.startEvidence = inProgress;
+      }
+      if (last) {
+        timing.lastAt = last.timestamp;
+        timing.lastEvidence = last;
+      }
+      if (session.sensorDoneAt) {
+        timing.endedAt = session.sensorDoneAt;
+        timing.endEvidence = last;
+      }
+    }
   }
 }
 
+function sensorAddressKey(value) {
+  const text = String(value ?? '').trim().replace(/^0x/i,'');
+  return /^[a-f\d]+$/i.test(text) ? text.toLowerCase().replace(/^0+(?=.)/,'') : text;
+}
+
+function formatSensorAddress(value) {
+  const text = String(value ?? '');
+  const hex = text.replace(/^0x/i,'');
+  return /^(?:[a-f\d]{2})$/i.test(hex) ? `${text} (hex; ${parseInt(hex,16)} decimal)` : text;
+}
+
+function otaSensorAddresses(session) {
+  return [...new Map([...(session.sensors || []),...(session.sensorTargets || [])].map(sensor => [sensorAddressKey(sensor.address),sensor.address])).values()]
+    .map(formatSensorAddress).join(', ');
+}
+
+function attachOtaSensorTargets(sessions, sensorInfo) {
+  for (const session of sessions) {
+    if (!resolveOtaFirmwareType(session.target)?.isSensor && !session.isSensor && !session.sensors?.length) continue;
+    const next = sessions.find(candidate => candidate.address === session.address && candidate.startIndex > session.startIndex);
+    const target = resolveOtaFirmwareType(session.target);
+    session.sensorTargets = sensorInfo.filter(sensor => sensor.address === session.address &&
+      (!target?.isSensor || resolveOtaFirmwareType(sensor.typeCode,'device')?.enumConst === target.enumConst)).flatMap(sensor => {
+        const observations = sensor.observations.filter(record => !next || (record.index ?? Infinity) < next.startIndex);
+        const record = observations.at(-1);
+        return record ? [{address:sensor.sensorAddress,typeCode:sensor.typeCode,serialNumber:record.serialNumber,version:record.version,
+          timestamp:record.lastSeen,source:'Sensor Info diagnostic'}] : [];
+      });
+    for (const sensor of session.sensors || []) {
+      const matches = session.sensorTargets.filter(target => sensorAddressKey(target.address) === sensorAddressKey(sensor.address) &&
+        resolveOtaFirmwareType(target.typeCode,'device')?.enumConst === resolveOtaFirmwareType(sensor.type,'sensor')?.enumConst);
+      if (matches.length === 1) sensor.serialNumber = matches[0].serialNumber;
+    }
+  }
+}
+
+function decodeOtaMetadataName(value) {
+  let bytes = value;
+  if (typeof value === 'string') {
+    const text = value.trim();
+    if (/^\[\s*-?\d+(?:\s*,\s*-?\d+)*\s*\]$/.test(text)) bytes = JSON.parse(text);
+    else if (/^(?:0x[0-9a-f]{2})(?:[\s,]+(?:0x)?[0-9a-f]{2})*$/i.test(text) ||
+      /^[0-9a-f]{2}(?:[\s,]+[0-9a-f]{2})+$/i.test(text)) {
+      bytes = text.split(/[\s,]+/).map(byte => parseInt(byte.replace(/^0x/i,''),16));
+    } else return value;
+  }
+  if (!Array.isArray(bytes) || !bytes.every(byte => Number.isInteger(byte) && byte >= -128 && byte <= 255)) {
+    return typeof value === 'object' ? JSON.stringify(value) : String(value);
+  }
+  return new TextDecoder().decode(Uint8Array.from(bytes)).replace(/\0.*$/s,'');
+}
+
+function getOtaTimestampEvidence(session, timestamp) {
+  const records = [
+    ...(session.startEvidence || []), ...(session.history || []),
+    ...Object.values(session.stageTimes || {}).flatMap(time => [time.startEvidence,time.endEvidence,time.lastEvidence]),
+    session.deviceStatus, session.completionEvidence, ...(session.metadata || []), ...(session.alerts || []),
+    ...(session.reboots || []), ...(session.errors || []), ...(session.statuses || []),
+    ...(session.sensors || [])
+  ].filter(Boolean);
+  const lines = new Map();
+  for (const record of records) {
+    const raw = record.rawRecords || (record.raw ? [record.raw] : []);
+    const numbers = record.rawLineNumbers || [record.lineNumber];
+    raw.forEach((line,index) => {
+      if (line.includes(timestamp)) lines.set(numbers[index] ?? line,{raw:line,lineNumber:numbers[index]});
+    });
+  }
+  const selected = [...lines.values()].sort((a,b) => (a.lineNumber ?? Infinity) - (b.lineNumber ?? Infinity));
+  return {rawRecords:selected.map(record => record.raw),rawLineNumbers:selected.map(record => record.lineNumber)};
+}
+
+function otaTimestampWithRaw(value, session, logIndex, sessionIndex) {
+  const evidence = value && getOtaTimestampEvidence(session,value);
+  return `${evidence?.rawRecords?.length ? otaRawButton(logIndex,sessionIndex,'timestamp',value) + ' ' : ''}${formatOtaTimestamp(value)}`;
+}
+
+function formatOtaTimestamp(value) {
+  return value ? `<span class="ota-timestamp" style="color:var(--accent-primary); font-weight:600;">${escapeHtml(value)}</span>` : 'Not recorded';
+}
+
 function renderOtaMetadata(session, logIndex, sessionIndex) {
+  if (!session.metadata?.length) return '';
   const rows = (value, path = '') => Object.entries(value).map(([key,item]) => {
     const name = path ? `${path}.${key}` : key;
     if (item !== null && typeof item === 'object' && !Array.isArray(item)) return rows(item,name);
     let text = typeof item === 'object' ? JSON.stringify(item) : String(item);
+    if (key === 'name') text = decodeOtaMetadataName(item);
     if (/signature/i.test(key) && Array.isArray(item)) {
       const valid = item.every(byte => Number.isInteger(byte) && byte >= -128 && byte <= 255);
       text = valid ? `Hex: ${item.map(byte => (byte & 255).toString(16).padStart(2,'0').toUpperCase()).join(' ')}\nSigned decimal: ${item.map(byte => (byte & 255) > 127 ? (byte & 255) - 256 : byte).join(', ')}\nRecorded: ${JSON.stringify(item)}` : `Invalid signature byte values: ${JSON.stringify(item)}`;
     }
     return `<tr><td>${escapeHtml(name)}</td><td style="white-space:pre-wrap; overflow-wrap:anywhere;">${escapeHtml(text)}</td></tr>`;
   }).join('');
-  return `<div style="margin-top:12px;"><strong>Firmware metadata</strong>${session.metadata?.length ? session.metadata.map((metadata,index) =>
-    `<div style="margin-top:8px;">${escapeHtml(metadata.timestamp)} ${otaRawButton(logIndex,sessionIndex,'metadata',index)}</div>` +
-    (metadata.error ? `<div>${escapeHtml(metadata.error)}</div>` : `<table class="data-table" style="table-layout:fixed;"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody>${rows(metadata.data)}</tbody></table>`)).join('') : '<div>No firmware metadata message recorded.</div>'}</div>`;
+  const header = (metadata,index) => `${otaRawButton(logIndex,sessionIndex,'metadata',index).replace('onclick="', 'onclick="event.stopPropagation(); event.preventDefault(); ')} ${formatOtaTimestamp(metadata.timestamp)}`;
+  const body = metadata => metadata.error ? `<div>${escapeHtml(metadata.error)}</div>` : `<table class="data-table" style="table-layout:fixed;"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody>${rows(metadata.data)}</tbody></table>`;
+  return `<details style="margin-top:12px;"><summary><strong>${session.kind === 'sequence' ? 'Sequence' : 'Firmware'} metadata</strong> &bull; ${session.metadata.length} recorded message(s)${session.metadata.length === 1 ? ` &bull; ${header(session.metadata[0],0)}` : ''}</summary>${session.metadata.length === 1 ? body(session.metadata[0]) : session.metadata.map((metadata,index) =>
+    `<details style="margin-top:8px;"><summary>Message ${index + 1} &bull; ${header(metadata,index)}</summary>${body(metadata)}</details>`).join('')}</details>`;
+}
+
+function decodeOtaNodeStatus(value) {
+  if (typeof value === 'string' && !/^(?:0x[0-9a-f]+|\d+)$/i.test(value.trim())) return null;
+  const numeric = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN;
+  if (!Number.isInteger(numeric) || numeric < 0 || numeric > 255) return null;
+  const type = numeric & 7, result = numeric >>> 3;
+  if (type !== 1 && type !== 3) return null;
+  const suffix = type === 3 && result >= 1 && result <= 3 ? null :
+    ['SUCCESSFUL','FAIL_REBOOT_INTERRUPTION','FAIL_NOT_FOR_ME_DEV_TYPE','FAIL_NOT_FOR_ME_FW_VERSION','FAIL_IMAGE_SIZE','FAIL_EXT_FLASH_ERROR','FAIL_IMAGE_VERIFICATION','FAIL_INACTIVITY_TIMEOUT'][result];
+  return {numeric, type:type === 3 ? 'Sequence OTA' : 'Firmware OTA', code:suffix ? `NODE_STATUS_VALUE_FW_OTA_${suffix}` : 'UNKNOWN_NODE_STATUS',
+    success:result === 0, failed:result >= 1 && result <= 7 && (type !== 3 || result >= 4)};
 }
 
 function attachOtaLifecycle(sessions, events) {
@@ -14075,13 +14790,25 @@ function attachOtaLifecycle(sessions, events) {
     session.alerts = [];
     session.reboots = [];
     session.endedAt = '';
+    session.warnings = [];
   }
   for (const event of events) {
     if (!event.address) continue;
     const key = `${event.title}|${event.address}|${event.version}|${event.eventTime}`;
     let session = event.kind === 'alert' && event.eventTime ? associations.get(key) : null;
+    const nodeStatus = event.kind === 'reboot' ? decodeOtaNodeStatus(event.nodeStatus ?? event.message.match(/\bNode status:\s*(0x[0-9a-f]+|\d+)\b/i)?.[1]) : null;
+    const rebootType = nodeStatus?.type || (/\bSEQUENCE_OTA\b/.test(event.message) ? 'Sequence OTA' : /\bFIRMWARE_OTA\b/.test(event.message) ? 'Firmware OTA' : '');
+    const alertTarget = event.kind === 'alert' && resolveOtaFirmwareType(event.target,'sensor');
     if (!session) session = sessions.filter(candidate => candidate.address === event.address &&
-      candidate.startIndex <= event.index && (event.kind !== 'alert' || !event.version || candidate.version === event.version)).at(-1);
+      (!rebootType || (candidate.kind === 'sequence') === (rebootType === 'Sequence OTA')) &&
+      (event.kind !== 'reboot' || !(candidate.isSensor || resolveOtaFirmwareType(candidate.target)?.isSensor)) &&
+      (!alertTarget || resolveOtaFirmwareType(candidate.target)?.enumConst === alertTarget.enumConst) &&
+      (event.serverId === undefined || event.serverId === null || candidate.serverId === null || candidate.serverId === undefined || Number(event.serverId) === Number(candidate.serverId)) &&
+      (event.kind !== 'alert' || (candidate.kind === 'sequence') === /^SEQUENCE/.test(event.title)) &&
+      candidate.startIndex <= event.index &&
+      (candidate.nextRequestIndex === undefined || event.index < candidate.nextRequestIndex) &&
+      (event.kind !== 'alert' || !event.version || !candidate.version ||
+        candidate.version === event.version || /\b(?:ENDED|COMPLETED|FAILED|ABORTED|CANCELLED)\b/.test(event.title))).at(-1);
     if (!session) continue;
     if (event.kind === 'alert') {
       if (event.eventTime && !associations.has(key)) associations.set(key,session);
@@ -14093,28 +14820,70 @@ function attachOtaLifecycle(sessions, events) {
           existing.rawLineNumbers.push(event.lineNumber);
         }
       } else session.alerts.push({...event, key, rawRecords:event.raw ? [event.raw] : [], rawLineNumbers:event.raw ? [event.lineNumber] : []});
+      if (!session.target && event.target) session.target = event.target;
+      if (!session.version && event.version && /\bSTARTED\b/.test(event.title)) session.version = event.version;
     } else if (!session.reboots.some(reboot => reboot.timestamp === event.timestamp && reboot.message === event.message)) {
       const transferEnd = session.stageTimes['CM to Device']?.endedAt;
       const times = otaChartTimes([{timestamp:transferEnd},{timestamp:event.timestamp}]);
-      if (/\bFIRMWARE_OTA\b/i.test(event.message) || (times.every(time => time !== null) && times[1] >= times[0])) session.reboots.push(event);
+      const decoded = decodeOtaNodeStatus(event.nodeStatus ?? event.message.match(/\bNode status:\s*(0x[0-9a-f]+|\d+)\b/i)?.[1]);
+      const code = event.message.match(/\bNODE_STATUS_VALUE_FW_OTA_\w+/)?.[0] || decoded?.code || '';
+      if (/\bFIRMWARE_OTA\b/i.test(event.message) || code || (times.every(time => time !== null) && times[1] >= times[0])) {
+        const target = resolveOtaFirmwareType(session.target);
+        const communicationFirmware = target ? target.ordinal === 10 || target.ordinal === 18 :
+          /^(?:IDROCOM|IDROCOMM|CONNECT_MODULE|CONNECTMODULE)$/i.test(session.target);
+        const secondary = session.kind !== 'sequence' && decoded?.type !== 'Sequence OTA' && !event.pcn && communicationFirmware &&
+          event.deviceTypeCode !== 10 && event.deviceType !== 'FIRMWARE_DEVICE_CONNECT_MODULE' && event.secondaryFirmwareVersion;
+        session.reboots.push({...event, decodedStatus:decoded, code,
+          firmwareVersion:secondary || event.firmwareVersion || event.message.match(/\bmaster_fw_ver:\s*([\d.]+)/)?.[1] || ''});
+      }
     }
   }
   for (const session of sessions) {
-    session.alerts = session.alerts.filter(alert => Number.isSafeInteger(alert.id) && alert.id > 0);
-    for (const alert of session.alerts.filter(alert => /\b(?:FAILED|ABORTED|CANCELLED)\b/i.test(alert.title))) {
+    const allAlerts = session.alerts;
+    session.alerts = allAlerts.filter(alert => Number.isSafeInteger(alert.id) && alert.id > 0);
+    for (const alert of allAlerts.filter(alert => /\b(?:FAILED|ABORTED|CANCELLED)\b/i.test(alert.title))) {
       if (!session.errors) session.errors = [];
       session.errors.push({timestamp:alert.timestamp, message:`${alert.title}: ${alert.message}`, lineNumber:alert.lineNumber, rawRecords:alert.rawRecords, rawLineNumbers:alert.rawLineNumbers});
     }
-    const completed = session.alerts.find(alert => /\b(?:ENDED|COMPLETED)\b/i.test(alert.title));
-    const reboot = session.reboots.find(event => /\bNODE_STATUS_VALUE_FW_OTA_SUCCESSFUL\b/.test(event.message));
-    session.endedAt = completed?.timestamp || reboot?.timestamp || '';
-    session.endSource = completed ? `Firmware OTA alert #${completed.id}` : reboot ? 'OTA-success reboot message' : '';
+    for (const reboot of session.reboots.filter(event => /\bNODE_STATUS_VALUE_FW_OTA_FAIL_/.test(event.code))) {
+      session.errors.push({...reboot, message:reboot.code});
+    }
+    session.errors.sort((a,b) => (a.lineNumber ?? Infinity) - (b.lineNumber ?? Infinity));
+    const completed = allAlerts.find(alert => /\b(?:ENDED|COMPLETED)\b/i.test(alert.title));
+    if (completed?.version && session.version && completed.version !== session.version) session.warnings.push(`Ended alert reports version ${completed.version}; requested firmware is ${session.version}. An ended alert alone does not establish a successful installation.`);
+    const isSensor = session.isSensor || resolveOtaFirmwareType(session.target)?.isSensor || session.sensors?.length;
+    const reboot = !isSensor && session.reboots.find(event => event.code === 'NODE_STATUS_VALUE_FW_OTA_SUCCESSFUL');
+    const success = !isSensor && session.statuses?.find(status => /^(?:OTA_SUCCEEDED|SEQ_SUCCEEDED|NODE_STATUS_VALUE_FW_OTA_SUCCESSFUL)$/.test(status.code));
+    const serviceSuccess = !isSensor && session.latestEvent && /\[SUCCESSFUL\]|OTA_UPDATE_(?:SUCCESS|COMPLETED)/.test(session.latestEvent.message) ? session.latestEvent : null;
+    const sensorSuccess = session.sensorDoneAt && session.sensors?.length && session.sensors.every(sensor => sensor.state === 'SERVER_OTA_STATE_SERVER_UPDATE_PASS') ? {timestamp:session.sensorDoneAt} : null;
+    const end = completed || success || reboot || serviceSuccess || sensorSuccess;
+    session.completionEvidence = end;
+    session.endedAt = end?.timestamp || '';
+    session.endSource = completed ? completed.id > 0 ? `Firmware OTA alert #${completed.id}` : 'Unpersisted firmware OTA ended alert' :
+      success ? success.code : reboot ? 'OTA-success reboot message' : serviceSuccess ? 'OTA service completion' : sensorSuccess ? 'All reported target sensors passed' : '';
     const failure = session.errors?.[0];
-    session.outcome = session.endedAt ? 'Completed' : failure ? 'Failed' : 'Not recorded';
+    const positive = success || reboot || serviceSuccess || sensorSuccess;
+    session.outcome = failure && positive ? 'Conflicting evidence' : failure ? 'Failed' : positive ? 'Completed' :
+      completed ? 'Ended (unverified)' : 'Not recorded';
+    if (failure && positive) session.warnings.push('OTA service/failure evidence conflicts with successful node status or completion evidence. Review the recorded versions and raw records; success is not assumed.');
+    const firmwareReboot = session.reboots.filter(event => event.firmwareVersion && event.nodeStatus !== undefined).at(-1) ||
+      session.reboots.filter(event => event.firmwareVersion).at(-1);
+    if (firmwareReboot && !isSensor && session.kind !== 'sequence') session.reportedFirmware = firmwareReboot.firmwareVersion;
+    if (firmwareReboot && !isSensor && session.kind !== 'sequence' && session.version && firmwareReboot.firmwareVersion !== session.version) {
+      session.warnings.push(`Reboot reports firmware ${firmwareReboot.firmwareVersion}; requested firmware is ${session.version}.`);
+      if (positive) session.outcome = 'Conflicting evidence';
+    }
+    for (const sensor of session.sensors || []) {
+      if (sensor.state === 'SERVER_OTA_STATE_SERVER_UPDATE_PASS' && session.version && sensor.version !== session.version) {
+        session.warnings.push(`Sensor ${sensor.address} reports firmware ${sensor.version}; requested firmware is ${session.version}.`);
+        session.outcome = 'Conflicting evidence';
+      }
+    }
     if (failure && !session.endedAt) {
       session.endedAt = failure.timestamp;
       session.endSource = 'Recorded OTA failure';
     }
+    if (session.nextRequestAt && !session.endedAt) session.warnings.push(`A newer OTA request/device transfer starts at ${session.nextRequestAt}; this attempt has no recorded completion.`);
   }
 }
 
@@ -14127,9 +14896,9 @@ function otaElapsed(start, end) {
 }
 
 function openOtaAlertRaw(logIndex, sessionIndex, kind, eventIndex) {
-  const log = currentParsedDoc?.sections?.otaCache?.otaLogs?.[logIndex];
+  const log = getOtaWorkspaceLogs()[logIndex];
   const session = log?.progress?.sessions?.length ? log.progress.sessions[sessionIndex] : log?.progress;
-  const event = kind === 'alert' ? session?.alerts?.[eventIndex] : kind === 'reboot' ? session?.reboots?.[eventIndex] : kind === 'metadata' ? session?.metadata?.[eventIndex] : kind === 'error' ? session?.errors?.[eventIndex] : null;
+  const event = kind === 'reset' ? log?.progress?.resetAlerts?.[eventIndex] : kind === 'sensorInfoFirst' ? log?.progress?.sensorInfo?.[sessionIndex]?.observations?.[eventIndex]?.firstEvidence : kind === 'timestamp' ? getOtaTimestampEvidence(session,eventIndex) : kind === 'start' ? {rawRecords:session?.startEvidence?.flatMap(record => record.rawRecords || [record.raw]),rawLineNumbers:session?.startEvidence?.flatMap(record => record.rawLineNumbers || [record.lineNumber])} : kind === 'sensorInfo' ? log?.progress?.sensorInfo?.[sessionIndex]?.observations?.[eventIndex] : kind === 'alert' ? session?.alerts?.[eventIndex] : kind === 'reboot' ? session?.reboots?.[eventIndex] : kind === 'metadata' ? session?.metadata?.[eventIndex] : kind === 'error' ? session?.errors?.[eventIndex] : kind === 'status' ? session?.statuses?.[eventIndex] : kind === 'sensor' ? session?.sensors?.[eventIndex] : null;
   const raw = event?.rawRecords?.join('\n') || event?.raw;
   if (!raw) {
     showToast('Original Android logcat text is not available for this alert.', 'warning');
@@ -14140,94 +14909,178 @@ function openOtaAlertRaw(logIndex, sessionIndex, kind, eventIndex) {
   const firstLine = numbers.length ? Math.min(...numbers) : null;
   const lastLine = numbers.length ? Math.max(...numbers) : null;
   const lineLabel = firstLine === null ? 'Source lines not available' : firstLine === lastLine ? `Line ${firstLine}` : `Lines ${firstLine} to ${lastLine}`;
-  openModal(`Raw Android logcat: ${escapeHtml(kind === 'alert' ? `${event.title} #${event.id}` : kind === 'metadata' ? 'Firmware metadata' : kind === 'error' ? 'OTA error' : 'Reboot Alert')}`,
+  openModal(`Raw Android logcat: ${escapeHtml(kind === 'reset' ? event.title : kind === 'timestamp' ? eventIndex : kind === 'start' ? 'OTA start / download' : kind === 'sensorInfoFirst' ? 'Sensor Info: first observation' : kind === 'sensorInfo' ? `Sensor Info: ${event.sensorAddress}` : kind === 'alert' ? `${event.title} #${event.id}` : kind === 'metadata' ? `${session.kind === 'sequence' ? 'Sequence' : 'Firmware'} metadata` : kind === 'error' ? 'OTA error' : kind === 'status' ? event.code : kind === 'sensor' ? `Sensor ${event.address}` : 'Reboot Alert')}`,
     `<div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:8px;">
-      <div>Source: ${escapeHtml(log.name)} &bull; ${lineLabel}${numbers.length > 1 && lastLine - firstLine + 1 !== numbers.length ? ' (selected records; intervening lines omitted)' : ''}</div>
-      <label><input type="checkbox" onchange="setOtaRawWrap(this.checked)"/> Wrap text</label></div>
-      <div style="overflow-x:auto; max-width:100%;"><pre id="otaRawLogcatText" style="white-space:pre; overflow-wrap:normal; font-family:var(--font-mono); margin:0;">${escapeHtml(records.join('\n'))}</pre></div>`, raw);
+      <div>Source: ${escapeHtml(log.name)} &bull; ${lineLabel}${numbers.length > 1 && lastLine - firstLine + 1 !== numbers.length ? ' (selected records; intervening lines omitted)' : ''}</div></div>
+      <div style="overflow-x:auto; max-width:100%;"><pre id="otaRawLogcatText" style="white-space:pre; overflow-wrap:normal; font-family:var(--font-mono); margin:0;">${escapeHtml(records.join('\n')).replace(/^([ \t]*)((?:\d{4}-)?\d{2}-\d{2}[ \t]+\d{2}:\d{2}:\d{2}(?:\.\d+)?)/gm,'$1<strong class="ota-timestamp" style="color:var(--accent-primary);">$2</strong>')}</pre></div>`, raw);
 }
 
-function setOtaRawWrap(wrap) {
+function setOtaRawWrap(wrap, persist = true) {
   const text = document.getElementById('otaRawLogcatText');
   if (!text) return;
   text.style.whiteSpace = wrap ? 'pre-wrap' : 'pre';
   text.style.overflowWrap = wrap ? 'anywhere' : 'normal';
+  if (persist) {
+    try { localStorage.setItem('75f_ccu_logcat_wrap', String(wrap)); }
+    catch (error) { showToast(`Could not save logcat wrap preference: ${error.message}`, 'warning'); }
+  }
 }
 
 function otaRawButton(logIndex, sessionIndex, kind, index) {
-  return `<button type="button" class="btn btn-outline btn-sm" style="padding:4px 6px; vertical-align:middle;" onclick="openOtaAlertRaw(${logIndex}, ${sessionIndex}, '${kind}', ${index})" aria-label="View original Android logcat text" title="View raw logcat text"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg></button>`;
+  return `<button type="button" class="btn btn-outline btn-sm" style="padding:4px 6px; vertical-align:middle;" onclick="openOtaAlertRaw(${logIndex}, ${sessionIndex}, '${kind}', ${typeof index === 'string' ? escapeHtml(JSON.stringify(index)) : index})" aria-label="View original Android logcat text" title="View raw logcat text"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg></button>`;
 }
 
 function renderOtaTiming(session, logIndex = 0, sessionIndex = 0) {
   const rawButton = (kind, index) => otaRawButton(logIndex,sessionIndex,kind,index);
-  return `<div style="margin-top:12px; overflow-wrap:anywhere;"><strong>OTA timing</strong>
-    <div>Start: ${escapeHtml(session.startedAt || 'Not recorded')} &bull; End: ${escapeHtml(session.endedAt || 'Not recorded')}</div>
+  const timeline = [
+    ...(session.alerts || []).map((event,index) => ({event,index,kind:'alert'})),
+    ...(session.reboots || []).map((event,index) => ({event,index,kind:'reboot'}))
+  ].sort((a,b) => (a.event.lineNumber ?? Infinity) - (b.event.lineNumber ?? Infinity));
+  const times = otaChartTimes(timeline.map(({event}) => event));
+  const ordered = timeline.map((entry,index) => ({...entry,time:times[index],order:index}))
+    .sort((a,b) => times.every(time => time !== null) ? a.time - b.time || a.order - b.order : a.order - b.order);
+  const sensorAttempt = session.isSensor || resolveOtaFirmwareType(session.target)?.isSensor || session.sensors?.length;
+  return `<div style="margin-top:12px; overflow-wrap:anywhere;"><strong>Transfer progress and OTA timing</strong>
+    <div>Start: ${otaTimestampWithRaw(session.startedAt, session, logIndex, sessionIndex)} &bull; End: ${otaTimestampWithRaw(session.endedAt, session, logIndex, sessionIndex)}</div>
     <div>Total time: ${escapeHtml(otaElapsed(session.startedAt,session.endedAt))}${session.endSource ? ` &bull; ${escapeHtml(session.endSource)}` : ' — completion not recorded'}</div>
-    <table class="data-table" style="width:100%; margin-top:8px;"><thead><tr><th>Transfer</th><th>Start</th><th>End</th><th>Time taken</th></tr></thead><tbody>
-    ${['CCU to CM','CM to Device'].map(stage => {
+    <div style="overflow-x:auto;"><table class="data-table" style="width:100%; margin-top:8px;"><thead><tr><th>Transfer</th><th>Progress</th><th>Packets</th><th>Last recorded</th><th>Reported status</th><th>Start</th><th>End</th><th>Time taken</th></tr></thead><tbody>
+    ${['CCU to CM','CM to Device',...(sensorAttempt || session.stageTimes?.['Device to Sensor'] ? ['Device to Sensor'] : []),...(session.history?.some(sample => sample.stage === 'Unclassified') ? ['Unclassified'] : [])].map(stage => {
       const time = session.stageTimes?.[stage];
-      return `<tr><td>${stage}</td><td>${escapeHtml(time?.startedAt || 'Not recorded')}</td><td>${escapeHtml(time?.endedAt || 'Not recorded')}</td><td>${escapeHtml(otaElapsed(time?.startedAt,time?.endedAt))}${time && !time.endedAt ? ` (observed ${escapeHtml(otaElapsed(time.startedAt,time.lastAt))}; completion not recorded)` : ''}</td></tr>`;
-    }).join('')}</tbody></table>
-    <div style="margin-top:8px;"><strong>Firmware OTA alerts</strong>${session.alerts?.length ? `<table class="data-table"><thead><tr><th>ID</th><th>Alert</th><th>Timestamp</th><th>Source line</th><th>Message</th><th>Raw</th></tr></thead><tbody>${session.alerts.map((alert, index) => `<tr><td>#${alert.id}</td><td>${escapeHtml(alert.title)}</td><td>${escapeHtml(alert.timestamp)}</td><td>Line ${alert.lineNumber ?? 'not available'}</td><td>${escapeHtml(alert.message)}</td><td>${rawButton('alert',index)}</td></tr>`).join('')}</tbody></table>` : '<div>No non-zero firmware OTA alert IDs recorded.</div>'}</div>
-    <div style="margin-top:8px;"><strong>Post-OTA reboot messages</strong>${session.reboots?.length ? session.reboots.map((reboot, index) => `<div>${escapeHtml(reboot.timestamp)} &bull; Line ${reboot.lineNumber ?? 'not available'} &bull; Reboot Alert: ${escapeHtml(reboot.message)} ${rawButton('reboot',index)}</div>`).join('') : '<div>No matching reboot message recorded.</div>'}</div></div>`;
+      const last = session.history?.filter(sample => sample.stage === stage).at(-1);
+      const status = stage === 'CM to Device' ? session.deviceStatus : null;
+      const sensor = stage === 'Device to Sensor';
+      const progress = sensor ? session.sensors?.length ? 'Per-sensor status below' : 'Not recorded' :
+        last ? `${Math.round(last.percent * 100) / 100}%` : time?.cached ? 'Cached firmware copy available' :
+        sensorAttempt && stage === 'CM to Device' && time?.endedAt ? 'Image received by device' : 'Not recorded';
+      return `<tr><td>${stage}</td><td>${progress}</td><td>${sensor ? 'Per-sensor packet counts' : last ? `${Number(last.current)} / ${Number(last.total)}` : 'Not recorded'}</td><td>${otaTimestampWithRaw(last?.timestamp || time?.lastAt, session, logIndex, sessionIndex)}</td><td>${sensor ? escapeHtml(session.sensorNodeState || 'Not recorded') : status ? `State ${escapeHtml(status.state)}, Data ${escapeHtml(status.data)}${status.stateName ? ` (${escapeHtml(status.stateName)})` : ''}<div style="color:var(--text-muted);">${otaTimestampWithRaw(status.timestamp, session, logIndex, sessionIndex)}</div>` : 'Not recorded'}</td><td>${otaTimestampWithRaw(time?.startedAt, session, logIndex, sessionIndex)}</td><td>${otaTimestampWithRaw(time?.endedAt, session, logIndex, sessionIndex)}</td><td>${escapeHtml(otaElapsed(time?.startedAt,time?.endedAt))}${time && !time.endedAt ? ` (observed ${escapeHtml(otaElapsed(time.startedAt,time.lastAt))}; completion not recorded)` : ''}</td></tr>`;
+    }).join('')}</tbody></table></div>
+    <details style="margin-top:8px;"><summary>Supporting OTA evidence</summary>
+    ${ordered.length ? `<div style="margin-top:8px;"><strong>OTA timeline</strong><div style="overflow-x:auto;"><table class="data-table" style="table-layout:fixed; width:100%; min-width:720px;"><thead><tr><th style="width:210px;">Timestamp</th><th style="width:25%;">Event</th><th style="width:100px;">Source line</th><th>Message</th></tr></thead><tbody>${ordered.map(({event,index,kind}) => `<tr><td style="white-space:nowrap;">${rawButton(kind,index)} ${formatOtaTimestamp(event.timestamp)}</td><td style="white-space:normal; overflow-wrap:anywhere;">${kind === 'alert' ? `${escapeHtml(event.title)} #${event.id}` : 'Reboot'}</td><td style="white-space:nowrap;">Line ${event.lineNumber ?? 'not available'}</td><td style="white-space:normal; overflow-wrap:anywhere;">${kind === 'reboot' ? `Reboot Alert: ${event.address ? `Node address: ${escapeHtml(event.address)}; ` : ''}${event.serverId !== undefined && event.serverId !== null ? `Slave ID: ${escapeHtml(event.serverId)}; ` : ''}` : ''}${escapeHtml(event.message)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
+    ${session.statuses?.length ? `<details style="margin-top:8px;"><summary>OTA diagnostic status timeline (${session.statuses.length})</summary><div style="overflow-x:auto;"><table class="data-table"><thead><tr><th>Timestamp</th><th>Recorded status</th><th>Source line</th></tr></thead><tbody>${session.statuses.map((status,index) => `<tr><td style="white-space:nowrap;">${rawButton('status',index)} ${formatOtaTimestamp(status.timestamp)}</td><td>${escapeHtml(status.message)}${/_PERCENT_COMPLETED_100$/.test(status.code) ? ' (CCU milestone emitted at 99% or above; not proof of installation)' : ''}</td><td>${status.lineNumber}</td></tr>`).join('')}</tbody></table></div></details>` : ''}</details></div>`;
+}
+
+function renderOtaSensorProgress(session, logIndex, sessionIndex) {
+  const sensors = session.sensors || [];
+  const targets = (session.sensorTargets || []).filter(target => !sensors.some(sensor => sensorAddressKey(sensor.address) === sensorAddressKey(target.address)));
+  if (!sensors.length && !targets.length) return '';
+  return `<div style="margin-top:12px;"><strong>Device to Sensor</strong><div>Host node: ${escapeHtml(session.address)}${session.sensorNodeState ? ` &bull; ${escapeHtml(session.sensorNodeState)}` : ''}</div>
+    <table class="data-table"><thead><tr><th>Sensor address</th><th>Type / Serial</th><th>Status</th><th>Last packet</th><th>Firmware</th><th>Error</th><th>Raw</th></tr></thead><tbody>
+    ${sensors.map((sensor,index) => `<tr><td>${escapeHtml(formatSensorAddress(sensor.address))}</td><td>${escapeHtml(sensor.type || 'Not recorded')}${sensor.serialNumber ? `<div>Serial: ${escapeHtml(sensor.serialNumber)}</div>` : ''}</td><td>${escapeHtml((sensor.state || 'Not recorded').replace(/^SERVER_OTA_STATE_/,''))}</td><td>${sensor.packet ?? 'Not recorded'}</td><td>${escapeHtml(sensor.version || 'Not recorded')}</td><td>${sensor.state === 'SERVER_OTA_STATE_SERVER_OTA_FAIL' ? escapeHtml(sensor.error || 'Failure reported') : ''}</td><td>${otaRawButton(logIndex,sessionIndex,'sensor',index)}</td></tr>
+      ${sensor.history?.length ? `<tr><td colspan="7"><details><summary>Device to Sensor timeline (${sensor.history.length})</summary><div>Start: ${otaTimestampWithRaw(sensor.startedAt, session, logIndex, sessionIndex)} &bull; End: ${otaTimestampWithRaw(sensor.endedAt, session, logIndex, sessionIndex)} &bull; Time: ${escapeHtml(otaElapsed(sensor.startedAt,sensor.endedAt))}</div><table class="data-table"><thead><tr><th>Timestamp</th><th>Status</th><th>Packet</th><th>Firmware</th></tr></thead><tbody>${sensor.history.map(event => `<tr><td>${otaTimestampWithRaw(event.timestamp, session, logIndex, sessionIndex)}</td><td>${escapeHtml(event.state || 'Not recorded')}</td><td>${event.packet ?? 'Not recorded'}</td><td>${escapeHtml(event.version || 'Not recorded')}</td></tr>`).join('')}</tbody></table></details></td></tr>` : ''}`).join('')}
+    ${targets.map(target => `<tr><td>${escapeHtml(formatSensorAddress(target.address))}</td><td>${escapeHtml(resolveOtaFirmwareType(target.typeCode,'device')?.deviceName || target.typeCode || 'Not recorded')}${target.serialNumber ? `<div>Serial: ${escapeHtml(target.serialNumber)}</div>` : ''}</td><td>OTA status not recorded (address from Sensor Info)</td><td>Not recorded</td><td>${escapeHtml(target.version || 'Not recorded')} (diagnostic)</td><td></td><td>See related Sensor Info</td></tr>`).join('')}
+    </tbody></table><div style="color:var(--text-muted);">Sensor addresses are separate from the host mesh address. Sensor packet counts are reported independently; no percentage is inferred without a sensor packet total.</div></div>`;
+}
+
+function renderResetEvents(logs) {
+  const entries = (logs || []).flatMap((log,logIndex) =>
+    (log.progress.resetAlerts || []).map((event,index) => ({event,index,logIndex,name:log.name})));
+  const times = otaChartTimes(entries.map(({event}) => event));
+  const ordered = entries.map((entry,index) => ({...entry,time:times[index],order:index}));
+  if (times.every(time => time !== null)) ordered.sort((a,b) => a.time - b.time || a.order - b.order);
+  return `<div class="card card-body"><strong>Reset Events (${entries.length})</strong><div style="margin:8px 0; color:var(--text-muted);">Independent device reboot and CM reset alerts; these do not establish an OTA attempt or successful installation.</div><div style="overflow-x:auto;"><table class="data-table"><thead><tr><th>Timestamp</th><th>Alert</th><th>ID</th><th>Node address</th><th>Slave ID</th><th>Message</th><th>Source / line</th></tr></thead><tbody>${ordered.map(({event,index,logIndex,name}) => `<tr><td style="white-space:nowrap;">${otaRawButton(logIndex,0,'reset',index)} ${formatOtaTimestamp(event.timestamp)}</td><td>${escapeHtml(event.title)}</td><td>${event.id > 0 ? `#${event.id}` : 'Not persisted'}</td><td>${escapeHtml(event.address || 'Not recorded')}</td><td>${escapeHtml(event.serverId ?? 'Not recorded')}</td><td style="white-space:normal; overflow-wrap:anywhere;">${escapeHtml(event.message)}</td><td>${escapeHtml(name)} &bull; Line ${event.lineNumber}</td></tr>`).join('')}</tbody></table></div></div>`;
+}
+
+function renderSensorInfo(logs, host = null, target = '', sourceIndex = null) {
+  const targetInfo = resolveOtaFirmwareType(target);
+  const sources = (logs || []).map((log,logIndex) => {
+    if (sourceIndex !== null && logIndex !== sourceIndex) return '';
+    const groups = (log.progress.sensorInfo || []).map((sensor,sensorIndex) => ({sensor,sensorIndex}))
+      .filter(({sensor}) => (host === null || sensor.address === host) &&
+        (!targetInfo?.isSensor || resolveOtaFirmwareType(sensor.typeCode,'device')?.enumConst === targetInfo.enumConst));
+    if (!groups.length) return '';
+    const cells = (record,logIndex,sensorIndex,observationIndex) => `<td>${escapeHtml(record.connection ?? 'Not recorded')}</td><td>${escapeHtml(record.version ?? 'Not recorded')}</td><td>${escapeHtml(record.serialNumber ?? 'Not recorded')}</td><td>${record.firstSeen ? otaRawButton(logIndex,sensorIndex,'sensorInfoFirst',observationIndex) + ' ' : ''}${formatOtaTimestamp(record.firstSeen)}</td><td style="white-space:nowrap;">${otaRawButton(logIndex,sensorIndex,'sensorInfo',observationIndex)} ${formatOtaTimestamp(record.lastSeen)}</td><td>${record.reports}</td>`;
+    return `<div style="overflow-x:auto;"><strong>${escapeHtml(log.name)}</strong><table class="data-table"><thead><tr><th>Host node</th><th>Sensor address</th><th>Hardware type</th><th>Connection (recorded)</th><th>Firmware</th><th>Serial number</th><th>First seen</th><th>Last seen</th><th>Reports</th></tr></thead><tbody>
+      ${groups.map(({sensor,sensorIndex}) => {
+        const latest = sensor.observations.at(-1);
+        const type = resolveOtaFirmwareType(sensor.typeCode,'device');
+        return `<tr><td>${escapeHtml(sensor.address)}</td><td>${escapeHtml(sensor.sensorAddress)}</td><td>${escapeHtml(type?.deviceName || sensor.typeCode || 'Not recorded')}${sensor.typeCode !== undefined ? ` (${escapeHtml(sensor.typeCode)})` : ''}</td>${cells(latest,logIndex,sensorIndex,sensor.observations.length - 1)}</tr>` +
+          (sensor.observations.length > 1 ? `<tr><td colspan="9"><details><summary>Sensor Info history (${sensor.observations.length} recorded states)</summary><table class="data-table"><thead><tr><th>Connection</th><th>Firmware</th><th>Serial number</th><th>First seen</th><th>Last seen</th><th>Reports</th></tr></thead><tbody>${sensor.observations.map((observation,index) => `<tr>${cells(observation,logIndex,sensorIndex,index)}</tr>`).join('')}</tbody></table></details></td></tr>` : '');
+      }).join('')}</tbody></table></div>`;
+  }).join('');
+  if (!sources) return '';
+  return `<div class="card card-body"><strong>Sensor Info diagnostics</strong><div style="color:var(--text-muted); margin:8px 0;">Independent reports across the source log, including outside OTA. Connection values are shown as recorded; diagnostics do not establish OTA success. Missing fields are not inferred.</div>${sources}</div>`;
 }
 
 function navigateOtaData(id) {
   const target = document.getElementById(id);
   if (!target) return;
+  if (target.tagName === 'DETAILS') target.open = true;
   const nav = document.querySelector('.suite-nav-bar');
   const offset = nav && getComputedStyle(nav).position === 'sticky' ? nav.getBoundingClientRect().height : 0;
   target.focus({preventScroll:true});
   window.scrollTo({top:Math.max(0,window.scrollY + target.getBoundingClientRect().top - offset - 8),behavior:'smooth'});
 }
 
-function renderOtaLogProgress(logs) {
+function formatOtaErrorMessage(message) {
+  const text = String(message ?? '');
+  const parts = text.match(/^((?:\[[^\]\r\n]*\][ \t]*)+)([^\s[][\s\S]*)$/);
+  return parts ? `${escapeHtml(parts[1].trimEnd())}<br>${escapeHtml(parts[2])}` : escapeHtml(text);
+}
+
+function setOtaDataExpanded(button, expanded) {
+  const workspace = button.closest('[data-ota-workspace]');
+  if (workspace) workspace.querySelectorAll('details').forEach(section => { section.open = expanded; });
+}
+
+function setOtaAttemptExpanded(button, expanded) {
+  const attempt = button.closest('details');
+  if (!attempt) return;
+  attempt.open = expanded;
+  attempt.querySelectorAll('details').forEach(section => { section.open = expanded; });
+}
+
+function renderOtaLogProgress(logs, kind = 'firmware') {
   if (!logs?.length) return `<div class="card card-body" style="margin-bottom: 20px;">OTA progress unavailable: no OTA log file loaded.</div>`;
-  const count = logs.reduce((total, log) => total + (log.progress.sessions?.length || 0), 0);
-  const attempts = logs.flatMap((log,logIndex) => (log.progress.sessions?.length ? log.progress.sessions : [log.progress]).map((session,index) => ({session,source:log.name,attempt:index + 1,logIndex})));
+  const summaryId = kind === 'sequence' ? 'otaSequenceSummary' : 'otaSummary';
+  const attempts = logs.flatMap((log,logIndex) => (log.progress.sessions || [log.progress]).map((session,index) => ({session,source:log.name,attempt:index + 1,logIndex}))).filter(({session}) => (session.kind || 'firmware') === kind);
+  if (!attempts.length) return '';
+  const count = attempts.length;
   const devices = new Set(attempts.map(({session}) => session.address).filter(Boolean));
   const unknown = attempts.filter(({session}) => !session.address).length;
   const completed = attempts.filter(({session}) => session.outcome === 'Completed' || (!session.outcome && session.endedAt)).length;
   const failed = attempts.filter(({session}) => session.outcome === 'Failed').length;
-  return `<div class="card card-body" id="otaSummary" tabindex="-1" style="margin-bottom: 20px; font-size:13px;">
+  const conflicting = attempts.filter(({session}) => session.outcome === 'Conflicting evidence').length;
+  const hasSensors = attempts.some(({session}) => session.isSensor || session.sensors?.length || resolveOtaFirmwareType(session.target)?.isSensor);
+  return `<div data-ota-workspace><div class="card card-body" id="${summaryId}" tabindex="-1" style="margin-bottom: 20px; font-size:13px;">
     <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;"><strong>OTA summary &bull; ${devices.size} devices (distinct node addresses) &bull; ${count} OTA attempts tracked</strong>
-    <button type="button" class="btn btn-outline btn-sm" onclick="openOtaProgressChart(-1)" ${logs.some(log => log.progress.history?.length || log.progress.sessions?.some(session => session.history?.length)) ? '' : 'disabled'}>View all OTA progress</button></div>
-    <div style="margin-top:6px;">${completed} attempts with recorded completion &bull; ${failed} failed attempts &bull; ${attempts.length - completed - failed} without recorded completion${unknown ? ` &bull; ${unknown} attempts with unknown node address` : ''}</div>
-    <div style="overflow-x:auto; margin-top:8px;"><table class="data-table"><thead><tr><th>Node address</th><th>Device type</th><th>Firmware version</th><th>Total time taken</th><th>Completion</th><th>Source / attempt</th></tr></thead><tbody>
-    ${attempts.map(({session,source,attempt,logIndex}) => `<tr><td>${escapeHtml(session.address || 'Not recorded')}</td><td>${escapeHtml(session.target || 'Not recorded')}</td><td>${escapeHtml(session.version || 'Not recorded')}</td><td>${escapeHtml(otaElapsed(session.startedAt,session.endedAt))}</td><td>${escapeHtml(session.outcome || (session.endedAt ? 'Recorded' : 'Not recorded'))}${session.errors?.length ? `<div>${escapeHtml(session.errors[0].code || session.errors[0].message)}</div>` : ''}</td><td><a href="#otaAttempt-${logIndex}-${attempt - 1}" onclick="navigateOtaData('otaAttempt-${logIndex}-${attempt - 1}'); return false;" style="color:var(--accent-primary);">${escapeHtml(source)} &bull; ${attempt}</a></td></tr>`).join('')}
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+    <button type="button" class="btn btn-outline btn-sm" onclick="openOtaProgressChart(-1, 0, '${kind}')" ${attempts.some(({session}) => session.history?.length) ? '' : 'disabled'}>View all OTA progress</button>
+    <button type="button" class="btn btn-outline btn-sm" onclick="setOtaDataExpanded(this,true)">Expand all</button>
+    <button type="button" class="btn btn-outline btn-sm" onclick="setOtaDataExpanded(this,false)">Collapse all</button>
+    </div></div>
+    <div style="margin-top:6px;">${completed} attempts with recorded completion &bull; ${failed} failed attempts${conflicting ? ` &bull; ${conflicting} with conflicting evidence` : ''} &bull; ${attempts.length - completed - failed - conflicting} without recorded completion${unknown ? ` &bull; ${unknown} attempts with unknown node address` : ''}</div>
+    <div style="overflow-x:auto; margin-top:8px;"><table class="data-table"><thead><tr><th>${hasSensors ? 'Host / node address' : 'Node address'}</th>${hasSensors ? '<th>Sensor addresses (observed)</th>' : ''}<th>Device type</th>${kind === 'sequence' ? '<th>Sequence name</th><th>Slave ID</th>' : '<th>Firmware version</th>'}<th>Triggered at (log time)</th><th>Total time taken</th><th>Completion</th><th>Source / attempt</th></tr></thead><tbody>
+    ${attempts.map(({session,source,attempt,logIndex}) => `<tr><td>${escapeHtml(session.address || 'Not recorded')}</td>${hasSensors ? `<td>${escapeHtml(otaSensorAddresses(session) || 'Not recorded')}</td>` : ''}<td>${escapeHtml(session.target || 'Not recorded')}</td>${kind === 'sequence' ? `<td>${escapeHtml(session.sequenceName || 'Not recorded')}</td><td>${escapeHtml(session.serverId ?? 'Not recorded')}</td>` : `<td>${escapeHtml(session.version || 'Not recorded')}${session.reportedFirmware ? `<div>Reboot: ${escapeHtml(session.reportedFirmware)}</div>` : ''}</td>`}<td style="white-space:nowrap;">${otaTimestampWithRaw(session.startedAt, session, logIndex, attempt - 1)}</td><td>${escapeHtml(otaElapsed(session.startedAt,session.endedAt))}</td><td>${escapeHtml(session.outcome || (session.endedAt ? 'Recorded' : 'Not recorded'))}${session.errors?.length ? `<div>${formatOtaErrorMessage(session.errors[0].code || session.errors[0].message)}</div>` : ''}</td><td><a href="#otaAttempt-${logIndex}-${attempt - 1}" onclick="navigateOtaData('otaAttempt-${logIndex}-${attempt - 1}'); return false;" style="color:var(--accent-primary);">${escapeHtml(source)} &bull; ${attempt}</a></td></tr>`).join('')}
     </tbody></table></div></div>` + logs.map((log, index) => {
     const sessions = log.progress.sessions?.length ? log.progress.sessions : [log.progress];
     return sessions.map((result, sessionIndex) => {
-    const devicePacket = result.packet?.stage === 'CM to Device' ? result.packet : result.history?.filter(sample => sample.stage === 'CM to Device').at(-1);
-    const packet = devicePacket || result.packet;
-    const percent = packet?.valid ? Math.round(packet.percent * 100) / 100 : null;
-    const details = [result.target && `Device: ${result.target}`, result.version && `Version: ${result.version}`, result.address && `Node: ${result.address}`].filter(Boolean).map(escapeHtml).join(' &bull; ');
-    return `<div class="card card-body" id="otaAttempt-${index}-${sessionIndex}" tabindex="-1" style="margin-bottom: 20px; font-size:13px; font-family:inherit;">
-      <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;"><strong>OTA attempt ${sessionIndex + 1} &mdash; ${escapeHtml(log.name)}</strong>
-        <div style="display:flex; gap:8px; align-items:center;"><a class="btn btn-outline btn-sm" href="#otaSummary" onclick="navigateOtaData('otaSummary'); return false;">Top</a>
-        <button type="button" class="btn btn-outline btn-sm" onclick="openOtaProgressChart(${index}, ${sessionIndex})" aria-label="View OTA progress graph" title="View OTA progress graph" ${result.history?.length ? '' : 'disabled'}>📈</button></div></div>
-      ${result.startedAt ? `<div>Started: ${escapeHtml(result.startedAt)}</div>` : ''}
+    if ((result.kind || 'firmware') !== kind) return '';
+    const sensorInfoMarkup = kind === 'firmware' && result.address ? renderSensorInfo(logs,result.address,result.target,index) : '';
+    const sensorAttempt = result.isSensor || resolveOtaFirmwareType(result.target)?.isSensor || result.sensors?.length;
+    const details = [result.target && `Device: ${result.target}`, result.version && `${kind === 'sequence' ? 'Sequence ID' : 'Version'}: ${result.version}`, result.sequenceName && `Sequence: ${result.sequenceName}`, result.address && `${sensorAttempt ? 'Host node' : 'Node'}: ${result.address}`, sensorAttempt && `Sensor addresses: ${otaSensorAddresses(result) || 'Not recorded'}`, result.serverId !== undefined && result.serverId !== null && `Server: ${result.serverId}`].filter(Boolean).map(escapeHtml).join(' &bull; ');
+    return `<details open class="card card-body" id="otaAttempt-${index}-${sessionIndex}" tabindex="-1" style="margin-bottom: 20px; font-size:13px; font-family:inherit;">
+      <summary><span style="display:inline-flex; width:calc(100% - 20px); align-items:center; gap:12px; vertical-align:middle;">
+        <strong style="min-width:0; overflow-wrap:anywhere;">OTA attempt ${sessionIndex + 1} &mdash; ${escapeHtml(log.name)}</strong>
+        <span class="ota-attempt-actions" style="display:inline-flex; gap:8px; align-items:center; margin-left:auto; flex-shrink:0; white-space:nowrap;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="event.stopPropagation(); event.preventDefault(); setOtaAttemptExpanded(this,true)">Expand</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="event.stopPropagation(); event.preventDefault(); setOtaAttemptExpanded(this,false)">Collapse</button>
+          <a class="btn btn-outline btn-sm" href="#${summaryId}" onclick="event.stopPropagation(); event.preventDefault(); navigateOtaData('${summaryId}'); return false;">Top</a>
+          <button type="button" class="btn btn-outline btn-sm" onclick="event.stopPropagation(); event.preventDefault(); openOtaProgressChart(${index}, ${sessionIndex})" aria-label="View OTA progress graph" title="View OTA progress graph" ${result.history?.length ? '' : 'disabled'}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 3v18h18M6 16l5-5 4 3 6-8"/></svg></button>
+        </span></span></summary>
+      ${result.startedAt ? `<div>Started: ${result.startEvidence?.length ? otaRawButton(index,sessionIndex,'start',0) + ' ' + formatOtaTimestamp(result.startedAt) : otaTimestampWithRaw(result.startedAt,result,index,sessionIndex)}</div>` : ''}
       ${details ? `<div style="margin-top: 6px;">${details}</div>` : ''}
-      ${result.errors?.length ? `<div style="margin-top:12px;"><strong>${result.outcome === 'Failed' ? 'OTA failed' : 'Recorded OTA errors'}</strong>
-        <table class="data-table"><thead><tr><th>Timestamp</th><th>Error / reason</th><th>Source line</th><th>Raw</th></tr></thead><tbody>
-        ${result.errors.map((error,errorIndex) => `<tr><td>${escapeHtml(error.timestamp)}</td><td style="overflow-wrap:anywhere;">${escapeHtml(error.message)}</td><td>${error.lineNumber}</td><td>${otaRawButton(index,sessionIndex,'error',errorIndex)}</td></tr>`).join('')}</tbody></table></div>` : ''}
-      <div style="margin-top:12px;"><strong>Transfer progress</strong>
-      <table class="data-table" style="margin-top:8px;"><thead><tr><th>Transfer</th><th>Progress</th><th>Packets</th><th>Last recorded</th><th>Reported status</th></tr></thead><tbody>
-      ${['CCU to CM','CM to Device',...(result.history?.some(sample => sample.stage === 'Unclassified') ? ['Unclassified'] : [])].map(stage => {
-        const last = result.history?.filter(sample => sample.stage === stage).at(-1);
-        const status = stage === 'CM to Device' ? result.deviceStatus : null;
-        return `<tr><td>${stage}</td><td>${last ? `${Math.round(last.percent * 100) / 100}%` : 'Not recorded'}</td><td>${last ? `${Number(last.current)} / ${Number(last.total)}` : 'Not recorded'}</td><td>${escapeHtml(last?.timestamp || 'Not recorded')}</td><td>${status ? `State ${escapeHtml(status.state)}, Data ${escapeHtml(status.data)}<div style="color:var(--text-muted);">${escapeHtml(status.timestamp)}</div>` : 'Not recorded'}</td></tr>`;
-      }).join('')}</tbody></table></div>
-      <div style="margin-top:12px; color:var(--text-secondary);">Last recorded progress: ${escapeHtml(packet?.stage || (result.deviceStatus ? 'CM to Device' : 'Unclassified'))}${devicePacket ? ' — device transfer progress' : ' — device packet progress not yet recorded'}</div>
-      ${packet?.valid ? `<div style="margin-top: 10px;"><strong>${percent}%</strong> &bull; Packet ${escapeHtml(String(Number(packet.current)))} / ${escapeHtml(String(Number(packet.total)))}${packet.timestamp ? ` &bull; ${escapeHtml(packet.timestamp)}` : ''}</div>
-        <progress value="${percent}" max="100" aria-label="Last recorded OTA packet progress" style="width: 100%; margin-top: 8px;"></progress>`
-        : `<div style="margin-top: 8px;">${packet ? `Invalid or incomplete packet counters (current: ${escapeHtml(packet.current || 'missing')}, total: ${escapeHtml(packet.total || 'missing')}).` : result.found ? 'No packet counters found for the latest recorded update.' : 'No OTA_PROCESS or CCU_DOWNLOAD events found.'}</div>`}
-      ${renderOtaTiming(result, index, sessionIndex)}
       ${renderOtaMetadata(result, index, sessionIndex)}
-      ${result.latestEvent ? `<div style="margin-top: 8px; overflow-wrap: anywhere;">Latest event${result.latestEvent.timestamp ? ` (${escapeHtml(result.latestEvent.timestamp)})` : ''}: ${escapeHtml(result.latestEvent.tag)}: ${escapeHtml(result.latestEvent.message)}</div>` : ''}
+      ${result.warnings?.length ? `<div role="note" style="margin-top:12px;"><strong>${escapeHtml(result.outcome)}</strong>${result.warnings.map(warning => `<div>${escapeHtml(warning)}</div>`).join('')}</div>` : ''}
+      ${renderOtaTiming(result, index, sessionIndex)}
+      ${result.packet && !result.packet.valid ? `<div role="note">Invalid or incomplete packet counters (current: ${escapeHtml(result.packet.current || 'missing')}, total: ${escapeHtml(result.packet.total || 'missing')}).</div>` : ''}
+      ${renderOtaSensorProgress(result, index, sessionIndex)}
+      ${sensorInfoMarkup ? `<details style="margin-top:12px;"><summary>Related Sensor Info (independent diagnostics)</summary>${sensorInfoMarkup}</details>` : ''}
+      ${result.errors?.length ? `<div style="margin-top:12px;"><strong>${result.outcome === 'Failed' ? 'OTA failed' : 'Recorded OTA errors'}</strong>
+        <table class="data-table"><thead><tr><th>Timestamp</th><th>Error / reason</th><th>Source line</th></tr></thead><tbody>
+        ${result.errors.map((error,errorIndex) => `<tr><td style="white-space:nowrap;">${otaRawButton(index,sessionIndex,'error',errorIndex)} ${formatOtaTimestamp(error.timestamp)}</td><td style="overflow-wrap:anywhere;">${formatOtaErrorMessage(error.message)}</td><td>${error.lineNumber}</td></tr>`).join('')}</tbody></table></div>` : ''}
       <div style="color: var(--text-muted); margin-top: 6px;">Recorded log evidence; this may not reflect the current live OTA state.</div>
-    </div>`;
-    }).join('');
+    </details>`;
+    }).join('') + '</div>';
   }).join('');
 }
 
@@ -14324,12 +15177,16 @@ function setupOtaChartHover(svg) {
   svg.addEventListener('focusout', hide);
 }
 
-function openOtaProgressChart(index, sessionIndex = 0) {
-  const logs = currentParsedDoc?.sections?.otaCache?.otaLogs || [];
+function getOtaWorkspaceLogs() {
+  return currentParsedDoc?.otaLogs || currentParsedDoc?.sections?.otaCache?.otaLogs || currentParsedDoc?.sections?.seqCache?.otaLogs || [];
+}
+
+function openOtaProgressChart(index, sessionIndex = 0, kind = 'firmware') {
+  const logs = getOtaWorkspaceLogs();
   const log = logs[index];
   const result = log?.progress?.sessions?.length ? log.progress.sessions[sessionIndex] : log?.progress;
   const history = index === -1 ? logs.flatMap((source,logIndex) => (source.progress.sessions?.length ? source.progress.sessions : [source.progress]).flatMap((session,attempt) =>
-    (session.history || []).map(sample => ({...sample,address:session.address,seriesId:`${logIndex}:${attempt}`})))) :
+    (session.kind || 'firmware') === kind ? (session.history || []).map(sample => ({...sample,address:session.address,seriesId:`${logIndex}:${attempt}`})) : [])) :
     (result?.history || []).map(sample => ({...sample,address:result.address,seriesId:`${index}:${sessionIndex}`}));
   if (!history.length) {
     showToast('No OTA packet history available.', 'warning');
@@ -14537,13 +15394,13 @@ function showOtaStreamProgress(name, totalBytes, update) {
   }
   panel.hidden = false;
   const percent = totalBytes > 0 ? Math.min(100,update.bytesRead / totalBytes * 100) : 0;
-  const summary = `${formatBytes(update.bytesRead)} / ${formatBytes(totalBytes)} • ${Math.round(percent)}% • ${update.attempts} OTA attempts tracked`;
+  const summary = `${formatBytes(update.bytesRead)} / ${formatBytes(totalBytes)} • ${Math.round(percent)}% • ${update.attempts} OTA attempts tracked${update.sensorInfoCount ? ` • ${update.sensorInfoCount} sensor diagnostics` : ''}${update.resetAlertCount ? ` • ${update.resetAlertCount} reset alerts` : ''}`;
   const header = document.getElementById('otaScanSummary');
   if (header) {
     header.textContent = summary;
     header.hidden = false;
   }
-  panel.innerHTML = `<strong>${update.done ? 'OTA scan complete' : 'Streaming OTA log'}: ${escapeHtml(name)}</strong>
+  panel.innerHTML = `<strong>${update.done ? 'OTA / sensor scan complete' : 'Streaming OTA / sensor log'}: ${escapeHtml(name)}</strong>
     <div>${escapeHtml(summary)}</div>
     <progress max="100" value="${percent}" aria-label="OTA log upload progress" style="width:100%; margin-top:8px;"></progress>`;
 }
@@ -14562,22 +15419,24 @@ function collapseParsedDataSource() {
 }
 
 function renderOtaPane(paneEl, key, secData) {
-  if (key === 'otaCache' && secData.derivedFromOtaLogs) {
-    paneEl.innerHTML = `${renderOtaLogProgress(secData.otaLogs)}<div class="card card-body">OTA cache data was not found in the preferences.</div>`;
+  const sequence = key === 'seqCache';
+  const logProgress = (key === 'otaCache' || sequence) && secData.otaLogs?.length ? renderOtaLogProgress(secData.otaLogs, sequence ? 'sequence' : 'firmware') : '';
+  if (secData.derivedFromOtaLogs) {
+    paneEl.innerHTML = logProgress;
     return;
   }
   const entries = secData.entries || {};
-  const isIdle = entries['NODE_ADDRESS'] === -1 || entries['MAJOR_VERSION'] === -1 || entries['DEVICE_TYPE'] === -1;
+  const isIdle = entries['NODE_ADDRESS'] === -1 || (!sequence && entries['MAJOR_VERSION'] === -1) || entries['DEVICE_TYPE'] === -1;
   const devInfo = getOtaDeviceInfo(entries['DEVICE_TYPE']);
 
   paneEl.innerHTML = `
-    ${key === 'otaCache' ? renderOtaLogProgress(secData.otaLogs) : ''}
+    ${logProgress}
     <!-- OTA Status Banner -->
     <div class="notice-banner ${isIdle ? 'info' : 'warning'}" style="margin-bottom: 20px;">
       <span>📦</span>
       <div>
         <strong>${escapeHtml(SECTION_CONFIG[key]?.name || key)} ${key === 'otaCache' ? 'Snapshot' : 'Status'}:</strong>
-        ${key === 'otaCache' ? (isIdle ? 'No OTA target staged in the cache.' : `Cached target: ${devInfo && !devInfo.isIdle ? escapeHtml(devInfo.deviceName) : 'not available'}.`) : (isIdle ? 'Idle / No active Over-The-Air firmware dispatch queued' : `Active OTA update pending for ${devInfo && !devInfo.isIdle ? escapeHtml(devInfo.deviceName) : 'target nodes'}`)}
+        ${isIdle ? `No ${sequence ? 'sequence' : 'OTA'} target staged in the cache.` : `Cached target: ${devInfo && !devInfo.isIdle ? escapeHtml(devInfo.deviceName) : 'not available'}. A cache snapshot does not establish transfer completion.`}
       </div>
     </div>
 
@@ -14601,11 +15460,11 @@ function renderOtaPane(paneEl, key, secData) {
       </div>
 
       <div class="metric-card">
-        <div class="metric-title">Firmware Target Version</div>
+        <div class="metric-title">${sequence ? 'Sequence Name / Version' : 'Firmware Target Version'}</div>
         <div class="metric-value">
-          ${entries['MAJOR_VERSION'] !== undefined && entries['MINOR_VERSION'] !== undefined && (entries['MAJOR_VERSION'] !== -1 || entries['MINOR_VERSION'] !== -1) ? `v${entries['MAJOR_VERSION']}.${entries['MINOR_VERSION']}` : (entries['MAJOR_VERSION'] === -1 ? 'None (-1)' : 'N/A')}
+          ${sequence ? escapeHtml([entries.SEQ_NAME || entries.FIRMWARE_NAME, entries.SEQ_VERSION || entries.META_NAME].filter(value => value !== undefined && value !== '').join(' / ') || 'Not recorded') : entries['MAJOR_VERSION'] !== undefined && entries['MINOR_VERSION'] !== undefined && (entries['MAJOR_VERSION'] !== -1 || entries['MINOR_VERSION'] !== -1) ? `v${entries['MAJOR_VERSION']}.${entries['MINOR_VERSION']}` : (entries['MAJOR_VERSION'] === -1 ? 'None (-1)' : 'N/A')}
         </div>
-        <div class="metric-sub">${isIdle ? 'No firmware staged' : 'Major.Minor firmware target'}</div>
+        <div class="metric-sub">${sequence ? 'Cached sequence identity (not firmware version)' : isIdle ? 'No firmware staged' : 'Major.Minor firmware target'}</div>
       </div>
 
       <div class="metric-card purple">
@@ -14987,6 +15846,17 @@ function openModal(title, bodyHtml, copyValue) {
 
   titleEl.innerHTML = title;
   bodyEl.innerHTML = bodyHtml;
+  const wrapControl = document.getElementById('otaRawWrapControl');
+  const wrapCheckbox = document.getElementById('otaRawWrapCheckbox');
+  const rawLogcat = bodyEl.querySelector('#otaRawLogcatText');
+  if (wrapControl) wrapControl.hidden = !rawLogcat;
+  if (rawLogcat) {
+    let wrap = false;
+    try { wrap = localStorage.getItem('75f_ccu_logcat_wrap') === 'true'; }
+    catch (error) { showToast(`Could not read logcat wrap preference: ${error.message}`, 'warning'); }
+    if (wrapCheckbox) wrapCheckbox.checked = wrap;
+    setOtaRawWrap(wrap, false);
+  }
   const copyBtn = document.getElementById('copyModalBtn');
   if (copyBtn) copyBtn.onclick = () => copyText(copyValue ?? bodyEl.innerText, 'Inspection data');
   modal.classList.add('active');
@@ -15192,10 +16062,7 @@ function doParse(textToParse, sourceFile = 'Pasted content', uploadedFile = null
       doc.sections['Renatus_Entity'] = parseEntitySection(extractedEntity.content, extractedEntity.name);
     }
     if (extractedRenatusLogs.length) {
-      if (!doc.sections.otaCache) {
-        doc.sections.otaCache = {name:'otaCache', type:'otaCache', entries:{}, derivedFromOtaLogs:true};
-      }
-      doc.sections.otaCache.otaLogs = extractedRenatusLogs;
+      attachOtaLogsToDocument(doc, extractedRenatusLogs);
     }
     if (!doc.sections['BACnet_Config'] && doc.sections['Renatus_Entity']?.parsed?.entities?.some(hasBacnetData)) {
       doc.sections['BACnet_Config'] = { name: 'BACnet_Config', type: 'bacnetConfig', entries: {}, derivedFromEntities: true };
@@ -15320,8 +16187,7 @@ async function handleFile(file) {
   if (isZip) {
     try {
       logNotification(`Reading ZIP archive: ${file.name} (${Math.round(file.size / 1024)} KB)...`, 'info', 'ZIP Extractor');
-      const buffer = await file.arrayBuffer();
-      const files = await unzipBuffer(buffer);
+      const files = await unzipBuffer(file);
       if (files.length === 0) {
         showToast('ZIP archive is empty or contains no readable files.', 'error', 'ZIP Extractor');
         return;
@@ -15356,7 +16222,7 @@ async function handleFile(file) {
           const badge = document.getElementById('zipCcuInfoBadge');
           if (badge) { badge.style.display = 'inline-flex'; badge.textContent = `ℹ️ ${baseName} Attached`; }
           logNotification(`Extracted companion file: ${baseName} (${Math.round(ccuInfoCandidate.uncompressedSize / 1024)} KB)`, 'success', 'ZIP Extractor');
-        } catch (e) { console.warn('Failed reading CCU_Info candidate:', e); }
+        } catch (e) { showToast(`Could not read CCU_Info: ${e.message}`, 'warning', 'ZIP Extractor'); }
       } else {
         extractedCcuInfo = null;
         const badge = document.getElementById('zipCcuInfoBadge');
@@ -15373,7 +16239,7 @@ async function handleFile(file) {
           const badge = document.getElementById('zipUsbEventsBadge');
           if (badge) { badge.style.display = 'inline-flex'; badge.textContent = `🔌 ${baseName} Attached`; }
           logNotification(`Extracted companion file: ${baseName} (${Math.round(usbCandidate.uncompressedSize / 1024)} KB)`, 'success', 'ZIP Extractor');
-        } catch (e) { console.warn('Failed reading USB Events candidate:', e); }
+        } catch (e) { showToast(`Could not read USB Events: ${e.message}`, 'warning', 'ZIP Extractor'); }
       } else {
         extractedUsbEvents = null;
         const badge = document.getElementById('zipUsbEventsBadge');
@@ -15390,7 +16256,7 @@ async function handleFile(file) {
           const badge = document.getElementById('zipMessagesBadge');
           if (badge) { badge.style.display = 'inline-flex'; badge.textContent = `💬 ${baseName} Attached`; }
           logNotification(`Extracted companion file: ${baseName} (${Math.round(msgsCandidate.uncompressedSize / 1024)} KB)`, 'success', 'ZIP Extractor');
-        } catch (e) { console.warn('Failed reading Messages candidate:', e); }
+        } catch (e) { showToast(`Could not read Messages: ${e.message}`, 'warning', 'ZIP Extractor'); }
       } else {
         extractedMessages = null;
         const badge = document.getElementById('zipMessagesBadge');
@@ -15407,7 +16273,7 @@ async function handleFile(file) {
           const badge = document.getElementById('zipEnergyBadge');
           if (badge) { badge.style.display = 'inline-flex'; badge.textContent = `⚡ ${baseName} Attached`; }
           logNotification(`Extracted companion file: ${baseName} (${Math.round(energyCandidate.uncompressedSize / 1024)} KB)`, 'success', 'ZIP Extractor');
-        } catch (e) { console.warn('Failed reading Energy candidate:', e); }
+        } catch (e) { showToast(`Could not read Energy data: ${e.message}`, 'warning', 'ZIP Extractor'); }
       } else {
         extractedEnergyAsA = null;
         const badge = document.getElementById('zipEnergyBadge');
@@ -15437,7 +16303,7 @@ async function handleFile(file) {
           } else {
             extractedEntity = null;
           }
-        } catch (e) { console.warn('Failed reading Entity candidate:', e); }
+        } catch (e) { showToast(`Could not read Entity data: ${e.message}`, 'warning', 'ZIP Extractor'); }
       } else {
         extractedEntity = null;
         const badge = document.getElementById('zipEntityBadge');
@@ -15552,6 +16418,10 @@ async function handleFile(file) {
       showToast(`Could not read OTA log ${file.name}: ${error.message}`, 'error');
       return;
     }
+    if (file.size > 64 * 1024 * 1024) {
+      showToast('The entire file was scanned. No OTA attempts, Sensor Info reports, DEVICE REBOOT or CM RESET alerts were found. Routine OTA reset messages do not indicate an update attempt. The separate full-text preferences viewer was not opened because this file exceeds its 64 MB limit; that limit does not apply to the OTA scan.', 'info', 'File Loader');
+      return;
+    }
     // Regular text / xml / log file
     const reader = new FileReader();
     reader.onload = e => {
@@ -15602,17 +16472,34 @@ async function handleFile(file) {
   }
 }
 
+function attachOtaLogsToDocument(doc, logs) {
+  doc.otaLogs = logs;
+  if (logs.some(log => log.progress.resetAlerts?.length)) {
+    doc.sections.resetEvents = {name:'resetEvents',type:'resetAlerts',entries:{},otaLogs:logs};
+  } else delete doc.sections.resetEvents;
+  if (logs.some(log => log.progress.sensorInfo?.length)) {
+    doc.sections.sensorDiagnostics = {name:'sensorDiagnostics',type:'sensorInfo',entries:{},otaLogs:logs};
+  } else delete doc.sections.sensorDiagnostics;
+  for (const [key,kind] of [['otaCache','firmware'],['seqCache','sequence']]) {
+    const present = logs.some(log => (log.progress.sessions || [log.progress]).some(session => (session.kind || 'firmware') === kind));
+    if (!present) {
+      if (doc.sections[key]?.derivedFromOtaLogs) delete doc.sections[key];
+      else if (doc.sections[key]) delete doc.sections[key].otaLogs;
+      continue;
+    }
+    if (!doc.sections[key]) doc.sections[key] = {name:key, type:'otaCache', entries:{}, derivedFromOtaLogs:true};
+    doc.sections[key].otaLogs = logs;
+  }
+}
+
 function loadOtaLogsIntoWorkspace(logs, file, replaceDocument = false) {
   if (!currentParsedDoc || replaceDocument) {
     currentParsedDoc = {docType:'Android logcat', sections:{}};
     setUploadedFileName(file.name, file.size);
   }
-  if (!currentParsedDoc.sections.otaCache) {
-    currentParsedDoc.sections.otaCache = {name:'otaCache', type:'otaCache', entries:{}, derivedFromOtaLogs:true};
-  }
-  currentParsedDoc.sections.otaCache.otaLogs = logs;
+  attachOtaLogsToDocument(currentParsedDoc, logs);
   renderSectionTabBar(currentParsedDoc.sections);
-  switchSectionTab('otaCache');
+  switchSectionTab(currentParsedDoc.sections.otaCache?.otaLogs ? 'otaCache' : currentParsedDoc.sections.seqCache?.otaLogs ? 'seqCache' : currentParsedDoc.sections.sensorDiagnostics ? 'sensorDiagnostics' : 'resetEvents');
   const summary = document.getElementById('docSummaryBar');
   if (summary) summary.style.display = 'flex';
   const type = document.getElementById('sumDocType');
@@ -15622,7 +16509,7 @@ function loadOtaLogsIntoWorkspace(logs, file, replaceDocument = false) {
   const actions = document.getElementById('headerActions');
   if (actions) actions.style.display = 'flex';
   collapseParsedDataSource();
-  showToast(`Loaded OTA logs: ${logs.map(log => log.name).join(', ')}.`);
+  showToast(`Loaded OTA / sensor diagnostic logs: ${logs.map(log => log.name).join(', ')}.`);
 }
 
 function renderEmptyWorkspace() {
@@ -15750,7 +16637,7 @@ document.getElementById('themeToggle').addEventListener('click', () => {
 
 async function loadArchive(file) {
   if (!file.name.toLowerCase().endsWith('.zip')) throw new Error('Select a ZIP archive.');
-  const files = await analyzerParser.unzipBuffer(await file.arrayBuffer());
+  const files = await analyzerParser.unzipBuffer(file);
   if (!files.length) throw new Error('ZIP contains no readable files.');
   const entityFiles = files.filter(f => /renatus.*entit|entit.*renatus|^entit|writable.*array|haystack|domain[-_]?model/i.test(baseName(f.name)));
   const selected = files.find(f => /Renatus_Prefs/i.test(f.name)) || files.find(f => /a75f\.io\.renatus|preferences/i.test(f.name)) || files.find(f => /\.(xml|txt|log)$/i.test(f.name)) || files[0];
@@ -18097,7 +18984,101 @@ function initializeToolkitUpdates(history, orderedToolTitles) {
 }
 initializeToolkitUpdates([
   {
-    "id": "analyzer-uploaded-file-name-20261213",
+    "id": "remote-ccu-logs-analyzer-20261215",
+    "timestamp": "2026-12-15T02:23:44+05:30",
+    "title": "OTA diagnostics, reset alerts and accurate USB events",
+    "files": [
+      "remote_ccu_logs_analyzer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Separate firmware and sequence OTA attempts at actual request boundaries, identify transfer hops from packet evidence, and show sequence names, slave IDs and trigger times without merging later retries into earlier successes.",
+      "Track Device-to-Sensor OTA progress and independent Sensor Info diagnostics, preserving recorded node and sensor addresses, firmware evidence and supporting source records.",
+      "Combine transfer progress and timing into one reference table and merge OTA alerts with reboot messages into a chronological timeline. Add consistent per-attempt Expand, Collapse, Top and Graph controls and workspace-wide expansion actions.",
+      "Highlight timestamps and link retained evidence to original Android logcat lines. Decode metadata names, preserve multiline raw records, and remember the raw viewer's text-wrapping preference.",
+      "Show standalone DEVICE REBOOT and CM RESET events for Creating alert and Fixing expired event alert operations, even without OTA progress. Merge repeated occurrences and retain recorded alert IDs, node addresses and slave IDs.",
+      "Recognize mixed Android logcat uploads without treating every line as a USB event. Keep only explicit USB event and host device addition/removal records, preserve timestamps, avoid fabricated ports and report the last recorded CM connection state.",
+      "Clarify completed scans with no matching diagnostics and the separate 64 MB full-text preferences limit. Share parser improvements with CCU Logs Comparison without claiming additional comparison-screen parity."
+    ]
+  },
+  {
+    "id": "aff3871",
+    "timestamp": "2026-12-14T20:21:33+05:30",
+    "title": "Multi-device OTA progress, timing and failure tracking",
+    "files": [
+      "remote_ccu_logs_analyzer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Stream direct or zipped Android logcat uploads with arbitrary filenames, UTF-8/UTF-16 support, scan progress and automatic Data Source collapse.",
+      "Track sequential OTA attempts by node, device type and firmware version. Summarize total duration and outcomes, with separate CCU-to-CM and CM-to-device packet progress and timing.",
+      "Correlate non-zero firmware alert IDs and post-OTA reboots. Surface failures, including errors before transfer starts, without mistaking timeout checks or downloads for completion.",
+      "Explore individual or combined OTA timelines using a PCN-style time brush, date presets, exact-time filters and node-aware packet tooltips.",
+      "Inspect complete firmware metadata with hex/signed-decimal signatures, and view or copy original alerts, reboots and errors with source line ranges, horizontal scrolling and optional wrapping."
+    ]
+  },
+  {
+    "id": "56245f7",
+    "timestamp": "2026-12-14T19:45:00+08:00",
+    "title": "EaaS equipment caches and diagnostic improvements",
+    "files": [
+      "remote_ccu_logs_analyzer.html",
+      "ccu_logs_comparison.html",
+      "haystack_domain_models_comparison.html",
+      "haystack_domain_points_decoder.html",
+      "json_data_explorer.html",
+      "pcn_settings_decoder.html",
+      "pi_loop_simulator.html",
+      "recommended_versions.html",
+      "smartnode_regular_update_decoder.html",
+      "timezone_comparison.html"
+    ],
+    "changes": [
+      "Decode nested EnergyAsAFirstClassCitizenEvaluation equipment_caches for nameplate-based, external, CT-based and unknown cache types.",
+      "Resolve consumption points, referenced equipment and site timezones from Renatus entities. Display recorded retention, units, cumulative consumption and current readings without fabricating missing values, with explicit UTC fallback when needed.",
+      "Add per-column filters, combined filtering, visible record counts and reset controls to equipment-cache views.",
+      "Expand diagnostic inspection content, add ANR thread bulk controls, remove inferred USB port labels and distinguish BACnet configuration and object sources.",
+      "Refresh shared navigation and Release Notes bundles across the toolkit; diagnostic feature changes apply to the analyzer and its embedded comparison parser, not new comparison component coverage."
+    ]
+  },
+  {
+    "id": "analyzer-bacnet-source-attribution-56245f7",
+    "timestamp": "2026-12-14T19:45:00+08:00",
+    "title": "Separate BACnet configuration and object sources",
+    "files": [
+      "remote_ccu_logs_analyzer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Identify the preferences file supplying BACnet configuration separately from the entity file supplying BACnet objects. Keep entity-only BACnet views from claiming a configuration source that was not loaded."
+    ]
+  },
+  {
+    "id": "analyzer-diagnostic-inspection-layout-56245f7",
+    "timestamp": "2026-12-14T19:45:00+08:00",
+    "title": "Expanded alert, crash and ANR inspection",
+    "files": [
+      "remote_ccu_logs_analyzer.html"
+    ],
+    "changes": [
+      "Display complete alert rule conditionals and definitions, crash call stacks and ANR main/worker thread stacks without nested vertical scrollbars. Wrap long content while allowing the containing inspection view to scroll.",
+      "Add Expand All and Collapse All to the ANR Thread Dump Explorer for displayed, filtered threads. Align state filters and bulk actions to the right of search, wrapping controls on narrow screens."
+    ]
+  },
+  {
+    "id": "analyzer-usb-port-evidence-56245f7",
+    "timestamp": "2026-12-14T19:45:00+08:00",
+    "title": "Evidence-based USB port labels",
+    "files": [
+      "remote_ccu_logs_analyzer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Remove inferred Internal and /dev/ttyS1 (Internal TI) port/device fallbacks from USB text/JSON parsing and rendering. Preserve explicitly logged ports and show unavailable port information rather than guessing."
+    ]
+  },
+  {
+    "id": "analyzer-uploaded-file-name-56245f7",
     "timestamp": "2026-12-13T00:52:00+05:30",
     "title": "Uploaded filename in data source",
     "files": [
@@ -18108,7 +19089,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "analyzer-source-banners-20261213",
+    "id": "analyzer-source-banners-56245f7",
     "timestamp": "2026-12-13T00:37:57+05:30",
     "title": "Source details across analyzer views",
     "files": [
@@ -18119,7 +19100,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "consistent-schedule-values-20261213",
+    "id": "consistent-schedule-values-56245f7",
     "timestamp": "2026-12-13T00:15:08+05:30",
     "title": "Consistent schedule values",
     "files": [
@@ -18131,7 +19112,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "special-schedule-midnight-20261213",
+    "id": "special-schedule-midnight-56245f7",
     "timestamp": "2026-12-13T00:09:33+05:30",
     "title": "Special schedule display corrections",
     "files": [
@@ -18143,7 +19124,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "special-vacation-reference-lists-20261212",
+    "id": "special-vacation-reference-lists-56245f7",
     "timestamp": "2026-12-12T23:44:12+05:30",
     "title": "Multiple schedule and vacation references",
     "files": [
@@ -18155,7 +19136,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "special-vacation-references-20261212",
+    "id": "special-vacation-references-56245f7",
     "timestamp": "2026-12-12T23:28:37+05:30",
     "title": "Special schedule and vacation references",
     "files": [
@@ -18167,7 +19148,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "special-schedule-dates-20261212",
+    "id": "special-schedule-dates-56245f7",
     "timestamp": "2026-12-12T21:55:13+05:30",
     "title": "Special schedule date ranges",
     "files": [
@@ -18179,7 +19160,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "point-schedules-20261212",
+    "id": "point-schedules-56245f7",
     "timestamp": "2026-12-12T20:21:05+05:30",
     "title": "Point schedules and point-definition references",
     "files": [
@@ -18192,7 +19173,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "inspect-copy-schedule-details-20261212",
+    "id": "inspect-copy-schedule-details-56245f7",
     "timestamp": "2026-12-12T19:47:37+05:30",
     "title": "Quick inspection copy and schedule details",
     "files": [
@@ -18205,7 +19186,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "schedule-wide-entity-rows-20261212",
+    "id": "schedule-wide-entity-rows-56245f7",
     "timestamp": "2026-12-12T19:33:49+05:30",
     "title": "More room for schedule and vacation details",
     "files": [
@@ -18217,7 +19198,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "schedule-ref-20261212",
+    "id": "schedule-ref-56245f7",
     "timestamp": "2026-12-12T19:26:59+05:30",
     "title": "Schedule references in CCU entity views",
     "files": [
@@ -18229,7 +19210,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "shared-toolkit-app-20261212",
+    "id": "shared-toolkit-app-b6dd0dc",
     "timestamp": "2026-12-12T18:40:00+05:30",
     "title": "One installable toolkit app",
     "files": [
@@ -18250,7 +19231,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "tool-title-spacing-20261212",
+    "id": "tool-title-spacing-b6dd0dc",
     "timestamp": "2026-12-12T18:35:00+05:30",
     "title": "Consistent tool title sections",
     "files": [
@@ -18262,7 +19243,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "navigation-install-controls-20261212",
+    "id": "navigation-install-controls-b6dd0dc",
     "timestamp": "2026-12-12T18:30:08+05:30",
     "title": "Consistent navigation and app installation",
     "files": [
@@ -18283,7 +19264,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "excel-header-colors-20261212",
+    "id": "excel-header-colors-b6dd0dc",
     "timestamp": "2026-12-12T18:19:04+05:30",
     "title": "Consistent Excel export headers",
     "files": [
@@ -18298,7 +19279,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "recommended-excel-repair-20261212",
+    "id": "recommended-excel-repair-b6dd0dc",
     "timestamp": "2026-12-12T18:01:56+05:30",
     "title": "Recommended Versions Excel export compatibility",
     "files": [
@@ -18310,7 +19291,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "recommended-bundle-notes-20261212",
+    "id": "recommended-bundle-notes-b6dd0dc",
     "timestamp": "2026-12-12T15:48:30+05:30",
     "title": "Release notes in recommended bundle comparison",
     "files": [
@@ -18322,7 +19303,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "exact-renatus-search-20261212",
+    "id": "exact-renatus-search-b6dd0dc",
     "timestamp": "2026-12-12T14:14:54+05:30",
     "title": "Exact Renatus searches and local app launcher",
     "files": [
@@ -18336,7 +19317,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "ccu-logs-comparison-20261211",
+    "id": "ccu-logs-comparison-235442b",
     "timestamp": "2026-12-11T03:13:21+05:30",
     "title": "CCU Logs Comparison",
     "files": [
@@ -18352,7 +19333,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "remote-ccu-bacnet-reboot-20261211",
+    "id": "remote-ccu-bacnet-reboot-6e6f2a2",
     "timestamp": "2026-12-11T03:07:21+05:30",
     "title": "Remote CCU BACnet and reboot analysis",
     "files": [
@@ -18366,7 +19347,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "json-data-explorer-20261210",
+    "id": "json-data-explorer-0a29960",
     "timestamp": "2026-12-10T23:27:16+05:30",
     "title": "JSON Data Explorer",
     "files": [
@@ -18413,7 +19394,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "toolkit-user-guides-20261209",
+    "id": "toolkit-user-guides-f666f55",
     "timestamp": "2026-12-09T07:18:21+05:30",
     "title": "User guides for every toolkit tool",
     "files": [
