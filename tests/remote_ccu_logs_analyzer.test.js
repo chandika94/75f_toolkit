@@ -8,17 +8,425 @@ const html = fs.readFileSync(path.join(__dirname, '..', 'tools', 'remote_ccu_log
 const script = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
   .map(match => match[1]).find(source => source.includes('function parseCcuInfoData'));
 assert.ok(script);
-const ctx = vm.createContext({ console, TextEncoder });
+const ctx = vm.createContext({ console, TextEncoder, TextDecoder, TextDecoderStream, setTimeout });
 for (const name of ['finalizeValue', 'formatBytes', 'formatDurationMs', 'formatEntityDuration', 'parseEntityEnumEntries', 'formatEntityEnumValue', 'parseRebootData',
   'renderRebootPane', 'filterRebootTable', 'showCycleDetails', 'setupRebootChartTooltip', 'renderRebootCharts', 'parseCcuInfoData', 'escapeHtml', 'renderParentReferences', 'renderCcuTabletInfoSection',
   'hasBacnetData', 'bacnetText', 'bacnetRef', 'buildBacnetGroups', 'bacnetGroupLocation', 'bacnetLocationKey', 'bacnetExportRows', 'entityReferenceValues', 'buildEntityReferenceQuery', 'normalizeEntitySearchQuery', 'isEntityMarkerValue', 'entitySearchTags', 'parseEntityTagSearch', 'entitySearchField', 'matchesEntitySearch', 'getFilteredEntities',
   'setBacnetObjectsExpanded', 'scrollToBacnetObjectsTop', 'renderBacnetObjectsPanel', 'renderBacnetObjects',
-  'openModal', 'inspectAlert', 'renderPaneContent', 'setUploadedFileName', 'parseUsbEventsData', 'renderUsbEventsTableRows', 'setAnrThreadsExpanded', 'parseEnergyEquipmentCaches', 'parseEnergyData', 'resolveIanaTimezone', 'formatSiteTime', 'renderEnergyEquipmentCaches', 'filterEnergyCaches', 'resetEnergyCacheFilters', 'renderEnergyAsAPane', 'escapeXml', 'colIndexToLetter', 'createZip', 'sanitizeSheetName', 'makeUniqueSheetNames', 'buildWorksheetXml', 'buildMultiSheetXlsxFile']) {
+  'openModal', 'inspectAlert', 'renderPaneContent', 'setUploadedFileName', 'parseUsbEventsData', 'renderUsbEventsTableRows', 'setAnrThreadsExpanded', 'parseOtaLogProgress', 'attachOtaLifecycle', 'otaElapsed', 'renderOtaTiming', 'renderOtaLogProgress', 'otaChartTimes', 'buildOtaProgressChart', 'openOtaProgressChart', 'setupOtaChartHover', 'parseEnergyEquipmentCaches', 'parseEnergyData', 'resolveIanaTimezone', 'formatSiteTime', 'renderEnergyEquipmentCaches', 'filterEnergyCaches', 'resetEnergyCacheFilters', 'renderEnergyAsAPane', 'escapeXml', 'colIndexToLetter', 'createZip', 'sanitizeSheetName', 'makeUniqueSheetNames', 'buildWorksheetXml', 'buildMultiSheetXlsxFile']) {
   const start = script.indexOf(`function ${name}(`);
   const end = script.indexOf('\n}', start) + 2;
   assert.ok(start >= 0 && end > start, name);
   vm.runInContext(script.slice(start, end), ctx);
 }
+
+const scanStart = script.indexOf('async function scanOtaLogStream(');
+vm.runInContext(script.slice(scanStart, script.indexOf('\n}', scanStart) + 2), ctx);
+const rawStart = script.indexOf('function openOtaAlertRaw(');
+vm.runInContext(script.slice(rawStart, script.indexOf('\n}', rawStart) + 2), ctx);
+for (const name of ['attachOtaMetadata','renderOtaMetadata','otaRawButton','showOtaStreamProgress','collapseParsedDataSource']) {
+  const start = script.indexOf(`function ${name}(`);
+  vm.runInContext(script.slice(start,script.indexOf('\n}',start) + 2),ctx);
+}
+
+test('OTA scan summary remains in the header when successful parsing collapses the upload area', () => {
+  const elements = {
+    otaStreamProgress:{style:{},hidden:true},
+    otaScanSummary:{hidden:true},
+    inputCardBody:{style:{}},
+    collapseInputBtn:{},
+    inputToggleControls:{style:{}},
+    toggleInputHeader:{style:{}}
+  };
+  const original = ctx.document;
+  ctx.document = {getElementById:id => elements[id]};
+  try {
+    ctx.showOtaStreamProgress('manual.log',1024,{bytesRead:1024,attempts:5,done:true});
+    assert.equal(elements.otaScanSummary.textContent,'1 KB / 1 KB • 100% • 5 OTA attempts tracked');
+    assert.equal(elements.otaScanSummary.hidden,false);
+    assert.equal(elements.otaStreamProgress.hidden,false);
+    ctx.collapseParsedDataSource();
+    assert.equal(elements.inputCardBody.style.display,'none');
+    assert.equal(elements.collapseInputBtn.textContent,'▼');
+    assert.equal(elements.inputToggleControls.style.display,'flex');
+    assert.equal(elements.otaStreamProgress.hidden,true);
+    assert.equal(elements.otaScanSummary.hidden,false);
+    assert.match(script,/panel\.style\.marginTop = '12px'/);
+  } finally { ctx.document = original; }
+});
+
+test('OTA raw inspection preserves original logcat lines and delayed persisted alert records', () => {
+  const prefix = '11-12 21:00:';
+  const initial = `${prefix}02.000  1769  6796 I CCU_ALERTS: Add Alert!  Alert{id=0, mTitle='FIRMWARE OTA UPDATE STARTED', mMessage='address:11804 with version 1 <original>', startTime=1000}`;
+  const persisted = `${prefix}03.000  1769  2395 I CCU_ALERTS: Creating alert: Alert{id=164, mTitle='FIRMWARE OTA UPDATE STARTED', mMessage='address:11804 with version 1 <original>', startTime=1000}`;
+  const reboot = `${prefix}04.000  1769  6208 I CCU_DEVICE: Reboot Alert: addr:11804 Node status: FIRMWARE_OTA - NODE_STATUS_VALUE_FW_OTA_SUCCESSFUL`;
+  const progress = ctx.parseOtaLogProgress([
+    `${prefix}00.000 1 1 I OTA_PROCESS: Starting OTA update for device type IDRO to version 1`,
+    `${prefix}01.000 1 1 I OTA_PROCESS: Starting to update device with address 11804`,
+    initial,persisted,reboot
+  ].join('\n'));
+  assert.equal(progress.sessions[0].alerts[0].rawRecords.join('\n'),`${initial}\n${persisted}`);
+  ctx.currentParsedDoc = {sections:{otaCache:{otaLogs:[{name:'manual.txt',progress}]}}};
+  const original = ctx.openModal;
+  let modal;
+  ctx.openModal = (...args) => { modal = args; };
+  try {
+    ctx.openOtaAlertRaw(0,0,'alert',0);
+    assert.equal(modal[2],`${initial}\n${persisted}`);
+    assert.match(modal[1],/&lt;original&gt;/);
+    assert.doesNotMatch(modal[1],/max-height|overflow:auto/);
+    ctx.openOtaAlertRaw(0,0,'reboot',0);
+    assert.equal(modal[2],reboot);
+    assert.match(ctx.renderOtaTiming(progress.sessions[0],2,3),/openOtaAlertRaw\(2, 3, 'alert', 0\)/);
+    assert.match(ctx.renderOtaTiming(progress.sessions[0],2,3),/openOtaAlertRaw\(2, 3, 'reboot', 0\)/);
+  } finally {
+    ctx.openModal = original;
+    ctx.currentParsedDoc = null;
+  }
+});
+
+test('OTA stream detection handles arbitrary filenames, chunk boundaries and a final unterminated line', async () => {
+  const text = 'ordinary logcat line\r\n11-12 21:14:07.921 1 1 I OTA_PROCESS: Starting OTA update for device type IDRO to version 2.210\r\n' +
+    '11-12 21:14:11.848 1 1 I OTA_PROCESS: [STARTUP] Starting to update device with address 11804\r\n' +
+    '11-12 21:14:18.583 1 1 I CCU_OTA_PROCESS: totalPackets : 100.0 currentRunningPacket : 25';
+  const bytes = new TextEncoder().encode(text);
+  const stream = new ReadableStream({start(controller) {
+    for (let index = 0; index < bytes.length; index += 7) controller.enqueue(bytes.slice(index,index + 7));
+    controller.close();
+  }});
+  const result = await ctx.scanOtaLogStream(stream);
+  assert.equal(result.sessions.length,1);
+  assert.equal(result.address,'11804');
+  assert.equal(result.packet.percent,25);
+  assert.equal((await ctx.scanOtaLogStream(new Blob(['ordinary logcat']).stream())).found,false);
+  assert.equal((await ctx.scanOtaLogStream(new Blob([]).stream())).found,false);
+});
+
+test('OTA stream failures propagate instead of reporting a successful empty upload', async () => {
+  const stream = new ReadableStream({start(controller) {controller.error(new Error('Read failure'));}});
+  await assert.rejects(ctx.scanOtaLogStream(stream),/Read failure/);
+});
+
+test('OTA metadata retains all fields and signature representations from multiline logcat JSON', async () => {
+  const payload = {messageType:'CCU_TO_CM_OVER_USB_FIRMWARE_METADATA',metadata:{deviceType:'IDRO',lengthInBytes:464568,majorVersion:2,minorVersion:210,signature:[0,126,151,255,-1],extra:{flag:true}},serverId:0,additional:'<original>'};
+  const text = ['unrelated',
+    '11-12 21:00:00.000 1 1 I OTA_PROCESS: Starting OTA update for device type IDRO to version 2.210',
+    ...JSON.stringify(payload,null,2).split('\n').map(part => `11-12 21:00:01.000 1 10 I CCU_SERIAL: ${part}`)
+  ].join('\n');
+  const result = await ctx.scanOtaLogStream(new Blob([text]).stream());
+  const metadata = result.sessions[0].metadata;
+  assert.equal(metadata.length,1);
+  assert.equal(metadata[0].data.serverId,0);
+  assert.equal(metadata[0].rawLineNumbers[0],3);
+  const markup = ctx.renderOtaMetadata(result.sessions[0],0,0);
+  assert.match(markup,/metadata.extra.flag/);
+  assert.match(markup,/464568/);
+  assert.match(markup,/Hex: 00 7E 97 FF FF/);
+  assert.match(markup,/Signed decimal: 0, 126, -105, -1, -1/);
+  assert.match(markup,/&lt;original&gt;/);
+  assert.match(markup,/openOtaAlertRaw\(0, 0, 'metadata', 0\)/);
+  assert.equal(ctx.otaElapsed('11-12 21:00:00.000','11-12 22:18:24.000'),'1h 18m 24s');
+  assert.match(ctx.renderOtaTiming(result.sessions[0]),/<th>Time taken<\/th>/);
+  assert.match(ctx.otaRawButton(0,0,'alert',0),/<svg/);
+  assert.doesNotMatch(ctx.otaRawButton(0,0,'alert',0),/&lt;\/&gt;/);
+});
+
+test('OTA metadata reports incomplete payloads and does not discard malformed metadata', () => {
+  const prefix = '11-12 21:00:01.000 1 10 I CCU_SERIAL: ';
+  const start = '11-12 21:00:00.000 1 1 I OTA_PROCESS: Starting OTA update for device type IDRO to version 1\n';
+  const malformed = ctx.parseOtaLogProgress(start + ['{','"messageType":"X_FIRMWARE_METADATA",','"bad": nope','}'].map(line=>prefix+line).join('\n'));
+  assert.match(malformed.sessions[0].metadata[0].error,/Invalid firmware metadata/);
+  const incomplete = ctx.parseOtaLogProgress(start + ['{','"messageType":"X_FIRMWARE_METADATA",'].map(line=>prefix+line).join('\n'));
+  assert.match(incomplete.sessions[0].metadata[0].error,/Incomplete/);
+});
+
+test('All OTA graph separates attempt series and includes node/stage/packet hover labels', () => {
+  const history = [
+    {timestamp:'11-12 21:00:00.000',address:'11804',seriesId:'0:0',stage:'CCU to CM',percent:0,current:0,total:100},
+    {timestamp:'11-12 21:01:00.000',address:'11804',seriesId:'0:0',stage:'CCU to CM',percent:100,current:100,total:100},
+    {timestamp:'11-12 21:02:00.000',address:'11802',seriesId:'0:1',stage:'CCU to CM',percent:0,current:0,total:100},
+    {timestamp:'11-12 21:03:00.000',address:'11802',seriesId:'0:1',stage:'CCU to CM',percent:100,current:100,total:100}
+  ];
+  const chart = ctx.buildOtaProgressChart(history);
+  assert.equal((chart.match(/<polyline/g) || []).length,2);
+  assert.match(chart,/data-tooltip="11802 : CCU to CM : 100% \[Packet 100\/100\]"/);
+  assert.match(chart,/height:362px/);
+  assert.match(ctx.buildOtaProgressChart(history,null,ctx.otaChartTimes(history),1400),/viewBox="0 0 1400 360"/);
+});
+
+test('OTA top summary counts distinct nodes and shows total duration without transfer progress', () => {
+  const session = (address,target,version,endedAt) => ({address,target,version,startedAt:'11-12 21:00:00.000',endedAt,history:[],found:true});
+  const markup = ctx.renderOtaLogProgress([{name:'manual<log>.txt',progress:{sessions:[
+    session('11804','IDROCONTROL','2.210','11-12 22:18:24.000'),
+    session('11804','IDROCOM','1.0','11-12 21:00:53.000'),
+    session('11802','IDROCONTROL','2.2',''),
+    session('','UNKNOWN','', '')
+  ]}}]);
+  const summary = markup.slice(0,markup.indexOf('<strong>OTA attempt 1'));
+  assert.match(summary,/2 devices \(distinct node addresses\)/);
+  assert.match(summary,/4 OTA attempts tracked/);
+  assert.match(summary,/2 attempts with recorded completion/);
+  assert.match(summary,/1 attempts with unknown node address/);
+  assert.match(summary,/<th>Total time taken<\/th>/);
+  assert.match(summary,/1h 18m 24s/);
+  assert.match(summary,/53s/);
+  assert.match(summary,/Not available/);
+  assert.match(summary,/IDROCOM/);
+  assert.match(summary,/manual&lt;log&gt;\.txt/);
+  assert.doesNotMatch(summary,/CCU to CM|CM to Device|Packet |<progress/);
+});
+
+test('OTA summary navigation targets exact attempts across multiple log sources', () => {
+  const progress = {sessions:[{found:true,history:[]},{found:true,history:[]}]};
+  const markup = ctx.renderOtaLogProgress([{name:'first.log',progress},{name:'second.log',progress}]);
+  assert.match(markup,/id="otaSummary" tabindex="-1"/);
+  for (const log of [0,1]) for (const attempt of [0,1]) {
+    assert.ok(markup.includes(`href="#otaAttempt-${log}-${attempt}"`));
+    assert.ok(markup.includes(`id="otaAttempt-${log}-${attempt}" tabindex="-1"`));
+    assert.ok(markup.includes(`navigateOtaData('otaAttempt-${log}-${attempt}')`));
+  }
+  assert.equal((markup.match(/href="#otaSummary"/g) || []).length,4);
+  assert.equal((markup.match(/>Top<\/a>/g) || []).length,4);
+});
+
+test('OTA time window uses a density brush with accessible handles instead of separate sliders', () => {
+  const start = script.indexOf('function setupOtaTimeBrush(');
+  const end = script.indexOf('\nfunction showOtaStreamProgress(',start);
+  const source = script.slice(start,end);
+  assert.match(source,/Time Window/);
+  assert.match(source,/id="otaTimeBrush"/);
+  assert.match(source,/role="slider"/);
+  assert.match(source,/data-brush="window"/);
+  assert.match(source,/drag\.mode === 'pan'/);
+  assert.match(source,/pointercancel/);
+  assert.match(source,/ArrowLeft/);
+  assert.doesNotMatch(source,/type="range"|otaChartStart|otaChartEnd/);
+});
+
+test('OTA reports CM errors before packet transfer with failure time and original source line', async () => {
+  const text = [
+    '08-10 16:30:11.301 1705 16865 I OTA_PROCESS: Starting OTA update for device type CONTROL_MOTE_DEVICE_TYPE to version 5.6',
+    '08-10 16:30:13.105 1705 16874 I OTA_PROCESS: Starting to update device with address 11799',
+    'unrelated logcat',
+    '08-10 16:30:13.480 1705 16877 I OTA_PROCESS: Error Report from CM_to_CCU : Error type : CCU_UPDATE_NODE_NOT_IN_DBASE Detail 11799',
+    '08-10 16:30:13.480 1705 16877 I OTA_PROCESS: Error Detail from CM_to_CCU : 11799',
+    '08-10 16:30:13.482 1705 16877 I OTA_PROCESS: Error Handling from CM_to_CCU: CCU update node not in database',
+    '08-10 16:33:11.482 1705 16867 I CCU_OTA_PROCESS: OTA timeout check is running lastOTAUpdateTime :1786359611321'
+  ].join('\n');
+  const parsed = await ctx.scanOtaLogStream(new Blob([text]).stream());
+  const session = parsed.sessions[0];
+  assert.equal(session.outcome,'Failed');
+  assert.equal(session.endedAt,'08-10 16:30:13.480');
+  assert.equal(session.errors.length,3);
+  assert.equal(session.errors[0].lineNumber,4);
+  assert.equal(session.errors[0].code,'CCU_UPDATE_NODE_NOT_IN_DBASE');
+  assert.equal(session.history.length,0);
+  const markup = ctx.renderOtaLogProgress([{name:'failed.log',progress:parsed}]);
+  assert.match(markup,/1 failed attempts/);
+  assert.match(markup,/0 attempts with recorded completion/);
+  assert.match(markup,/OTA failed/);
+  assert.match(markup,/CCU_UPDATE_NODE_NOT_IN_DBASE/);
+  assert.match(markup,/openOtaAlertRaw\(0, 0, 'error', 0\)/);
+});
+
+test('OTA streaming detects UTF-16 Android logcat uploads even when the BOM crosses chunks', async () => {
+  const text = 'unrelated\r\n08-10 16:30:11.301 1 1 I OTA_PROCESS: Starting OTA update for device type CM to version 5.6\r\n08-10 16:30:13.480 1 1 I OTA_PROCESS: Error Report from CM_to_CCU : Error type : CCU_UPDATE_NODE_NOT_IN_DBASE Detail 11799';
+  const bytes = Buffer.concat([Buffer.from([255,254]),Buffer.from(text,'utf16le')]);
+  const stream = new ReadableStream({start(controller) {
+    for (let index=0;index<bytes.length;index++) controller.enqueue(new Uint8Array(bytes.subarray(index,index+1)));
+    controller.close();
+  }});
+  const parsed = await ctx.scanOtaLogStream(stream);
+  assert.equal(parsed.sessions[0].outcome,'Failed');
+  assert.equal(parsed.sessions[0].errors[0].lineNumber,3);
+});
+test('OTA failure detection excludes timer checks and resets between attempts', () => {
+  const parsed = ctx.parseOtaLogProgress(`08-10 16:30:11.301 1 1 I OTA_PROCESS: Starting OTA update for device type IDRO to version 1
+08-10 16:30:12.000 1 1 I CCU_OTA_PROCESS: OTA timeout check is running
+08-10 16:30:13.000 1 1 I OTA_PROCESS: [VALIDATION] Invalid firmware signature
+08-10 16:31:11.301 1 1 I OTA_PROCESS: Starting OTA update for device type IDRO to version 1
+08-10 16:31:12.000 1 1 I CCU_OTA_PROCESS: OTA timeout stopOtaUpdateTimeoutTimer`);
+  assert.equal(parsed.sessions[0].outcome,'Failed');
+  assert.equal(parsed.sessions[0].errors.length,1);
+  assert.equal(parsed.sessions[1].outcome,'Not recorded');
+  assert.equal(parsed.sessions[1].errors.length,0);
+});
+
+test('OTA alert line numbers refer to the original streamed log rather than filtered evidence', async () => {
+  const initial = "11-12 21:00:02.000 1 1 I CCU_ALERTS: Alert{id=0, mTitle='FIRMWARE OTA UPDATE STARTED', mMessage='address:11804 with version 1', startTime=1000}";
+  const persisted = initial.replace('id=0','id=164');
+  const reboot = '11-12 21:00:03.000 1 1 I CCU_DEVICE: Reboot Alert: addr:11804 Node status: FIRMWARE_OTA';
+  const text = [
+    'unrelated line', '',
+    '11-12 21:00:00.000 1 1 I OTA_PROCESS: Starting OTA update for device type IDRO to version 1',
+    'other logcat message',
+    '11-12 21:00:01.000 1 1 I OTA_PROCESS: Starting to update device with address 11804',
+    initial, 'unrelated message', persisted, reboot
+  ].join('\r\n');
+  const bytes = new TextEncoder().encode(text);
+  const stream = new ReadableStream({start(controller) {
+    for (let index = 0; index < bytes.length; index += 7) controller.enqueue(bytes.slice(index,index + 7));
+    controller.close();
+  }});
+  const progress = await ctx.scanOtaLogStream(stream);
+  const session = progress.sessions[0];
+  assert.equal(session.alerts[0].lineNumber,6);
+  assert.equal(session.alerts[0].rawLineNumbers.join(','),'6,8');
+  assert.equal(session.reboots[0].lineNumber,9);
+  assert.match(ctx.renderOtaTiming(session),/Line 6/);
+  assert.match(ctx.renderOtaTiming(session),/Line 9/);
+  const original = ctx.openModal;
+  let modal;
+  ctx.currentParsedDoc = {sections:{otaCache:{otaLogs:[{name:'original.log',progress}]}}};
+  ctx.openModal = (...args) => { modal = args; };
+  try {
+    ctx.openOtaAlertRaw(0,0,'alert',0);
+    assert.match(modal[1],/Lines 6 to 8/);
+    assert.match(modal[1],/intervening lines omitted/);
+    assert.match(modal[1],/white-space:pre;/);
+    assert.match(modal[1],/overflow-x:auto/);
+    assert.match(modal[1],/Wrap text/);
+    assert.match(modal[1],/Source: original.log/);
+    assert.equal(modal[2],`${initial}\r\n${persisted}`.replace(/\r\n/g,'\n'));
+  } finally {
+    ctx.openModal = original;
+    ctx.currentParsedDoc = null;
+  }
+});
+
+test('OTA stream progress reports bytes, incremental attempts and the final count', async () => {
+  const text = '11-12 21:14:07.921 1 1 I OTA_PROCESS: Starting OTA update for device type IDRO to version 2.210\n' +
+    '11-12 22:14:07.921 1 1 I OTA_PROCESS: Starting OTA update for device type IDRO to version 2.210\n';
+  const updates = [];
+  await ctx.scanOtaLogStream(new Blob([text]).stream(), update => updates.push(update));
+  assert.ok(updates.some(update => !update.done && update.attempts === 2));
+  assert.equal(updates.at(-1).bytesRead,new TextEncoder().encode(text).length);
+  assert.equal(updates.at(-1).attempts,2);
+  assert.equal(updates.at(-1).done,true);
+});
+
+test('OTA stages follow the reporting thread without mixing packet requests and device status', () => {
+  const result = ctx.parseOtaLogProgress(`11-12 21:14:07.921 1 1 I OTA_PROCESS: Starting OTA update for device type IDRO to version 2.210
+11-12 21:14:18.515 1 10 I OTA_PROCESS: [UPDATE] CM asks for packet 100 of 100
+11-12 21:14:18.583 1 10 I CCU_OTA_PROCESS: totalPackets : 100.0 currentRunningPacket : 100
+11-12 21:26:58.502 1 20 I CCU_SERIAL: Message Type: CmToCcuOtaStatus_t
+11-12 21:26:58.503 1 20 I CCU_OTA_PROCESS: CM to Device process : State : 2 Data : 25
+11-12 21:26:58.510 1 10 I CCU_OTA_PROCESS: totalPackets : 100 currentRunningPacket : 100
+11-12 21:26:58.526 1 20 I CCU_OTA_PROCESS: totalPackets : 100 currentRunningPacket : 25
+11-12 21:26:59.000 1 30 I CCU_OTA_PROCESS: totalPackets : 100 currentRunningPacket : 50`);
+  assert.equal(result.history[0].stage,'CCU to CM');
+  assert.equal(result.history[1].stage,'CM to Device');
+  assert.equal(result.history[2].stage,'CCU to CM');
+  assert.equal(result.history.at(-1).stage,'Unclassified');
+  const markup = ctx.renderOtaLogProgress([{name:'log',progress:result}]);
+  assert.match(markup,/1 OTA attempts tracked/);
+  assert.match(markup,/<td>CCU to CM<\/td><td>100%/);
+  assert.match(markup,/<td>CM to Device<\/td><td>25%/);
+  assert.ok(markup.indexOf('<td>CCU to CM') < markup.indexOf('<td>CM to Device'));
+  assert.ok(markup.indexOf('<strong>Transfer progress') < markup.indexOf('<strong>OTA timing'));
+  assert.match(markup,/<th>Reported status<\/th>/);
+  assert.match(markup,/<strong>25%<\/strong>/);
+});
+
+test('OTA time zoom filters samples and preserves elapsed-time spacing and year rollover', () => {
+  const history = [
+    {timestamp:'12-31 23:59:00.000',percent:0,current:0,total:100,stage:'CCU to CM'},
+    {timestamp:'01-01 00:00:00.000',percent:10,current:10,total:100,stage:'CM to Device'},
+    {timestamp:'01-01 00:09:00.000',percent:100,current:100,total:100,stage:'CM to Device'}
+  ];
+  const times = ctx.otaChartTimes(history);
+  assert.equal(times[1] - times[0],60000);
+  assert.equal(times[2] - times[0],600000);
+  const full = ctx.buildOtaProgressChart(history);
+  assert.match(full,/data-chart-x="147\.5"/);
+  const zoomed = ctx.buildOtaProgressChart(history,[times[1],times[2]],times);
+  assert.equal((zoomed.match(/class="chart-hit-target"/g) || []).length,2);
+  assert.doesNotMatch(zoomed,/12-31 23:59/);
+  assert.match(zoomed,/2 \/ 3 samples/);
+  assert.match(zoomed,/var\(--accent-teal\)/);
+  assert.doesNotMatch(zoomed,/<title/);
+  assert.match(ctx.buildOtaProgressChart([{percent:10,current:1,total:10}]),/time zoom unavailable/);
+});
+
+test('CM device state is retained without fabricating packet progress from non-transfer states', () => {
+  const result = ctx.parseOtaLogProgress('11-12 21:26:58.503 1 20 I CCU_OTA_PROCESS: CM to Device process : State : 1 Data : 0');
+  assert.equal(result.sessions.length,1);
+  assert.equal(result.packet,null);
+  assert.equal(result.deviceStatus.state,'1');
+  const markup = ctx.renderOtaLogProgress([{name:'log',progress:result}]);
+  assert.match(markup,/State 1, Data 0/);
+  assert.doesNotMatch(markup,/<strong>0%/);
+});
+
+test('OTA lifecycle tracks transfer durations, delayed non-zero alerts and reboot per attempt', async () => {
+  const line = (time,tag,message) => `11-12 ${time}.000 1 10 I ${tag}: ${message}`;
+  const alert = (id,title,eventTime) => `Alert{id=${id}, mTitle='FIRMWARE OTA UPDATE ${title}', mMessage='Firmware update address:11804 with version 2.210', startTime=${eventTime}}`;
+  const raw = [
+    line('21:00:00','OTA_PROCESS','Starting OTA update for device type IDRO to version 2.210'),
+    line('21:00:01','OTA_PROCESS','[STARTUP] Starting to update device with address 11804'),
+    line('21:00:02','CCU_ALERTS',alert(0,'STARTED',1000)),
+    line('21:00:03','OTA_PROCESS','CM asks for packet 0 of 100'),
+    line('21:01:03','OTA_PROCESS','CM asks for packet 100 of 100'),
+    line('21:01:04','CCU_SERIAL','Message Type: CmToCcuOtaStatus_t'),
+    line('21:02:04','CCU_OTA_PROCESS','CM to Device process : State : 2 Data : 100'),
+    line('21:02:05','CCU_DEVICE','Reboot Alert: addr:11804 Node status: FIRMWARE_OTA - NODE_STATUS_VALUE_FW_OTA_SUCCESSFUL, cause:SOFTWARE_RESET'),
+    line('21:02:06','CCU_ALERTS',alert(0,'ENDED',2000)),
+    line('21:02:07','OTA_PROCESS','Starting OTA update for device type IDRO to version 2.210'),
+    line('21:02:08','OTA_PROCESS','[STARTUP] Starting to update device with address 11804'),
+    line('21:02:09','CCU_ALERTS',alert(164,'STARTED',1000)),
+    line('21:02:10','CCU_ALERTS',alert(168,'ENDED',2000)),
+    line('21:02:11','CCU_ALERTS',alert(168,'ENDED',2000)),
+    line('21:02:12','CCU_DEVICE','Reboot Alert: addr:999 Node status: FIRMWARE_OTA')
+  ].join('\n');
+  const parsed = await ctx.scanOtaLogStream(new Blob([raw]).stream());
+  assert.equal(parsed.sessions.length,2);
+  const first = parsed.sessions[0];
+  assert.equal(first.endedAt,'11-12 21:02:06.000');
+  assert.equal(first.endSource,'Firmware OTA alert #168');
+  assert.equal(first.alerts.length,2);
+  assert.equal(first.alerts[0].id,164);
+  assert.equal(first.reboots.length,1);
+  assert.equal(first.stageTimes['CCU to CM'].startedAt,'11-12 21:00:03.000');
+  assert.equal(first.stageTimes['CCU to CM'].endedAt,'11-12 21:01:03.000');
+  assert.equal(ctx.otaElapsed(first.stageTimes['CM to Device'].startedAt,first.stageTimes['CM to Device'].endedAt),ctx.formatDurationMs(60000));
+  assert.equal(parsed.sessions[1].alerts.length,0);
+  assert.equal(parsed.sessions[1].endedAt,'');
+  const markup = ctx.renderOtaTiming(first);
+  assert.match(markup,/#164/);
+  assert.match(markup,/#168/);
+  assert.match(markup,/Reboot Alert:/);
+  assert.match(markup,/Time taken/);
+});
+
+test('OTA timing does not treat last packet or download completion as completed firmware', () => {
+  const parsed = ctx.parseOtaLogProgress(`12-31 23:59:00.000 1 10 I OTA_PROCESS: Starting OTA update for device type IDRO to version 1
+12-31 23:59:01.000 1 10 I OTA_PROCESS: CM asks for packet 0 of 100
+01-01 00:00:01.000 1 10 I OTA_PROCESS: CM asks for packet 50 of 100
+01-01 00:00:02.000 1 10 I CCU_DOWNLOAD: Received download complete
+01-01 00:00:03.000 1 10 I CCU_ALERTS: Alert{id=0, mTitle='FIRMWARE OTA UPDATE ENDED', mMessage='address:999 with version 1', startTime=1000}`);
+  const session = parsed.sessions[0];
+  assert.equal(session.endedAt,'');
+  assert.equal(session.stageTimes['CCU to CM'].endedAt,'');
+  assert.equal(session.alerts.length,0);
+  assert.equal(ctx.otaElapsed('12-31 23:59:01.000','01-01 00:00:01.000'),ctx.formatDurationMs(60000));
+  assert.equal(ctx.otaElapsed('missing','missing'),'Not available');
+  assert.match(ctx.renderOtaTiming(session),/completion not recorded/);
+});
+
+test('OTA lifecycle excludes unrelated resets and retains first stage start across duplicate packets', () => {
+  const parsed = ctx.parseOtaLogProgress(`11-12 21:00:00.000 1 10 I OTA_PROCESS: Starting OTA update for device type IDRO to version 1
+11-12 21:00:01.000 1 10 I OTA_PROCESS: Starting to update device with address 11804
+11-12 21:00:02.000 1 10 I OTA_PROCESS: CM asks for packet 0 of 100
+11-12 21:00:03.000 1 10 I CCU_OTA_PROCESS: totalPackets : 100 currentRunningPacket : 0
+11-12 21:00:04.000 1 10 I CCU_DEVICE: Reboot Alert: addr:11804 Node status: None, cause:EXTERNAL_RESET
+11-12 21:00:05.000 1 10 I CCU_OTA_PROCESS: updateOtaStatusPoint updated 11804 : OTA_CCU_TO_CM_FIRMWARE_RECEIVED`);
+  const session = parsed.sessions[0];
+  assert.equal(session.history.length,1);
+  assert.equal(session.stageTimes['CCU to CM'].startedAt,'11-12 21:00:02.000');
+  assert.equal(session.stageTimes['CCU to CM'].endedAt,'11-12 21:00:05.000');
+  assert.equal(session.reboots.length,0);
+  assert.equal(session.endedAt,'');
+});
 
 test('analyzer search accepts pasted IDs and copied ID/reference expressions', () => {
   for (const value of ['  @Test-ID  ','test-id','"test-id"','id==@test-id',
@@ -132,6 +540,121 @@ test('USB events do not infer missing ports for CM4 or other devices', () => {
   assert.equal((tbody.innerHTML.match(/Not available/g) || []).length,2);
   assert.match(tbody.innerHTML,/\/dev\/ttyS1/);
   assert.doesNotMatch(tbody.innerHTML,/Internal TI|>Internal</);
+});
+
+test('OTA progress uses latest valid packet snapshot without mistaking downloads for completion', () => {
+  const raw = `12-14 11:28:37.161 2798 16900 I OTA_PROCESS: Starting OTA update for device type CONTROL_MOTE_DEVICE_TYPE to version 6.6
+12-14 11:28:38.329 2798 2798 I CCU_DOWNLOAD: Received download complete for 18 from -1 and -1
+12-14 11:28:39.829 2798 16914 I OTA_PROCESS: [STARTUP] Starting to update device with address 11099
+12-14 11:30:03.953 2798 17237 I CCU_OTA_PROCESS: totalPackets : 5649.0 currentRunningPacket : 1584
+12-14 11:30:04.256 2798 17238 I CCU_OTA_PROCESS: totalPackets : 5649.0 currentRunningPacket : 1590`;
+  const parsed = ctx.parseOtaLogProgress(raw);
+  assert.equal(parsed.packet.current,'1590');
+  assert.equal(parsed.history.length,2);
+  assert.equal(parsed.packet.total,'5649.0');
+  assert.equal(parsed.packet.timestamp,'12-14 11:30:04.256');
+  assert.equal(parsed.address,'11099');
+  assert.equal(parsed.target,'CONTROL_MOTE_DEVICE_TYPE');
+  const html = ctx.renderOtaLogProgress([{name:'Renatus_<Logs>.txt',progress:parsed}]);
+  assert.match(html,/28\.15%/);
+  assert.match(html,/Packet 1590 \/ 5649/);
+  assert.doesNotMatch(html,/Packet 1590 \/ 5649\.0/);
+  assert.match(html,/Renatus_&lt;Logs&gt;\.txt/);
+  assert.match(html,/openOtaProgressChart\(0, 0\)/);
+  assert.match(html,/may not reflect the current live OTA state/);
+  assert.doesNotMatch(html,/OTA complete/i);
+  const reset = ctx.parseOtaLogProgress(raw + '\n12-14 11:31:00.000 1 1 I OTA_PROCESS: Starting OTA update for device type OTHER to version 1.0');
+  assert.equal(reset.packet,null);
+  assert.equal(reset.history.length,0);
+  assert.equal(reset.address,'');
+  for (const counters of ['totalPackets : 0 currentRunningPacket : 0','totalPackets : 10 currentRunningPacket : 11','totalPackets : 10','totalPackets : 10 currentRunningPacket : -1']) {
+    const result = ctx.parseOtaLogProgress(`12-14 11:30:04.256 1 1 I CCU_OTA_PROCESS: ${counters}`);
+    assert.equal(result.packet.valid,false);
+    assert.match(ctx.renderOtaLogProgress([{name:'log',progress:result}]),/Invalid or incomplete/);
+  }
+  assert.match(ctx.renderOtaLogProgress([]),/no OTA log file loaded/);
+  assert.equal(ctx.parseOtaLogProgress('unrelated totalPackets : 100 currentRunningPacket : 50').found,false);
+});
+
+test('OTA logs retain separate histories for sequential device and firmware attempts', () => {
+  const parsed = ctx.parseOtaLogProgress(`11-12 21:14:07.921 1 1 I OTA_PROCESS: Starting OTA update for device type FIRMWARE_DEVICE_IDROCONTROL to version 2.210
+11-12 21:14:11.848 1 1 I OTA_PROCESS: [STARTUP] Starting to update device with address 11804
+11-12 21:14:18.583 1 1 I CCU_OTA_PROCESS: totalPackets : 14517.0 currentRunningPacket : 0
+11-12 22:30:00.000 1 1 I CCU_OTA_PROCESS: totalPackets : 14517.0 currentRunningPacket : 14517
+11-12 22:32:32.182 1 1 I OTA_PROCESS: Starting OTA update for device type FIRMWARE_DEVICE_IDROCOM to version 1.0
+11-12 22:32:38.238 1 1 I OTA_PROCESS: [STARTUP] Starting to update device with address 11804
+11-12 22:32:39.000 1 1 I CCU_OTA_PROCESS: totalPackets : 100.0 currentRunningPacket : 50
+11-12 22:33:27.978 1 1 I OTA_PROCESS: [STARTUP] Starting to update device with address 11802
+11-12 22:33:30.000 1 1 I CCU_OTA_PROCESS: totalPackets : 100.0 currentRunningPacket : 10`);
+  assert.equal(parsed.sessions.length,3);
+  assert.equal(parsed.sessions[0].address,'11804');
+  assert.equal(parsed.sessions[0].history.length,2);
+  assert.equal(parsed.sessions[0].packet.percent,100);
+  assert.equal(parsed.sessions[1].target,'FIRMWARE_DEVICE_IDROCOM');
+  assert.equal(parsed.sessions[1].history.length,1);
+  assert.equal(parsed.sessions[2].address,'11802');
+  assert.equal(parsed.sessions[2].packet.percent,10);
+  const markup = ctx.renderOtaLogProgress([{name:'manual-log.txt',progress:parsed}]);
+  assert.match(markup,/OTA attempt 3/);
+  assert.match(markup,/openOtaProgressChart\(0, 2\)/);
+});
+
+test('OTA retries on the same device remain separate from earlier and mid-session evidence', () => {
+  const start = '11-12 21:14:07.921 1 1 I OTA_PROCESS: Starting OTA update for device type IDRO to version 2.210';
+  const node = '11-12 21:14:11.848 1 1 I OTA_PROCESS: [STARTUP] Starting to update device with address 11804';
+  const packet = current => `11-12 21:14:18.583 1 1 I CCU_OTA_PROCESS: totalPackets : 100 currentRunningPacket : ${current}`;
+  const result = ctx.parseOtaLogProgress([packet(80),start,node,packet(50),start,node,packet(10)].join('\n'));
+  assert.equal(result.sessions.length,3);
+  assert.equal(result.sessions[0].target,'');
+  assert.equal(result.sessions[0].address,'');
+  assert.equal(result.sessions[0].packet.percent,80);
+  assert.equal(result.sessions[1].address,'11804');
+  assert.equal(result.sessions[1].packet.percent,50);
+  assert.equal(result.sessions[2].address,'11804');
+  assert.equal(result.sessions[2].packet.percent,10);
+  assert.equal(result.sessions[2].history.length,1);
+});
+
+test('OTA progress graph preserves sample order, exposes accessible details, and resets per update', () => {
+  const parsed = ctx.parseOtaLogProgress(`12-14 11:00:00.000 1 1 I CCU_OTA_PROCESS: totalPackets : 100.0 currentRunningPacket : 0
+12-14 11:10:00.000 1 1 I CCU_OTA_PROCESS: totalPackets : 100.0 currentRunningPacket : 50
+12-14 11:10:01.000 1 1 I CCU_OTA_PROCESS: totalPackets : 0 currentRunningPacket : 50
+12-14 11:30:00.000 1 1 I CCU_OTA_PROCESS: totalPackets : 100.0 currentRunningPacket : 100`);
+  assert.equal(parsed.history.length,3);
+  const chart = ctx.buildOtaProgressChart(parsed.history);
+  assert.equal((chart.match(/class="chart-hit-target"/g) || []).length,3);
+  assert.match(chart,/11:10:00\.000.*50%.*Packet 50\/100/);
+  assert.match(chart,/data-tooltip="Unknown node : Unclassified : 50% \[Packet 50\/100\]"/);
+  assert.doesNotMatch(chart,/data-tooltip="[^"]*11:10:00/);
+  assert.match(chart,/data-chart-time="12-14 11:10:00\.000"/);
+  assert.match(chart,/class="ota-chart-hover"/);
+  assert.match(chart,/Elapsed log time/);
+  assert.doesNotMatch(chart,/<title/);
+  assert.match(chart,/preserveAspectRatio="xMidYMid meet"/);
+  assert.match(ctx.buildOtaProgressChart([parsed.history[0]]),/<circle/);
+  assert.match(ctx.renderOtaLogProgress([{name:'empty',progress:ctx.parseOtaLogProgress('')}]),/disabled/);
+});
+
+test('OTA graph hover shows timestamp and crosshair for mouse and keyboard', () => {
+  const element = () => ({attrs:{},style:{},setAttribute(key,value) { this.attrs[key] = value; }});
+  const line = element(), circle = element(), background = element(), label = element();
+  label.getComputedTextLength = () => 120;
+  const parts = {line,circle,rect:background,text:label};
+  const marker = {style:{},querySelector(selector) { return parts[selector]; }};
+  const svg = {handlers:{},querySelector() { return marker; },addEventListener(type, handler) { this.handlers[type] = handler; }};
+  ctx.setupOtaChartHover(svg);
+  const target = {classList:{contains:() => true},dataset:{chartX:'250',chartY:'100',chartTime:'12-14 11:10:00.000'}};
+  svg.handlers.pointermove({target});
+  assert.equal(marker.style.display,'');
+  assert.equal(line.attrs.x1,250);
+  assert.equal(circle.attrs.cy,100);
+  assert.equal(label.textContent,'12-14 11:10:00.000');
+  svg.handlers.pointerleave();
+  assert.equal(marker.style.display,'none');
+  svg.handlers.focusin({target});
+  assert.equal(marker.style.display,'');
+  svg.handlers.focusout();
+  assert.equal(marker.style.display,'none');
 });
 
 test('alert inspection expands conditional and definition items without nested scroll areas', () => {
