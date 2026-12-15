@@ -11,13 +11,181 @@ test('large logs without OTA evidence show an informational completed-scan messa
 const script = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
   .map(match => match[1]).find(source => source.includes('function parseCcuInfoData'));
 assert.ok(script);
+
+test('OTA Cache badge counts firmware summary attempts only when cache keys are absent', () => {
+  const nodes = {
+    sectionTabBar: {children: [], appendChild(child) { this.children.push(child); }},
+    sectionNavWrapper: {style: {}},
+    sectionPanesContainer: {style: {}, appendChild() {}}
+  };
+  const context = vm.createContext({
+    document: {
+      getElementById: id => nodes[id],
+      createElement: () => ({setAttribute() {}})
+    },
+    renderPaneContent() {}, switchSectionTab() {},
+    escapeHtml: value => String(value),
+    getOtaDeviceInfo: () => ({deviceName: 'CM4'})
+  });
+  const configStart = script.indexOf('const SECTION_CONFIG =');
+  const renderStart = script.indexOf('function renderSectionTabBar(');
+  const summaryStart = script.indexOf('function getOtaSummaryAttempts(');
+  vm.runInContext(script.slice(configStart, renderStart), context);
+  for (const start of [renderStart, summaryStart]) {
+    vm.runInContext(script.slice(start, script.indexOf('\n}', start) + 2), context);
+  }
+  const badge = (entries, otaLogs, key = 'otaCache') => {
+    nodes.sectionTabBar.children = [];
+    context.renderSectionTabBar({[key]: {entries, otaLogs}});
+    return nodes.sectionTabBar.children[0].innerHTML;
+  };
+  const logs = [
+    {name: 'one', progress: {sessions: [{kind:'firmware'}, {kind:'sequence'}, {}]}},
+    {name: 'two', progress: {sessions: [{kind:'firmware'}]}}
+  ];
+  assert.match(badge({}, logs), />3 attempts</);
+  assert.match(badge({}, [{progress:{sessions:[{kind:'firmware'}]}}]), />1 attempt</);
+  assert.match(badge({}, [{progress:{sessions:[{kind:'sequence'}]}}]), />0 keys</);
+  assert.match(badge({}, []), />0 keys</);
+  assert.match(badge({other: 'value'}, logs), />1 keys</);
+  assert.match(badge({DEVICE_TYPE: 2}, logs), />CM4</);
+  assert.match(badge({DEVICE_TYPE: -1}, logs), />Idle \(-1\)</);
+  assert.match(badge({}, logs, 'seqCache'), />0 keys</);
+});
+
+test('copy trace includes displayed crash context and only the selected incident', async () => {
+  const copied = [];
+  const toasts = [];
+  const context = vm.createContext({
+    window: {}, navigator: {clipboard: {writeText: async text => copied.push(text)}},
+    showToast: (...args) => toasts.push(args),
+    escapeHtml: value => String(value),
+    formatDateFriendly: value => `formatted ${value}`
+  });
+  for (const name of ['parseCrashData', 'renderCrashPane', 'copyText', 'formatCrashDetails', 'copyCrashTrace', 'copyAllCrashTraces']) {
+    const start = script.indexOf(`function ${name}(`);
+    assert.ok(start >= 0, name);
+    vm.runInContext(script.slice(start, script.indexOf('\n}', start) + 2), context);
+  }
+  const parsed = context.parseCrashData({
+    app_restart_cause: 'DEVICE_REBOOT', crash_message: 'Restarted',
+    crash: ['2026-12-09 17:25:08'],
+    crash1: 'First exception\n  at first()',
+    crash2: 'Second exception\n  at second()\nCaused by: Root exception\n  at root()',
+    crash3: 'Third exception\n  at third()'
+  });
+  const section = {sourceFile: 'Prefs.txt', name: 'crash_preference', parsed};
+  const pane = {};
+  context.renderCrashPane(pane, section);
+  context.copyCrashTrace(1);
+  await Promise.resolve();
+  assert.equal(copied[0], [
+    'Crash Dumps', 'Source: Prefs.txt', 'Section: crash_preference', '',
+    'App Restart Cause: DEVICE_REBOOT', 'Last Crash: formatted 2026-12-09 17:25:08',
+    'Restarted', '', 'CRASH2 - Crash Incident #2', 'Second exception',
+    'Root Cause: Root exception', 'Call Stack:',
+    'at second()\nCaused by: Root exception\n  at root()'
+  ].join('\n'));
+  assert.doesNotMatch(copied[0], /First exception/);
+  assert.match(pane.innerHTML, /copyCrashTrace\(1\)/);
+  assert.match(pane.innerHTML, /onclick="copyAllCrashTraces\(\)"/);
+  context.copyAllCrashTraces();
+  await Promise.resolve();
+  assert.equal(copied[1], [
+    'Crash Dumps', 'Source: Prefs.txt', 'Section: crash_preference', '',
+    'App Restart Cause: DEVICE_REBOOT', 'Last Crash: formatted 2026-12-09 17:25:08',
+    'Restarted', '', 'CRASH1 - Crash Incident #1', 'First exception',
+    'Root Cause: First exception', 'Call Stack:', 'at first()', '',
+    'CRASH2 - Crash Incident #2', 'Second exception',
+    'Root Cause: Root exception', 'Call Stack:',
+    'at second()\nCaused by: Root exception\n  at root()', '',
+    'CRASH3 - Crash Incident #3', 'Third exception',
+    'Root Cause: Third exception', 'Call Stack:', 'at third()'
+  ].join('\n'));
+
+  context.renderCrashPane(pane, {name: 'crash_preference', parsed: context.parseCrashData({crash1: 'Only exception'})});
+  context.copyCrashTrace(0);
+  await Promise.resolve();
+  assert.match(copied[2], /Source: crash_preference\n\nApp Restart Cause: N\/A\nNo crash message/);
+  assert.match(copied[2], /Root Cause: Only exception\nCall Stack:\nOnly exception$/);
+  assert.doesNotMatch(copied[2], /Last Crash:/);
+  context.copyAllCrashTraces();
+  await Promise.resolve();
+  assert.equal(copied[3], copied[2]);
+
+  context.renderCrashPane(pane, {parsed: context.parseCrashData({})});
+  assert.doesNotMatch(pane.innerHTML, /copyAllCrashTraces/);
+  context.copyAllCrashTraces();
+  assert.deepEqual(toasts.at(-1), ['No crash traces available to copy', 'warning']);
+
+  context.renderCrashPane(pane, {parsed: null});
+  context.copyCrashTrace(0);
+  assert.equal(copied.length, 4);
+  assert.deepEqual(toasts.at(-1), ['No crash trace available to copy', 'warning']);
+  context.copyAllCrashTraces();
+  assert.deepEqual(toasts.at(-1), ['No crash traces available to copy', 'warning']);
+});
+
+test('ANR details copy includes the watchdog and every thread without changing raw copy', async () => {
+  const copied = [];
+  const toasts = [];
+  const context = vm.createContext({
+    window: {}, navigator: {clipboard: {writeText: async text => copied.push(text)}},
+    showToast: (...args) => toasts.push(args),
+    escapeHtml: value => String(value),
+    filterAnrThreads: () => {}
+  });
+  for (const name of ['parseAnrData', 'renderAnrPane', 'copyText', 'copyAnrDetails', 'copyRawAnr']) {
+    const start = script.indexOf(`function ${name}(`);
+    assert.ok(start >= 0, name);
+    vm.runInContext(script.slice(start, script.indexOf('\n}', start) + 2), context);
+  }
+  const raw = 'Watchdog timeout\nCaused by: main (state = BLOCKED)\n  at main()\nCaused by: worker (state = RUNNABLE)\n  at worker()';
+  const parsed = context.parseAnrData(raw, true, '2026-12-15 12:00');
+  const pane = {};
+  context.renderAnrPane(pane, {
+    sourceFile: 'Prefs.txt', name: 'ccu_anr_traces', parsed,
+    entries: {reported: true, time: '2026-12-15 12:00', traces: raw}
+  });
+  context.window._currentFilteredThreads = [parsed.threads[0]];
+  context.copyAnrDetails();
+  await Promise.resolve();
+  assert.equal(copied[0], [
+    'ANR Watchdogs', 'Source: Prefs.txt', 'Section: ccu_anr_traces', '',
+    'Application Not Responding (ANR) Watchdog: Reported to Backend',
+    'Time: 2026-12-15 12:00', 'Watchdog timeout', '',
+    'Culprit Main UI Thread: main', 'State: BLOCKED', 'Top Call Site: at main()', 'at main()', '',
+    'Deadlock / Blocked Threads Detected: main', '',
+    'Thread Dump Explorer (2 Total Threads)', '',
+    '#1 main - BLOCKED - 1 frames', 'main (state = BLOCKED)', 'at main()', '',
+    '#2 worker - RUNNABLE - 1 frames', 'worker (state = RUNNABLE)', 'at worker()'
+  ].join('\n'));
+  assert.match(pane.innerHTML, /onclick="copyAnrDetails\(\)"/);
+  assert.match(pane.innerHTML, /onclick="copyRawAnr\(\)"/);
+  context.copyRawAnr();
+  await Promise.resolve();
+  assert.equal(copied[1], `- - - ccu_anr_traces\n\nreported: true\ntime: 2026-12-15 12:00\ntraces: ${raw}\n`);
+
+  const minimal = context.parseAnrData('timeout\nCaused by: worker (state = WAITING)', false, '');
+  context.renderAnrPane(pane, {name: 'ccu_anr_traces', parsed: minimal});
+  context.copyAnrDetails();
+  await Promise.resolve();
+  assert.match(copied[2], /Watchdog: Unreported\ntimeout/);
+  assert.match(copied[2], /worker - WAITING - 0 frames\nworker \(state = WAITING\)\nNo stack frames$/);
+  assert.doesNotMatch(copied[2], /Time:|Culprit Main UI Thread:|Deadlock/);
+  context.renderAnrPane(pane, {parsed: null});
+  context.copyAnrDetails();
+  assert.equal(copied.length, 3);
+  assert.deepEqual(toasts.at(-1), ['No ANR details available to copy', 'warning']);
+});
+
 const ctx = vm.createContext({ console, TextEncoder, TextDecoder, TextDecoderStream, setTimeout });
 vm.runInContext(script.slice(script.indexOf('const OTA_DEVICE_TYPE_DEFINITIONS'), script.indexOf('function toggleElementDisplay(')), ctx);
 for (const name of ['finalizeValue', 'formatBytes', 'formatDurationMs', 'formatEntityDuration', 'parseEntityEnumEntries', 'formatEntityEnumValue', 'parseRebootData',
   'renderRebootPane', 'filterRebootTable', 'showCycleDetails', 'setupRebootChartTooltip', 'renderRebootCharts', 'parseCcuInfoData', 'escapeHtml', 'renderParentReferences', 'renderCcuTabletInfoSection',
   'hasBacnetData', 'bacnetText', 'bacnetRef', 'buildBacnetGroups', 'bacnetGroupLocation', 'bacnetLocationKey', 'bacnetExportRows', 'entityReferenceValues', 'buildEntityReferenceQuery', 'normalizeEntitySearchQuery', 'isEntityMarkerValue', 'entitySearchTags', 'parseEntityTagSearch', 'entitySearchField', 'matchesEntitySearch', 'getFilteredEntities',
   'setBacnetObjectsExpanded', 'scrollToBacnetObjectsTop', 'renderBacnetObjectsPanel', 'renderBacnetObjects',
-  'openModal', 'inspectAlert', 'renderPaneContent', 'setUploadedFileName', 'parseAndroidLogcatLine', 'isUsbLogcatEvent', 'normalizePreferencesText', 'parsePrefsDocument', 'parseUsbEventsSection', 'parseUsbEventsData', 'parseUsbTimeForSort', 'renderUsbEventsTableRows', 'setAnrThreadsExpanded', 'parseOtaLogProgress', 'attachOtaLifecycle', 'otaElapsed', 'renderOtaTiming', 'renderOtaLogProgress', 'otaChartTimes', 'buildOtaProgressChart', 'openOtaProgressChart', 'setupOtaChartHover', 'parseEnergyEquipmentCaches', 'parseEnergyData', 'resolveIanaTimezone', 'formatSiteTime', 'renderEnergyEquipmentCaches', 'filterEnergyCaches', 'resetEnergyCacheFilters', 'renderEnergyAsAPane', 'escapeXml', 'colIndexToLetter', 'createZip', 'sanitizeSheetName', 'makeUniqueSheetNames', 'buildWorksheetXml', 'buildMultiSheetXlsxFile']) {
+  'openModal', 'inspectAlert', 'renderPaneContent', 'setUploadedFileName', 'parseAndroidLogcatLine', 'isUsbLogcatEvent', 'normalizePreferencesText', 'parsePrefsDocument', 'parseUsbEventsSection', 'parseUsbEventsData', 'parseUsbTimeForSort', 'renderUsbEventsTableRows', 'setAnrThreadsExpanded', 'parseOtaLogProgress', 'attachOtaLifecycle', 'otaElapsed', 'renderOtaTiming', 'getOtaSummaryAttempts', 'renderOtaLogProgress', 'otaChartTimes', 'buildOtaProgressChart', 'openOtaProgressChart', 'setupOtaChartHover', 'parseEnergyEquipmentCaches', 'parseEnergyData', 'resolveIanaTimezone', 'formatSiteTime', 'renderEnergyEquipmentCaches', 'filterEnergyCaches', 'resetEnergyCacheFilters', 'renderEnergyAsAPane', 'escapeXml', 'colIndexToLetter', 'createZip', 'sanitizeSheetName', 'makeUniqueSheetNames', 'buildWorksheetXml', 'buildMultiSheetXlsxFile']) {
   const start = script.indexOf(`function ${name}(`);
   const end = script.indexOf('\n}', start) + 2;
   assert.ok(start >= 0 && end > start, name);
@@ -2967,6 +3135,52 @@ test('BACnet hierarchy uses uncapped tables and a responsive toolbar', () => {
   assert.match(html, /class="bacnet-toolbar-field"[\s\S]*?id="bacnetDeviceSelect"[\s\S]*?class="bacnet-toolbar-actions"/);
   assert.match(html, /\.bacnet-toolbar-actions\s*\{[^}]*margin-left:\s*auto/);
   assert.match(html, /class="bacnet-scroll-top"[\s\S]*?scrollToBacnetObjectsTop/);
+});
+
+test('page Top button yields to the visible BACnet Top button', () => {
+  const start = html.indexOf('<script>', html.indexOf('<button id="pageScrollTop"'));
+  const source = html.slice(start + '<script>'.length, html.indexOf('</script>', start));
+  const windowHandlers = {}, documentHandlers = {}, buttonHandlers = {};
+  const button = {addEventListener: (event, handler) => { buttonHandlers[event] = handler; }};
+  let visible = true;
+  let rect = {top: 650, bottom: 690, left: 700, right: 780};
+  const bacnetButton = {
+    getBoundingClientRect: () => rect,
+    getClientRects: () => visible ? [rect] : []
+  };
+  let panelPresent = true, scrolled;
+  const window = {
+    scrollY: 400, innerHeight: 700, innerWidth: 800,
+    addEventListener: (event, handler) => { windowHandlers[event] = handler; },
+    scrollTo: options => { scrolled = options; },
+    matchMedia: () => ({matches: false})
+  };
+  const document = {
+    getElementById: () => button,
+    querySelector: () => panelPresent ? bacnetButton : null,
+    addEventListener: (event, handler) => { documentHandlers[event] = handler; }
+  };
+  vm.runInNewContext(source, {window, document});
+  assert.equal(button.hidden, true);
+  visible = false;
+  documentHandlers.click();
+  assert.equal(button.hidden, false);
+  visible = true;
+  rect = {top: 710, bottom: 750, left: 700, right: 780};
+  windowHandlers.scroll();
+  assert.equal(button.hidden, false);
+  rect = {top: 650, bottom: 690, left: 700, right: 780};
+  windowHandlers.resize();
+  assert.equal(button.hidden, true);
+  panelPresent = false;
+  documentHandlers.click();
+  assert.equal(button.hidden, false);
+  buttonHandlers.click();
+  assert.equal(scrolled.top, 0);
+  assert.equal(scrolled.behavior, 'smooth');
+  window.scrollY = 100;
+  windowHandlers.scroll();
+  assert.equal(button.hidden, true);
 });
 
 test('BACnet Excel export includes all rows or only the selected device without a network library', async () => {

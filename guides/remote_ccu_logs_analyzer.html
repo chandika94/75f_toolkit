@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>User Guide - Remote CCU Logs Analyzer | 75F Toolkit</title>
-  <meta name="description" content="Step-by-step guide for the 75F Toolkit Remote CCU Logs Analyzer.">
+  <title>User Guide - CCU Logs Analyzer | 75F Toolkit</title>
+  <meta name="description" content="Step-by-step guide for the 75F Toolkit CCU Logs Analyzer.">
   <link rel="stylesheet" href="./guide.css">
   <script src="./guide.js"></script>
   <link rel="stylesheet" href="../scripts/toolkit_navigation.css">
@@ -22,20 +22,19 @@
     <div class="suite-nav-screens">
       <a href="./haystack_domain_points_decoder.html" class="suite-nav-link"><span aria-hidden="true">📍</span> Points Decoder</a>
       <a href="./haystack_domain_models_comparison.html" class="suite-nav-link"><span aria-hidden="true">📊</span> Models Comparison</a>
-      <a href="./pcn_settings_decoder.html" class="suite-nav-link"><span aria-hidden="true">🔌</span> PCN, CN &amp; MSS Decoder</a>
+      <a href="./remote_ccu_logs_analyzer.html" class="suite-nav-link active" aria-current="page"><span aria-hidden="true">🧠</span> CCU Logs Analyzer</a>
       <a href="./recommended_versions.html" class="suite-nav-link"><span aria-hidden="true">🚀</span> Recommended Versions</a>
       <details class="suite-nav-more">
         <summary aria-label="More guides" aria-expanded="false" title="More guides">•••</summary>
         <div class="suite-nav-menu">
-          <a href="./remote_ccu_logs_analyzer.html" class="suite-nav-link active" aria-current="page"><span aria-hidden="true">🧠</span> Remote CCU Logs Analyzer</a>
+          <a href="./ccu_logs_comparison.html" class="suite-nav-link"><span aria-hidden="true">🔀</span> CCU Logs Comparison</a>
+          <a href="./pcn_settings_decoder.html" class="suite-nav-link"><span aria-hidden="true">🔌</span> PCN, CN &amp; MSS Decoder</a>
           <a href="./smartnode_regular_update_decoder.html" class="suite-nav-link"><span aria-hidden="true">🔄</span> SmartNode Decoder</a>
           <a href="./timezone_comparison.html" class="suite-nav-link"><span aria-hidden="true">🌐</span> TZ Comparison</a>
           <a href="./pi_loop_simulator.html" class="suite-nav-link"><span aria-hidden="true">🎛️</span> PI Loop Simulator</a>
           <a href="./json_data_explorer.html" class="suite-nav-link"><span aria-hidden="true">🔎</span> JSON Data Explorer</a>
-          <a href="./ccu_logs_comparison.html" class="suite-nav-link"><span aria-hidden="true">🔀</span> CCU Logs Comparison</a>
         </div>
       </details>
-      <span class="suite-nav-current"><span class="suite-nav-next" aria-hidden="true">▶️</span><a href="./remote_ccu_logs_analyzer.html" class="suite-nav-link active" aria-current="page"><span aria-hidden="true">🧠</span> Remote CCU Logs Analyzer</a></span>
     </div>
     <div class="suite-nav-actions">
       <a href="../tools/remote_ccu_logs_analyzer.html" class="suite-guide-link" target="_blank" rel="noopener">75F Tools ↗</a>
@@ -47,12 +46,12 @@
       <span class="guide-brand" aria-hidden="true">75F</span>
       <div>
         <p class="guide-kicker">75F Toolkit · User Guide</p>
-        <h1>Remote CCU Logs Analyzer</h1>
+        <h1>CCU Logs Analyzer</h1>
         <p class="guide-summary">Load a CCU's remote log bundle (a ZIP or a Renatus_Prefs file) and read it as clear dashboards. You get tablet health, preferences, USB and message activity, reboot history, alert rules, crashes and ANRs. It is built for CCU, field and support engineers.</p>
       </div>
     </div>
     <div class="guide-actions">
-      <a class="guide-btn primary" href="../tools/remote_ccu_logs_analyzer.html" target="_blank" rel="noopener">Open Remote CCU Logs Analyzer ↗</a>
+      <a class="guide-btn primary" href="../tools/remote_ccu_logs_analyzer.html" target="_blank" rel="noopener">Open CCU Logs Analyzer ↗</a>
     </div>
   </header>
 
@@ -107,11 +106,11 @@
         <ol class="guide-steps">
           <li class="guide-step">
             <h3>Open the tool</h3>
-            <p>Open the <a href="../tools/remote_ccu_logs_analyzer.html" target="_blank" rel="noopener">Remote CCU Logs Analyzer</a>. You will see the card <strong>Data Source: Upload Renatus Prefs / ZIP Archive or Paste Content</strong>.</p>
+            <p>Open the <a href="../tools/remote_ccu_logs_analyzer.html" target="_blank" rel="noopener">CCU Logs Analyzer</a>. You will see the card <strong>Data Source: Upload Renatus Prefs / ZIP Archive or Paste Content</strong>.</p>
             <figure>
               <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
                 <img data-dark-src="./images/remote_ccu_logs_analyzer/01-start.webp" data-light-src="./images/remote_ccu_logs_analyzer/01-start-light.webp" data-dark-width="1440" data-dark-height="900" data-light-width="1440" data-light-height="900" src="./images/remote_ccu_logs_analyzer/01-start.webp" width="1440" height="900" loading="lazy"
-                  alt="Remote CCU Logs Analyzer start screen with the drag-and-drop area, the Raw Preferences Content box, and the Analyze &amp; Parse Preferences and Clear buttons">
+                  alt="CCU Logs Analyzer start screen with the drag-and-drop area, the Raw Preferences Content box, and the Analyze &amp; Parse Preferences and Clear buttons">
               </button>
               <figcaption>The start screen: drop a file in the dashed area, or paste text in the box below it.</figcaption>
             </figure>
@@ -320,8 +319,8 @@
         <h2 id="crash-title">Crash Dumps &amp; ANR Watchdogs</h2>
         <p>These two tabs explain why the CCU app crashed or froze.</p>
         <ul>
-          <li><strong>Crash Dumps</strong>: the top shows the <strong>App Restart Cause</strong> with the last crash time. Each <strong>Crash Incident #n</strong> shows the exception, the <strong>Root Cause</strong> (the last "Caused by" line) and the <strong>Call Stack</strong>. Click <strong>📋 Copy Trace</strong> to paste it into a ticket.</li>
-          <li><strong>ANR Watchdogs</strong>: an ANR means the app's main screen thread was stuck for several seconds. The tab shows whether the ANR was reported, when it happened, and the watchdog message.</li>
+          <li><strong>Crash Dumps</strong>: the top shows the <strong>App Restart Cause</strong> with the last crash time. Each <strong>Crash Incident #n</strong> shows the exception, the <strong>Root Cause</strong> (the last "Caused by" line) and the <strong>Call Stack</strong>. Use <strong>📋 Copy Trace</strong> for one incident or <strong>📋 Copy All Traces</strong> for every incident, including the source and restart context.</li>
+          <li><strong>ANR Watchdogs</strong>: an ANR means the app's main screen thread was stuck for several seconds. The tab shows whether the ANR was reported, when it happened, and the watchdog message. Use <strong>Copy ANR Details</strong> to copy the watchdog summary and all thread details, even when the explorer is filtered, or <strong>Copy Raw ANR</strong> for the raw section.</li>
         </ul>
         <figure>
           <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
@@ -384,7 +383,7 @@
   </div>
 
   <footer class="guide-footer">
-    <p>75F Toolkit · <a href="./index.html">All user guides</a> · <a href="../tools/remote_ccu_logs_analyzer.html" target="_blank" rel="noopener">Open Remote CCU Logs Analyzer ↗</a></p>
+    <p>75F Toolkit · <a href="./index.html">All user guides</a> · <a href="../tools/remote_ccu_logs_analyzer.html" target="_blank" rel="noopener">Open CCU Logs Analyzer ↗</a></p>
   </footer>
 </body>
 </html>

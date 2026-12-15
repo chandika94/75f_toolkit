@@ -14,7 +14,7 @@ use these same rules.
 
 Tool: [ccu_logs_comparison.html](../tools/ccu_logs_comparison.html)
 
-Comparison covers **14 of the Remote CCU Logs Analyzer's 25 component screens**:
+Comparison covers **14 of the CCU Logs Analyzer's 25 component screens**:
 CCU System Info, CCU Preferences, USB Events, Renatus Messages, Renatus Entities &
 Writable Arrays, BACnet Config, Reboot Cycles, Predefined Alerts, Dev Settings,
 CCU Sequences, System Settings, Backfill Cache, Sanity Report and HyperStat Fan Mode.
@@ -52,7 +52,7 @@ Use `not` to exclude tags or grouped tag criteria. `(version and writable and no
 
 Compare BACnet configuration, exposed BACnet objects and selected diagnostic histories in two remote CCU ZIP archives locally in the browser. A is the baseline and B the target. Green means added, red removed, amber modified, and neutral unchanged.
 
-The page embeds the Remote CCU Logs Analyzer parser. When the analyzer parser changes, run `node scripts\build_ccu_comparison_parser.js` and check with `node scripts\build_ccu_comparison_parser.js --check`.
+The page embeds the CCU Logs Analyzer parser. When the analyzer parser changes, run `node scripts\build_ccu_comparison_parser.js` and check with `node scripts\build_ccu_comparison_parser.js --check`.
 
 Search parsing and matching are maintained in `scripts\ccu_entity_search.js`. The same generator embeds this shared source into the analyzer and comparison, preserving standalone offline pages. A bare reference key such as `roomRef` selects entities with a populated reference, not text merely mentioning that key. Reference presence can also be combined with tags, such as `point and roomRef`.
 
@@ -66,7 +66,7 @@ If either source section is missing, that section is not compared and a warning 
 
 Renatus messages match explicit source IDs first. Remaining messages, USB events and reboot cycles match decoded timestamps, not analyzer-generated row numbers. Entities and alerts match unique source IDs, with writable priority arrays compared as whole values. Ambiguous identities are excluded and unmatched records without identities suppress additions and removals. Other arrays are compared as whole values, so ordering matters.
 
-The inline mode displays decoded fields in grouped cards with before/after highlights. CCU System Info includes tablet, network, memory, bundle app, and categorized property sections. With no filters active, Network, Memory and Bundle Apps use the Remote CCU Logs Analyzer renderers and show B values with compact A annotations; when filters are active, those sections switch to a focused layout containing only matching comparison fields. RX and TX are distinct traffic directions. Changed traffic sizes and memory metrics expose raw byte values on hover or focus, while diff mode and export retain the individual rows. Network interfaces are matched by name; apps by the analyzer's normalized name; permissions by name; and processes by name and PID. Duplicate or missing identities are excluded with a warning, and missing identities suppress uncertain additions and removals. Diff mode displays a comparison table. Both modes use the selected component and active filters; changing modes resets the status filter. Some analyzer sections remain unsupported.
+The inline mode displays decoded fields in grouped cards with before/after highlights. CCU System Info includes tablet, network, memory, bundle app, and categorized property sections. With no filters active, Network, Memory and Bundle Apps use the CCU Logs Analyzer renderers and show B values with compact A annotations; when filters are active, those sections switch to a focused layout containing only matching comparison fields. RX and TX are distinct traffic directions. Changed traffic sizes and memory metrics expose raw byte values on hover or focus, while diff mode and export retain the individual rows. Network interfaces are matched by name; apps by the analyzer's normalized name; permissions by name; and processes by name and PID. Duplicate or missing identities are excluded with a warning, and missing identities suppress uncertain additions and removals. Diff mode displays a comparison table. Both modes use the selected component and active filters; changing modes resets the status filter. Some analyzer sections remain unsupported.
 
 The BACnet inline view reuses the analyzer's configuration profile and parameter breakdown and displays matched objects in room and equipment tables. Compact annotations show previous values alongside B values, and records are marked added, removed, or unchanged as appropriate. Status filters use the overall record status for BACnet objects and the field status for configuration. A matched record is modified if any field is changed, added, or removed; an added or removed record counts once. Inline mode retains surrounding fields for context. Differences-only mode omits unchanged fields of changed records. Field, section and search filters still operate on comparison rows; row counts and export reflect those filtered rows. The equipment selector affects only the on-screen hierarchy.
 

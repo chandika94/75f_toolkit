@@ -230,3 +230,18 @@ test('guides use shared assets, valid anchors and correctly sized local screensh
     assert.ok(referencedImages.has(image), `Unused guide image ${path.relative(root, image)}`);
   }
 });
+
+test('comparison and JSON guides use the standard sidebar layout and illustrated workflows', () => {
+  for (const page of ['ccu_logs_comparison.html', 'json_data_explorer.html']) {
+    const html = read(path.join(guidesDir, page));
+    assert.match(html, /<div class="guide-layout">\s*<nav class="guide-toc"[\s\S]*?<\/nav>\s*<main>/, page);
+    assert.match(html, /class="guide-title-row"/, page);
+    assert.match(html, /class="guide-actions"/, page);
+    assert.match(html, /class="guide-image-trigger"/, page);
+  }
+  const json = read(path.join(guidesDir, 'json_data_explorer.html'));
+  for (const section of ['load', 'table', 'document']) {
+    assert.match(json, new RegExp(`<section id="${section}"[\\s\\S]*?<figure>[\\s\\S]*?</figure>[\\s\\S]*?</section>`));
+  }
+  assert.equal((json.match(/class="guide-step"/g) || []).length, 3);
+});

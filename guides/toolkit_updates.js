@@ -278,12 +278,73 @@ function initializeToolkitUpdates(history, orderedToolTitles) {
 }
 initializeToolkitUpdates([
   {
-    "id": "remote-ccu-logs-analyzer-20261215",
-    "timestamp": "2026-12-15T02:23:44+05:30",
+    "id": "ccu-traces-bacnet-export-guide-navigation-20261215",
+    "timestamp": "2026-12-15T14:26:23-06:00",
+    "title": "CCU trace copying, clearer BACnet exports and guide navigation",
+    "files": [
+      "remote_ccu_logs_analyzer.html",
+      "ccu_logs_comparison.html",
+      "haystack_domain_models_comparison.html",
+      "haystack_domain_points_decoder.html",
+      "json_data_explorer.html",
+      "pcn_settings_decoder.html",
+      "pi_loop_simulator.html",
+      "recommended_versions.html",
+      "smartnode_regular_update_decoder.html",
+      "timezone_comparison.html"
+    ],
+    "changes": [
+      "Copy an individual crash with its source, restart context, incident, root cause and displayed call stack, or use Copy All Traces to include every crash in one clipboard action.",
+      "Copy ANR watchdog details, including the culprit, blocked-thread warning and all thread stacks regardless of explorer filters; keep the existing raw ANR copy available.",
+      "Show firmware attempt counts on the OTA Cache tab when no cache keys exist but an OTA summary is available. Avoid overlapping page and BACnet panel Top buttons.",
+      "Make BACnet comparison Excel exports easier to read with one row per point and baseline → target values in changed cells. Mark missing values for added or removed fields and preserve record statuses, filters and equipment selection.",
+      "Rename Remote CCU Logs Analyzer to CCU Logs Analyzer and reorder navigation consistently across all tools and guides, with updated app titles and offline assets.",
+      "Rework the CCU Logs Comparison guide with the standard sidebar and a screenshot. Organize the JSON Data Explorer guide into task-focused sections with zoomable light and dark screenshots for loading, table and document views."
+    ]
+  },
+  {
+    "id": "toolkit-search-sensor-graphs-artifact-comparison-20261215",
+    "timestamp": "2026-12-15T17:59:18+05:30",
+    "title": "Search highlights, sensor transitions and artifact comparison",
+    "files": [
+      "remote_ccu_logs_analyzer.html",
+      "ccu_logs_comparison.html",
+      "haystack_domain_models_comparison.html",
+      "haystack_domain_points_decoder.html",
+      "json_data_explorer.html",
+      "pcn_settings_decoder.html",
+      "pi_loop_simulator.html",
+      "recommended_versions.html",
+      "smartnode_regular_update_decoder.html",
+      "timezone_comparison.html"
+    ],
+    "changes": [
+      "Highlight matching search/filter text in supported result views and inspection dialogs across the toolkit, including global and column filters, without changing original data or copied payloads.",
+      "Display Renatus Messages timestamps in the site timezone from Renatus_Entity_Writable data, with explicit UTC fallback. Show site context and a raw-site inspector with readable fields and highlighted tz, dis, organization and geoCountry keys.",
+      "Preserve complete Kotlin Message records containing nested ids, normalize recorded handling statuses for accurate counters and filters, format latency with appropriate units, and persist payload wrapping independently from raw logcat wrapping.",
+      "Include Device-to-Sensor packet series in individual and combined OTA graphs, with separate sensor packet axes rather than inferred percentages. Show node/sensor details, current sensor firmware, metadata device type and target OTA firmware in multiline hover and copied data.",
+      "Combine per-sensor OTA timelines with matching independent Sensor Info observations, retaining source links and diagnostics outside the OTA interval. Label connection states using SensorState_t and highlight disconnected/disconnect-hold rows, including historical disconnects after recovery.",
+      "Plot Sensor Info connection transitions on a separate marker lane with independent hover targets so coincident OTA samples cannot hide diagnostics. Include markers in time filtering and copied data, and deduplicate observations across combined attempts.",
+      "Use compact Node Addr and Sensor Addr summary headers, explicit hexadecimal/decimal sensor addresses, and wrapped completion reasons to keep OTA views readable.",
+      "Add a target-only refresh icon beside Close in Target Comparison, refreshing the open component across enabled environments without refetching unrelated components or bundles. Return to the comparison when closing its artifact notes.",
+      "Display component versions from associatedArtifacts without an extra heading across version, comparison, bundle-component and release-note views. Use recorded associations for all applicable products rather than standalone recommended versions."
+    ]
+  },
+  {
+    "id": "aa9494e",
+    "timestamp": "2026-12-15T02:28:12+05:30",
     "title": "OTA diagnostics, reset alerts and accurate USB events",
     "files": [
       "remote_ccu_logs_analyzer.html",
-      "ccu_logs_comparison.html"
+      "ccu_logs_comparison.html",
+      "haystack_domain_models_comparison.html",
+      "haystack_domain_points_decoder.html",
+      "json_data_explorer.html",
+      "pcn_settings_decoder.html",
+      "pi_loop_simulator.html",
+      "recommended_versions.html",
+      "smartnode_regular_update_decoder.html",
+      "timezone_comparison.html"
     ],
     "changes": [
       "Separate firmware and sequence OTA attempts at actual request boundaries, identify transfer hops from packet evidence, and show sequence names, slave IDs and trigger times without merging later retries into earlier successes.",
@@ -618,7 +679,7 @@ initializeToolkitUpdates([
       "ccu_logs_comparison.html"
     ],
     "changes": [
-      "Compare two remote CCU ZIP archives locally using the embedded Remote CCU Logs Analyzer parser. A is the baseline and B the target, with color-coded added, removed, modified and unchanged records.",
+      "Compare two remote CCU ZIP archives locally using the embedded CCU Logs Analyzer parser. A is the baseline and B the target, with color-coded added, removed, modified and unchanged records.",
       "Comparison coverage includes 14 of the analyzer's 25 component screens: CCU System Info, CCU Preferences, USB Events, Renatus Messages, Renatus Entities & Writable Arrays, BACnet Config, Reboot Cycles, Predefined Alerts, Dev Settings, CCU Sequences, System Settings, Backfill Cache, Sanity Report and HyperStat Fan Mode. This is comparison coverage, not full UI or feature parity.",
       "BACnet Config, Renatus Entities and CCU System Info reuse analyzer layouts for inline inspection with before/after highlights. System Info includes tablet, network, memory, bundle apps and grouped properties; filtered network, memory and app views use focused comparison layouts.",
       "Match BACnet objects by room, equipment and point names; match entities and alerts by unique source IDs, and message, USB and reboot histories by source IDs or decoded timestamps. Inspect writable priority arrays level by level and keep ambiguous identities, missing sources and unsupported components explicit.",
@@ -895,16 +956,20 @@ initializeToolkitUpdates([
     "75F Toolkit - Haystack Domain Models Comparison"
   ],
   [
-    "pcn_settings_decoder.html",
-    "75F Toolkit - PCN, CN &amp; MSS Decoder"
+    "remote_ccu_logs_analyzer.html",
+    "75F Toolkit - CCU Logs Analyzer"
   ],
   [
     "recommended_versions.html",
     "75F Toolkit - Recommended Versions &amp; Artifact Explorer"
   ],
   [
-    "remote_ccu_logs_analyzer.html",
-    "75F Toolkit - Remote CCU Logs Analyzer"
+    "ccu_logs_comparison.html",
+    "75F Toolkit - CCU Logs Comparison"
+  ],
+  [
+    "pcn_settings_decoder.html",
+    "75F Toolkit - PCN, CN &amp; MSS Decoder"
   ],
   [
     "smartnode_regular_update_decoder.html",
@@ -921,10 +986,6 @@ initializeToolkitUpdates([
   [
     "json_data_explorer.html",
     "75F Toolkit - JSON Data Explorer"
-  ],
-  [
-    "ccu_logs_comparison.html",
-    "75F Toolkit - CCU Logs Comparison"
   ]
 ]);
 })();

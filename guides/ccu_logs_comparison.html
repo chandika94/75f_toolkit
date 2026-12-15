@@ -21,17 +21,17 @@
     <div class="suite-nav-screens">
       <a href="./haystack_domain_points_decoder.html" class="suite-nav-link"><span aria-hidden="true">📍</span> Points Decoder</a>
       <a href="./haystack_domain_models_comparison.html" class="suite-nav-link"><span aria-hidden="true">📊</span> Models Comparison</a>
-      <a href="./pcn_settings_decoder.html" class="suite-nav-link"><span aria-hidden="true">🔌</span> PCN, CN &amp; MSS Decoder</a>
+      <a href="./remote_ccu_logs_analyzer.html" class="suite-nav-link"><span aria-hidden="true">🧠</span> CCU Logs Analyzer</a>
       <a href="./recommended_versions.html" class="suite-nav-link"><span aria-hidden="true">🚀</span> Recommended Versions</a>
       <details class="suite-nav-more">
         <summary aria-label="More guides" aria-expanded="false" title="More guides">•••</summary>
         <div class="suite-nav-menu">
-          <a href="./remote_ccu_logs_analyzer.html" class="suite-nav-link"><span aria-hidden="true">🧠</span> Remote CCU Logs Analyzer</a>
+          <a href="./ccu_logs_comparison.html" class="suite-nav-link active" aria-current="page"><span aria-hidden="true">🔀</span> CCU Logs Comparison</a>
+          <a href="./pcn_settings_decoder.html" class="suite-nav-link"><span aria-hidden="true">🔌</span> PCN, CN &amp; MSS Decoder</a>
           <a href="./smartnode_regular_update_decoder.html" class="suite-nav-link"><span aria-hidden="true">🔄</span> SmartNode Decoder</a>
           <a href="./timezone_comparison.html" class="suite-nav-link"><span aria-hidden="true">🌐</span> TZ Comparison</a>
           <a href="./pi_loop_simulator.html" class="suite-nav-link"><span aria-hidden="true">🎛️</span> PI Loop Simulator</a>
           <a href="./json_data_explorer.html" class="suite-nav-link"><span aria-hidden="true">🔎</span> JSON Data Explorer</a>
-          <a href="./ccu_logs_comparison.html" class="suite-nav-link active" aria-current="page"><span aria-hidden="true">🔀</span> CCU Logs Comparison</a>
         </div>
       </details>
       <span class="suite-nav-current"><span class="suite-nav-next" aria-hidden="true">▶️</span><a href="./ccu_logs_comparison.html" class="suite-nav-link active" aria-current="page"><span aria-hidden="true">🔀</span> CCU Logs Comparison</a></span>
@@ -41,14 +41,50 @@
       <button type="button" class="suite-theme-btn" id="guide-theme">Theme</button>
     </div>
   </nav>
-  <header class="guide-header"><h1>CCU Logs Comparison</h1><p>Compare decoded components in two remote CCU ZIP logs.</p></header>
-  <main class="guide-layout">
-    <section>
-      <h2>Compare two logs</h2>
-      <p>Upload or drag a baseline ZIP archive into File A and a target ZIP into File B. Comparison starts automatically when both are loaded; use Clear to replace either file. Processing stays in your browser. The tool selects the preferences and Renatus entity files using the same rules as Remote CCU Logs Analyzer.</p>
+  <header class="guide-header">
+    <div class="guide-title-row">
+      <span class="guide-brand" aria-hidden="true">75F</span>
+      <div>
+        <p class="guide-kicker">75F Toolkit · User Guide</p>
+        <h1>CCU Logs Comparison</h1>
+        <p class="guide-summary">Compare decoded components from two CCU ZIP logs and investigate changes.</p>
+      </div>
+    </div>
+    <div class="guide-actions">
+      <a class="guide-btn primary" href="../tools/ccu_logs_comparison.html" target="_blank" rel="noopener">Open CCU Logs Comparison ↗</a>
+    </div>
+  </header>
+  <div class="guide-layout">
+    <nav class="guide-toc" aria-label="On this page">
+      <h2>On this page</h2>
+      <ol>
+        <li><a href="#load">Compare two logs</a></li>
+        <li><a href="#filters">Filter and export</a></li>
+        <li><a href="#renatus-search">Search Renatus entities</a></li>
+        <li><a href="#views">Comparison views</a></li>
+        <li><a href="#bacnet">BACnet comparison</a></li>
+        <li><a href="#entities">Entities and matching</a></li>
+      </ol>
+    </nav>
+    <main>
+    <section id="load" aria-labelledby="load-title">
+      <h2 id="load-title">Compare two logs</h2>
+      <p>Upload or drag a baseline ZIP archive into File A and a target ZIP into File B. Comparison starts automatically when both are loaded; use Clear to replace either file. Processing stays in your browser. The tool selects the preferences and Renatus entity files using the same rules as CCU Logs Analyzer.</p>
+      <figure>
+        <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
+          <img data-dark-src="./images/ccu_logs_comparison/01-start.webp" data-light-src="./images/ccu_logs_comparison/01-start-light.webp" data-dark-width="1440" data-dark-height="900" data-light-width="1440" data-light-height="900" src="./images/ccu_logs_comparison/01-start.webp" width="1440" height="900" loading="lazy" alt="CCU Logs Comparison start screen with File A and File B upload areas">
+        </button>
+        <figcaption>Choose a baseline archive for File A and a target archive for File B.</figcaption>
+      </figure>
+    </section>
+    <section id="filters" aria-labelledby="filters-title">
+      <h2 id="filters-title">Filter and export</h2>
       <p>The upload panel collapses after both logs load. Use <strong>Expand Input</strong> to reopen it. Open <strong>Fields</strong> to search and select multiple configuration paths and object fields; choose <strong>All fields</strong> to clear the selection. Click outside the picker or press Escape to close it. Field selections remain active when switching sections. Select <strong>Export Excel</strong> to download the currently filtered comparison offline, including an export details sheet with file names, selected fields, filters and any warnings. The button shows progress and temporarily prevents duplicate downloads. Status and affected values retain the comparison colors: green for added, red for removed, amber for modified, and neutral for unchanged.</p>
       <p>Added values appear in green, removed values in red and modified values in amber. Click a status chip or summary card to filter that status; click it again to show all statuses. You can also use the section, field, status and search controls to narrow results. The field selector lists configuration paths and exposed-object fields from both logs. BACnet summary cards count distinct compared points and devices, with configuration-field counts shown separately. Renatus Entities counts distinct entities. A matched record is modified if any field changes, including added or removed fields; added and removed records are counted once. Other components count comparison rows. Summary counts cover the full component, independent of filters.</p>
       <p>Choose an analyzer component from the tabs to restrict the difference table and Excel export to that component. BACnet Config includes both configuration parameters and exposed objects. Components without comparison support show a notice.</p>
+    </section>
+    <section id="renatus-search" aria-labelledby="renatus-search-title">
+      <h2 id="renatus-search-title">Search Renatus entities</h2>
       <p>Renatus current values wrap within their column rather than widening it. Delta before/after values use matching font sizes. When priority arrays change, only actual priority-level changes are listed, without duplicate derived activePriority deltas.</p>
       <p>Renatus enum telemetry and priority values display as <code>indexNumber (enumValue)</code>, including deltas and Excel exports. Before and after values use their respective archive's enum labels; comparisons still use original values.</p>
       <p>Enum definition deltas show only added, removed or changed entries, with their index and label. Unchanged entries are hidden in the Delta / Differences column and its Excel export.</p>
@@ -60,15 +96,25 @@
       <p>Searching <code>roomRef</code> selects entities with a populated room reference. Reference presence can be combined with tags, for example <code>point and roomRef</code>.</p>
       <p>Search highlights matching markers and reference fields. When Tags is hidden, matching markers appear beside the entity name. Highlights update with search and pagination.</p>
       <p>A floating <strong>Top</strong> button appears when scrolling down and returns to the top of the page.</p>
+    </section>
+    <section id="views" aria-labelledby="views-title">
+      <h2 id="views-title">Comparison views</h2>
       <p>Choose <strong>Inline comparison</strong> to see decoded fields grouped in cards, including unchanged values, or <strong>Differences only</strong> for a comparison table. Both views use the active filters; changing the view resets the status filter. CCU System Info uses the analyzer's Network, Memory and Bundle Apps layouts when no filters are active, showing B values with compact A annotations. RX and TX are separate traffic directions. Hover over or focus a changed traffic size or memory metric to see its raw byte values. When filters are active these sections use a focused layout containing only matching comparison fields.</p>
+    </section>
+    <section id="bacnet" aria-labelledby="bacnet-title">
+      <h2 id="bacnet-title">BACnet comparison</h2>
       <p>BACnet Config uses the analyzer's device profile and parameter layout, followed by room and equipment tables with inline changes. Status filters select whole records by their overall status, while configuration filters use field status. Selecting object fields limits table and Excel columns to those fields, retaining point names and room/equipment identity for context. In differences-only mode, unchanged fields of modified records are omitted. The equipment selector narrows the hierarchy and its object export.</p>
       <p>Room, CCU and equipment headers show status counts for the currently displayed compared records, including device records as well as points. These counts update with the main filters; object counts continue to count points only.</p>
-      <p>BACnet Excel exports use one row per device or point with the same columns as the hierarchy. Modified cells show the current value followed by the previous value on a new line. The hierarchy's <strong>Export comparison</strong> exports objects only and honors its equipment selector; the main export includes a separate configuration sheet.</p>
+      <p>BACnet Excel exports use one row per device or point with the same columns as the hierarchy. Changed fields show <strong>baseline (A) → target (B)</strong> in the same cell; <strong>—</strong> represents a missing value for added or removed fields. Entirely added or removed records show their available values and status. The hierarchy's <strong>Export comparison</strong> exports objects only and honors its equipment selector; the main export includes a separate configuration sheet.</p>
       <p>Selecting <strong>Object: Room</strong> in Fields selects room-level records only, excluding equipment and points. Other field selections can be combined to include additional matching records.</p>
       <p>Configuration values are compared recursively by path; array order matters. BACnet devices and objects are matched by unique entity ID first, then by unambiguous exact room, equipment and point names. Room, equipment and point name changes appear as modified fields when IDs match. Duplicate or conflicting IDs and ambiguous fallback names are reported; if names are missing, unmatched object additions and removals are suppressed to avoid false changes.</p>
+    </section>
+    <section id="entities" aria-labelledby="entities-title">
+      <h2 id="entities-title">Entities and matching</h2>
       <p><strong>Renatus Entities &amp; Writable Arrays</strong> uses the analyzer directory, category metrics, All Entities, Points &amp; History, and 17-Level Writable Priority Arrays views. Search, category/classification filters, writable-column filters, sorting and pagination remain available. Tags and Unit columns are omitted to give a wider <strong>Delta / Differences</strong> column more space. Each changed field is displayed separately using its original key name, including nested paths, with current and previous values together. Priority-array changes are listed by level and the 17-level inspector remains available. Status counts and filters classify each entity once. Selected fields restrict columns and deltas while retaining identity and actions. Excel exports the selected subview and filtered records across all pages, including the Delta / Differences column.</p>
       <p>Renatus messages are matched by explicit source IDs when available; remaining messages, USB events and reboot cycles are matched by their decoded timestamps, not the analyzer's generated row numbers. Entities and alerts use unique source IDs; writable priority arrays are compared as whole values for their associated entities and inspected level by level. Raw serialized entity lines do not count as changes. Ambiguous IDs or timestamps are excluded, and unmatched records without identities suppress additions and removals. Other arrays are compared as whole values, so ordering matters. If a required source is missing or cannot be decoded, that section is not compared and a warning is shown. Some analyzer sections remain unsupported.</p>
     </section>
-  </main>
+    </main>
+  </div>
 </body>
 </html>

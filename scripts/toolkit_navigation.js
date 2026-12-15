@@ -1,14 +1,14 @@
 const tools = [
   ['haystack_domain_points_decoder.html', 'Points Decoder', '📍'],
   ['haystack_domain_models_comparison.html', 'Models Comparison', '📊'],
-  ['pcn_settings_decoder.html', 'PCN, CN &amp; MSS Decoder', '🔌'],
+  ['remote_ccu_logs_analyzer.html', 'CCU Logs Analyzer', '🧠'],
   ['recommended_versions.html', 'Recommended Versions', '🚀'],
-  ['remote_ccu_logs_analyzer.html', 'Remote CCU Logs Analyzer', '🧠'],
+  ['ccu_logs_comparison.html', 'CCU Logs Comparison', '🔀'],
+  ['pcn_settings_decoder.html', 'PCN, CN &amp; MSS Decoder', '🔌'],
   ['smartnode_regular_update_decoder.html', 'SmartNode Decoder', '🔄'],
   ['timezone_comparison.html', 'TZ Comparison', '🌐'],
   ['pi_loop_simulator.html', 'PI Loop Simulator', '🎛️'],
-  ['json_data_explorer.html', 'JSON Data Explorer', '🔎'],
-  ['ccu_logs_comparison.html', 'CCU Logs Comparison', '🔀']
+  ['json_data_explorer.html', 'JSON Data Explorer', '🔎']
 ];
 
 function buildNavigation(file, themeButton, guide = false) {

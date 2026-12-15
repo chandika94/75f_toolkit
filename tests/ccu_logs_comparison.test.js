@@ -1193,14 +1193,57 @@ test('BACnet Excel uses one row per record with inline changes and equipment sel
   const sheet = ctx.bacnetComparisonSheet(all, all);
   assert.equal(sheet.rows.length, 2);
   assert.equal(sheet.rows[0][2], 'modified');
-  assert.equal(sheet.rows[0][sheet.headers.indexOf('unit')], 'F\nC');
-  assert.equal(sheet.rows[0][sheet.headers.indexOf('maxVal')], '20\n10');
+  assert.equal(sheet.rows[0][sheet.headers.indexOf('unit')], 'C → F');
+  assert.equal(sheet.rows[0][sheet.headers.indexOf('maxVal')], '10 → 20');
   assert.equal(sheet.cellStyles[0][sheet.headers.indexOf('unit')], 'modified');
   assert.equal(ctx.bacnetComparisonSheet(all, all, '1').rows.length, 1);
   assert.equal(ctx.bacnetComparisonSheet(all, all, '1').rows[0][1], 'Other device');
   const filtered = ctx.bacnetComparisonSheet([fields[3]], all);
   assert.equal(filtered.rows.length, 1);
   assert.equal(filtered.rows[0][3], 'Point');
+});
+
+test('BACnet Excel identifies field additions, removals, renames and entire record changes', () => {
+  vm.runInContext('state.selectedFields.clear()', ctx);
+  const field = (record, name, a, b, status) => ({
+    section:'Objects',object:`record ${record}`,bacnetRecord:record,field:name,a,b,status
+  });
+  const rows = [
+    field(0,'Room','Old room','New room','modified'),
+    field(0,'Equipment','Old device','New device','modified'),
+    field(0,'Point','Old point','New point','modified'),
+    field(0,'bacnetId',0,1,'modified'),
+    field(0,'unit',undefined,'F','added'),
+    field(0,'maxVal',10,undefined,'removed'),
+    field(0,'minVal',0,0,'unchanged'),
+    field(1,'Object',undefined,'Present','added'),
+    field(1,'Room',undefined,'New room','added'),
+    field(1,'Equipment',undefined,'New device','added'),
+    field(1,'Point',undefined,'New point','added'),
+    field(1,'bacnetId',undefined,2,'added'),
+    field(2,'Object','Present',undefined,'removed'),
+    field(2,'Room','Old room',undefined,'removed'),
+    field(2,'Equipment','Old device',undefined,'removed'),
+    field(2,'Point','Old point',undefined,'removed'),
+    field(2,'bacnetId',3,undefined,'removed')
+  ];
+  const sheet = ctx.bacnetComparisonSheet(rows, rows);
+  const modified = sheet.rows.find(row => row[2] === 'modified');
+  assert.equal(modified[0], 'Old room → New room');
+  assert.equal(modified[1], 'Old device → New device');
+  assert.equal(modified[3], 'Old point → New point');
+  assert.equal(modified[sheet.headers.indexOf('bacnetId')], '0 → 1');
+  assert.equal(modified[sheet.headers.indexOf('unit')], '— → F');
+  assert.equal(modified[sheet.headers.indexOf('maxVal')], '10 → —');
+  assert.equal(modified[sheet.headers.indexOf('minVal')], '0');
+  const added = sheet.rows.find(row => row[2] === 'added');
+  const removed = sheet.rows.find(row => row[2] === 'removed');
+  assert.equal(added[3], 'New point');
+  assert.equal(added[sheet.headers.indexOf('bacnetId')], '2');
+  assert.equal(removed[3], 'Old point');
+  assert.equal(removed[sheet.headers.indexOf('bacnetId')], '3');
+  assert.equal(sheet.cellStyles[sheet.rows.indexOf(modified)][sheet.headers.indexOf('unit')], 'added');
+  assert.equal(sheet.cellStyles[sheet.rows.indexOf(modified)][sheet.headers.indexOf('maxVal')], 'removed');
 });
 
 test('BACnet field picker excludes unrelated component keys and clears their selections', () => {
@@ -1558,6 +1601,18 @@ test('Excel export preserves status and affected-value colors and current filter
   assert.match(filtered, /<c r="D3" s="5"/);
   assert.doesNotMatch(filtered, /<row r="4"/);
   assert.match(files.get('xl/worksheets/sheet2.xml'), /Object: added\nObject: modified/);
+  vm.runInContext(`state.component = 'BACnet_Config';
+    state.selectedFields = new Set([JSON.stringify(['Objects','bacnetId'])]);
+    state.rows = [
+      {section:'Objects',object:'point',bacnetRecord:0,field:'Room',status:'unchanged',a:'Room',b:'Room'},
+      {section:'Objects',object:'point',bacnetRecord:0,field:'Equipment',status:'unchanged',a:'Device',b:'Device'},
+      {section:'Objects',object:'point',bacnetRecord:0,field:'Point',status:'unchanged',a:'Point',b:'Point'},
+      {section:'Objects',object:'point',bacnetRecord:0,field:'bacnetId',status:'modified',a:101526,b:101527}
+    ];`, real);
+  await real.exportComparisonExcel();
+  files = await unzip(downloaded);
+  assert.match(files.get('xl/worksheets/sheet1.xml'), /<c r="E2" s="5"[^>]*>[\s\S]*?101526 → 101527<\/t>/);
+  assert.match(files.get('xl/worksheets/sheet2.xml'), /Baseline \(A\) → Target \(B\)/);
 });
 
 test('highlight legend identifies each status with matching visual styling', () => {

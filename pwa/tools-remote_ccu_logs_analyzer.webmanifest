@@ -1,7 +1,7 @@
 {
   "id": "../tools/remote_ccu_logs_analyzer.html",
-  "name": "75F Toolkit - Remote CCU Logs Analyzer",
-  "short_name": "Remote CCU Logs Analyzer",
+  "name": "75F Toolkit - CCU Logs Analyzer",
+  "short_name": "CCU Logs Analyzer",
   "start_url": "../tools/remote_ccu_logs_analyzer.html",
   "scope": "../",
   "display": "standalone",

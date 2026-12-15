@@ -11,6 +11,16 @@ const theme = '<button type="button" class="suite-theme-btn" id="test-theme">The
 const hrefs = html => [...html.matchAll(/href="\.\/([^"]+)" class="suite-nav-link/g)]
   .map(match => match[1]);
 
+test('tool navigation follows the requested screen order', () => {
+  assert.deepEqual(tools.map(([file]) => file), [
+    'haystack_domain_points_decoder.html', 'haystack_domain_models_comparison.html',
+    'remote_ccu_logs_analyzer.html', 'recommended_versions.html', 'ccu_logs_comparison.html',
+    'pcn_settings_decoder.html', 'smartnode_regular_update_decoder.html', 'timezone_comparison.html',
+    'pi_loop_simulator.html', 'json_data_explorer.html'
+  ]);
+  assert.equal(tools[2][1], 'CCU Logs Analyzer');
+});
+
 test('tools and guides pin four screens and place the selected extra screen after the overflow and next indicator', () => {
   for (const guide of [false, true]) {
     for (const file of [...tools.map(([name]) => name), ...(guide ? ['index.html'] : [])]) {

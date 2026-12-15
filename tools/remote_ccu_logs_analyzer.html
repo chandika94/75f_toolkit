@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>75F Toolkit - Remote CCU Logs Analyzer</title>
+  <title>75F Toolkit - CCU Logs Analyzer</title>
   <style>
 :root {
   --bg-primary: #0b1120;
@@ -1759,20 +1759,19 @@ body.light-theme .stack-trace-box {
     <div class="suite-nav-screens">
       <a href="./haystack_domain_points_decoder.html" class="suite-nav-link"><span aria-hidden="true">📍</span> Points Decoder</a>
       <a href="./haystack_domain_models_comparison.html" class="suite-nav-link"><span aria-hidden="true">📊</span> Models Comparison</a>
-      <a href="./pcn_settings_decoder.html" class="suite-nav-link"><span aria-hidden="true">🔌</span> PCN, CN &amp; MSS Decoder</a>
+      <a href="./remote_ccu_logs_analyzer.html" class="suite-nav-link active" aria-current="page"><span aria-hidden="true">🧠</span> CCU Logs Analyzer</a>
       <a href="./recommended_versions.html" class="suite-nav-link"><span aria-hidden="true">🚀</span> Recommended Versions</a>
       <details class="suite-nav-more">
         <summary aria-label="More tools" aria-expanded="false" title="More tools">•••</summary>
         <div class="suite-nav-menu">
-          <a href="./remote_ccu_logs_analyzer.html" class="suite-nav-link active" aria-current="page"><span aria-hidden="true">🧠</span> Remote CCU Logs Analyzer</a>
+          <a href="./ccu_logs_comparison.html" class="suite-nav-link"><span aria-hidden="true">🔀</span> CCU Logs Comparison</a>
+          <a href="./pcn_settings_decoder.html" class="suite-nav-link"><span aria-hidden="true">🔌</span> PCN, CN &amp; MSS Decoder</a>
           <a href="./smartnode_regular_update_decoder.html" class="suite-nav-link"><span aria-hidden="true">🔄</span> SmartNode Decoder</a>
           <a href="./timezone_comparison.html" class="suite-nav-link"><span aria-hidden="true">🌐</span> TZ Comparison</a>
           <a href="./pi_loop_simulator.html" class="suite-nav-link"><span aria-hidden="true">🎛️</span> PI Loop Simulator</a>
           <a href="./json_data_explorer.html" class="suite-nav-link"><span aria-hidden="true">🔎</span> JSON Data Explorer</a>
-          <a href="./ccu_logs_comparison.html" class="suite-nav-link"><span aria-hidden="true">🔀</span> CCU Logs Comparison</a>
         </div>
       </details>
-      <span class="suite-nav-current"><span class="suite-nav-next" aria-hidden="true">▶️</span><a href="./remote_ccu_logs_analyzer.html" class="suite-nav-link active" aria-current="page"><span aria-hidden="true">🧠</span> Remote CCU Logs Analyzer</a></span>
     </div>
     <div class="suite-nav-actions">
       <a href="../guides/remote_ccu_logs_analyzer.html" class="suite-guide-link" target="_blank" rel="noopener" title="Open the user guide in a new tab"><span aria-hidden="true">📘</span> User Guide</a>
@@ -1788,7 +1787,7 @@ body.light-theme .stack-trace-box {
       <div class="brand-logo">75F</div>
       <div class="brand-text">
         <h1>
-          Remote CCU Logs Analyzer
+          CCU Logs Analyzer
           <span class="version-tag">Renatus Prefs v2.0</span>
         </h1>
         <p>Enterprise Decoder for SharedPreferences, Alerts, ANR Watchdogs, Crash Dumps & Reboot Cycles</p>
@@ -14025,11 +14024,15 @@ function renderSectionTabBar(sections) {
       badgeText = `${sec.otaLogs.reduce((count,log) => count + (log.progress.sensorInfo?.length || 0),0)} sensors`;
     } else if (key === 'otaCache' || key === 'seqCache') {
       const devType = sec.entries['DEVICE_TYPE'];
+      const attempts = key === 'otaCache' && Object.keys(sec.entries).length === 0
+        ? getOtaSummaryAttempts(sec.otaLogs, 'firmware').length : 0;
       if (devType !== undefined && devType !== -1) {
         const d = getOtaDeviceInfo(devType);
         badgeText = d ? d.deviceName : `Type ${devType}`;
       } else if (devType === -1) {
         badgeText = 'Idle (-1)';
+      } else if (attempts) {
+        badgeText = `${attempts} ${attempts === 1 ? 'attempt' : 'attempts'}`;
       } else {
         const count = Object.keys(sec.entries).length;
         badgeText = `${count} ${cfg.badgeType || 'items'}`;
@@ -15265,12 +15268,11 @@ function exportAlertsJson() {
 
 function renderCrashPane(paneEl, secData) {
   const p = secData.parsed;
+  window._currentCrashSection = secData;
   if (!p) {
     paneEl.innerHTML = `<div class="card card-body">No crash data available.</div>`;
     return;
   }
-  window._currentCrashes = p.crashes;
-
   paneEl.innerHTML = `
     <!-- Crash Incident Banner -->
     <div class="notice-banner danger" style="flex-wrap: wrap;">
@@ -15285,6 +15287,11 @@ function renderCrashPane(paneEl, secData) {
         </div>
         <div style="font-size: 13px;">${escapeHtml(p.crashMessage)}</div>
       </div>
+      ${p.crashes.length > 0 ? `
+        <button class="btn btn-outline btn-sm" onclick="copyAllCrashTraces()">
+          <span>📋</span> Copy All Traces
+        </button>
+      ` : ''}
     </div>
 
     <!-- Crash Slots Container -->
@@ -15324,11 +15331,11 @@ function renderCrashPane(paneEl, secData) {
 
 function renderAnrPane(paneEl, secData) {
   const p = secData.parsed;
+  window._currentAnrSecData = secData;
   if (!p || p.threads.length === 0) {
     paneEl.innerHTML = `<div class="card card-body" style="text-align: center; color: var(--text-muted); padding: 40px;">No ANR trace dump available in this section.</div>`;
     return;
   }
-  window._currentAnrSecData = secData;
   window._currentAnrTraces = secData.entries?.traces || secData.rawText || '';
 
   const anrTime = p.time || secData.entries?.time || '';
@@ -15346,6 +15353,9 @@ function renderAnrPane(paneEl, secData) {
         <div style="font-size: 13px; font-family: var(--font-mono);">${escapeHtml(p.watchdogMsg || 'Thread freeze detected > 10,000 ms')}</div>
       </div>
       <div>
+        <button class="btn btn-outline btn-sm" onclick="copyAnrDetails()">
+          <span>📋</span> Copy ANR Details
+        </button>
         <button class="btn btn-outline btn-sm" onclick="copyRawAnr()">
           <span>📋</span> Copy Raw ANR
         </button>
@@ -16690,10 +16700,16 @@ function setOtaAttemptExpanded(button, expanded) {
   attempt.querySelectorAll('details').forEach(section => { section.open = expanded; });
 }
 
+function getOtaSummaryAttempts(logs, kind) {
+  return (logs || []).flatMap((log, logIndex) => (log.progress.sessions || [log.progress])
+    .map((session, index) => ({session, source: log.name, attempt: index + 1, logIndex})))
+    .filter(({session}) => (session.kind || 'firmware') === kind);
+}
+
 function renderOtaLogProgress(logs, kind = 'firmware') {
   if (!logs?.length) return `<div class="card card-body" style="margin-bottom: 20px;">OTA progress unavailable: no OTA log file loaded.</div>`;
   const summaryId = kind === 'sequence' ? 'otaSequenceSummary' : 'otaSummary';
-  const attempts = logs.flatMap((log,logIndex) => (log.progress.sessions || [log.progress]).map((session,index) => ({session,source:log.name,attempt:index + 1,logIndex}))).filter(({session}) => (session.kind || 'firmware') === kind);
+  const attempts = getOtaSummaryAttempts(logs, kind);
   if (!attempts.length) return '';
   const count = attempts.length;
   const devices = new Set(attempts.map(({session}) => session.address).filter(Boolean));
@@ -17692,6 +17708,41 @@ function fallbackCopy(text, label) {
 }
 
 // Dedicated High-Volume Trace Copy Handlers
+function copyAnrDetails() {
+  const section = window._currentAnrSecData || currentParsedDoc?.sections['ccu_anr_traces'];
+  const p = section?.parsed;
+  if (!p || !p.threads?.length) {
+    showToast('No ANR details available to copy', 'warning');
+    return;
+  }
+
+  const source = section.sourceFile || section.sourceSection || section.name || 'ccu_anr_traces';
+  const sectionName = section.sourceSection || section.name || 'ccu_anr_traces';
+  const lines = ['ANR Watchdogs', `Source: ${source}`];
+  if (section.sourceFile) lines.push(`Section: ${sectionName}`);
+  if (section.sourceSection && section.sourceSection !== section.name) {
+    lines.push(`Item: ${section.name || 'ccu_anr_traces'}`);
+  }
+  lines.push('', `Application Not Responding (ANR) Watchdog: ${p.reported ? 'Reported to Backend' : 'Unreported'}`);
+  const anrTime = p.time || section.entries?.time || '';
+  if (anrTime) lines.push(`Time: ${anrTime}`);
+  lines.push(p.watchdogMsg || 'Thread freeze detected > 10,000 ms');
+  if (p.mainThread) {
+    const main = p.mainThread;
+    lines.push('', `Culprit Main UI Thread: ${main.name}`, `State: ${main.state}`,
+      `Top Call Site: ${main.topFrame || 'N/A'}`, main.stack || 'No stack lines');
+  }
+  if (p.blockedThreads?.length) {
+    lines.push('', `Deadlock / Blocked Threads Detected: ${p.blockedThreads.map(t => t.name).join(', ')}`);
+  }
+  lines.push('', `Thread Dump Explorer (${p.totalThreads} Total Threads)`);
+  p.threads.forEach((thread, idx) => {
+    lines.push('', `#${idx + 1} ${thread.name} - ${thread.state} - ${thread.stackLines.length} frames`,
+      thread.header, thread.stack || 'No stack frames');
+  });
+  copyText(lines.join('\n'), 'ANR Details');
+}
+
 function copyRawAnr() {
   const secData = window._currentAnrSecData || currentParsedDoc?.sections['ccu_anr_traces'];
   const entries = secData?.entries || {};
@@ -17753,13 +17804,45 @@ function copyThreadStack(idx) {
   }
 }
 
-function copyCrashTrace(idx) {
-  const crashes = window._currentCrashes || currentParsedDoc?.sections['crash_preference']?.parsed?.crashes;
-  if (crashes && crashes[idx] && crashes[idx].fullTrace) {
-    copyText(crashes[idx].fullTrace, `Crash #${idx + 1} Trace`);
-  } else {
-    showToast('No crash trace available to copy', 'warning');
+function formatCrashDetails(section, indices) {
+  const p = section.parsed;
+  const source = section.sourceFile || section.sourceSection || section.name || 'crash_preference';
+  const sectionName = section.sourceSection || section.name || 'crash_preference';
+  const lines = ['Crash Dumps', `Source: ${source}`];
+  if (section.sourceFile) lines.push(`Section: ${sectionName}`);
+  if (section.sourceSection && section.sourceSection !== section.name) {
+    lines.push(`Item: ${section.name || 'crash_preference'}`);
   }
+  lines.push('', `App Restart Cause: ${p.appRestartCause}`);
+  if (p.crashTimestamps && p.crashTimestamps.length > 0) {
+    lines.push(`Last Crash: ${formatDateFriendly(p.crashTimestamps[0])}`);
+  }
+  lines.push(p.crashMessage);
+  indices.forEach(idx => {
+    const crash = p.crashes[idx];
+    lines.push('', `${crash.slot.toUpperCase()} - Crash Incident #${idx + 1}`,
+      crash.header, `Root Cause: ${crash.rootCause}`, 'Call Stack:', crash.stack || crash.fullTrace);
+  });
+  return lines.join('\n');
+}
+
+function copyCrashTrace(idx) {
+  const section = window._currentCrashSection || currentParsedDoc?.sections['crash_preference'];
+  if (!section?.parsed?.crashes?.[idx]) {
+    showToast('No crash trace available to copy', 'warning');
+    return;
+  }
+  copyText(formatCrashDetails(section, [idx]), `Crash #${idx + 1} Trace`);
+}
+
+function copyAllCrashTraces() {
+  const section = window._currentCrashSection || currentParsedDoc?.sections['crash_preference'];
+  const crashes = section?.parsed?.crashes;
+  if (!crashes?.length) {
+    showToast('No crash traces available to copy', 'warning');
+    return;
+  }
+  copyText(formatCrashDetails(section, crashes.map((_, idx) => idx)), 'All Crash Traces');
 }
 
 // Export All Sections as JSON
@@ -18404,8 +18487,16 @@ window.addEventListener('DOMContentLoaded', setupEventListeners);
 <script>
 (() => {
   const button = document.getElementById('pageScrollTop');
-  const update = () => { button.hidden = window.scrollY < 300; };
+  const update = () => {
+    const bacnetButton = document.querySelector('.bacnet-scroll-top button');
+    const rect = bacnetButton?.getBoundingClientRect();
+    const bacnetVisible = bacnetButton?.getClientRects().length > 0 &&
+      rect.bottom > 0 && rect.top < window.innerHeight && rect.right > 0 && rect.left < window.innerWidth;
+    button.hidden = window.scrollY < 300 || bacnetVisible;
+  };
   window.addEventListener('scroll', update, {passive:true});
+  window.addEventListener('resize', update);
+  document.addEventListener('click', update);
   button.addEventListener('click', () => window.scrollTo({top:0,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'}));
   update();
 })();
@@ -18691,6 +18782,31 @@ function initializeToolkitUpdates(history, orderedToolTitles) {
   render();
 }
 initializeToolkitUpdates([
+  {
+    "id": "ccu-traces-bacnet-export-guide-navigation-20261215",
+    "timestamp": "2026-12-15T14:26:23-06:00",
+    "title": "CCU trace copying, clearer BACnet exports and guide navigation",
+    "files": [
+      "remote_ccu_logs_analyzer.html",
+      "ccu_logs_comparison.html",
+      "haystack_domain_models_comparison.html",
+      "haystack_domain_points_decoder.html",
+      "json_data_explorer.html",
+      "pcn_settings_decoder.html",
+      "pi_loop_simulator.html",
+      "recommended_versions.html",
+      "smartnode_regular_update_decoder.html",
+      "timezone_comparison.html"
+    ],
+    "changes": [
+      "Copy an individual crash with its source, restart context, incident, root cause and displayed call stack, or use Copy All Traces to include every crash in one clipboard action.",
+      "Copy ANR watchdog details, including the culprit, blocked-thread warning and all thread stacks regardless of explorer filters; keep the existing raw ANR copy available.",
+      "Show firmware attempt counts on the OTA Cache tab when no cache keys exist but an OTA summary is available. Avoid overlapping page and BACnet panel Top buttons.",
+      "Make BACnet comparison Excel exports easier to read with one row per point and baseline → target values in changed cells. Mark missing values for added or removed fields and preserve record statuses, filters and equipment selection.",
+      "Rename Remote CCU Logs Analyzer to CCU Logs Analyzer and reorder navigation consistently across all tools and guides, with updated app titles and offline assets.",
+      "Rework the CCU Logs Comparison guide with the standard sidebar and a screenshot. Organize the JSON Data Explorer guide into task-focused sections with zoomable light and dark screenshots for loading, table and document views."
+    ]
+  },
   {
     "id": "toolkit-search-sensor-graphs-artifact-comparison-20261215",
     "timestamp": "2026-12-15T17:59:18+05:30",
@@ -19068,7 +19184,7 @@ initializeToolkitUpdates([
       "ccu_logs_comparison.html"
     ],
     "changes": [
-      "Compare two remote CCU ZIP archives locally using the embedded Remote CCU Logs Analyzer parser. A is the baseline and B the target, with color-coded added, removed, modified and unchanged records.",
+      "Compare two remote CCU ZIP archives locally using the embedded CCU Logs Analyzer parser. A is the baseline and B the target, with color-coded added, removed, modified and unchanged records.",
       "Comparison coverage includes 14 of the analyzer's 25 component screens: CCU System Info, CCU Preferences, USB Events, Renatus Messages, Renatus Entities & Writable Arrays, BACnet Config, Reboot Cycles, Predefined Alerts, Dev Settings, CCU Sequences, System Settings, Backfill Cache, Sanity Report and HyperStat Fan Mode. This is comparison coverage, not full UI or feature parity.",
       "BACnet Config, Renatus Entities and CCU System Info reuse analyzer layouts for inline inspection with before/after highlights. System Info includes tablet, network, memory, bundle apps and grouped properties; filtered network, memory and app views use focused comparison layouts.",
       "Match BACnet objects by room, equipment and point names; match entities and alerts by unique source IDs, and message, USB and reboot histories by source IDs or decoded timestamps. Inspect writable priority arrays level by level and keep ambiguous identities, missing sources and unsupported components explicit.",
@@ -19345,16 +19461,20 @@ initializeToolkitUpdates([
     "75F Toolkit - Haystack Domain Models Comparison"
   ],
   [
-    "pcn_settings_decoder.html",
-    "75F Toolkit - PCN, CN &amp; MSS Decoder"
+    "remote_ccu_logs_analyzer.html",
+    "75F Toolkit - CCU Logs Analyzer"
   ],
   [
     "recommended_versions.html",
     "75F Toolkit - Recommended Versions &amp; Artifact Explorer"
   ],
   [
-    "remote_ccu_logs_analyzer.html",
-    "75F Toolkit - Remote CCU Logs Analyzer"
+    "ccu_logs_comparison.html",
+    "75F Toolkit - CCU Logs Comparison"
+  ],
+  [
+    "pcn_settings_decoder.html",
+    "75F Toolkit - PCN, CN &amp; MSS Decoder"
   ],
   [
     "smartnode_regular_update_decoder.html",
@@ -19371,10 +19491,6 @@ initializeToolkitUpdates([
   [
     "json_data_explorer.html",
     "75F Toolkit - JSON Data Explorer"
-  ],
-  [
-    "ccu_logs_comparison.html",
-    "75F Toolkit - CCU Logs Comparison"
   ]
 ]);
 })();
