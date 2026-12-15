@@ -25,6 +25,174 @@ for (const name of ['finalizeValue', 'formatBytes', 'formatDurationMs', 'formatE
 }
 
 const scanStart = script.indexOf('async function scanOtaLogStream(');
+for (const name of ['getOtaSensorInfoChartHistory','renderSensorTimeline','formatSensorConnection','getOtaChartHistory','otaChartSampleDescription','getMessagesTimezone','formatMessageSiteTime','messagesInSiteTimezone','formatMessageLatency','getMessagesTimezoneSource','renderMessagesSiteContext','openMessagesSiteRaw','setMessagePayloadWrap','normalizeMessageStatus','parseMessagesData','formatEpochOrDate']) {
+  const start = script.indexOf(`function ${name}(`);
+  vm.runInContext(script.slice(start,script.indexOf('\n}',start)+2),ctx);
+}
+
+test('Kotlin Message records retain nested ids without becoming standalone JSON messages', () => {
+  const record = 'Message(messageId=1796997370935-0, command=removeEntity, id=null, ids=[{"val":"cb9cda8e-2142-44dd-a82e-90e758c0e028"}], value=null, who=null, level=null, remoteCmdType=null, remoteCmdLevel=null, version=null, timeToken=1796997370935, receivedTime=1796997370299, handledTime=1796997370356, handlingStatus=true, retryCount=0, error=, autoCXStopTime=, autoCXState=0, loglevel=, sequenceId=null, target_id=d3a0f5b3-155b-4d2d-ace2-6883bd07241b, target_scope=CCU, bundle_id=null, duration=null, appliedData=null, targetDevice1=null, targetDevice2=null, deviceVersion1=null, deviceVersion2=null)';
+  const parsed = ctx.parseMessagesData(record);
+  assert.equal(parsed.totalMessages,1);
+  const message = parsed.messages[0];
+  assert.equal(message.timeToken,'1796997370935');
+  assert.equal(message.receivedTime,'1796997370299');
+  assert.equal(message.handledTime,'1796997370356');
+  assert.equal(message.latencyMs,57);
+  assert.equal(message.payload,record);
+  assert.equal(message.raw,record);
+  assert.equal(message.rawObj,undefined);
+  const json = ctx.parseMessagesData('{"timeToken":1796997370935,"receivedTime":1796997370299,"handledTime":1796997370356,"ids":[{"val":"entity-id"}]}');
+  assert.equal(json.messages[0].timeToken,1796997370935);
+  assert.equal(json.messages[0].rawObj.ids[0].val,'entity-id');
+});
+
+test('message status counters normalize booleans and status aliases across text and JSON', () => {
+  const records = [
+    {handlingStatus:true}, {handlingStatus:false}, {handlingStatus:false,error:'Delivery failed'},
+    {handlingStatus:'SUCCESS'}, {handlingStatus:'QUEUED'}, {handlingStatus:'TIMEOUT'}
+  ];
+  const inputs = [
+    records, JSON.stringify(records),
+    records.map((record,index) => `Message(timeToken=1796997370935, handlingStatus=${record.handlingStatus}, error=${record.error || ''}, retryCount=${index})`).join('\n')
+  ];
+  for (const input of inputs) {
+    const parsed=ctx.parseMessagesData(input);
+    assert.equal(parsed.summary.handledCount,2);
+    assert.equal(parsed.summary.pendingCount,2);
+    assert.equal(parsed.summary.failedCount,2);
+    assert.deepEqual(Array.from(parsed.messages,message=>message.handlingStatus),['HANDLED','PENDING','FAILED','HANDLED','PENDING','FAILED']);
+  }
+});
+
+test('message handling durations use units at exact thresholds', () => {
+  for (const [milliseconds,expected] of [
+    [0,'0 ms'],[999,'999 ms'],[1000,'1 s'],[1250,'1.25 s'],[59999,'59.999 s'],
+    [60000,'1m 0s'],[1062195,'17m 42s'],[3599999,'59m 59s'],
+    [3600000,'1h 0m 0s'],[86399999,'23h 59m 59s'],[86400000,'1d 0h 0m 0s']
+  ]) assert.equal(ctx.formatMessageLatency(milliseconds),expected);
+  assert.equal(ctx.formatMessageLatency(-1),'N/A');
+});
+
+test('message payload wrapping defaults on and persists independently from logcat wrapping', () => {
+  const previousDocument=ctx.document,previousStorage=ctx.localStorage;
+  const saved=new Map();
+  const elements={
+    detailsModal:{classList:{add(){}}},modalTitle:{},copyModalBtn:{},
+    modalBody:{querySelector(selector){return this.innerHTML.includes(selector.slice(1)) ? {} : null;}},
+    messageWrapControl:{},messageWrapCheckbox:{},messagePayloadText:{style:{}},otaRawWrapControl:{}
+  };
+  ctx.document={getElementById:id=>elements[id]};
+  ctx.localStorage={getItem:key=>saved.get(key),setItem:(key,value)=>saved.set(key,value)};
+  try {
+    ctx.openModal('Message','<pre id="messagePayloadText">raw</pre>','raw');
+    assert.equal(elements.messageWrapControl.hidden,false);
+    assert.equal(elements.messageWrapCheckbox.checked,true);
+    assert.equal(elements.messagePayloadText.style.whiteSpace,'pre-wrap');
+    ctx.setMessagePayloadWrap(false);
+    assert.equal(saved.get('75f_ccu_message_payload_wrap'),'false');
+    assert.equal(saved.has('75f_ccu_logcat_wrap'),false);
+    ctx.openModal('Message','<pre id="messagePayloadText">raw</pre>','raw');
+    assert.equal(elements.messageWrapCheckbox.checked,false);
+    assert.equal(elements.messagePayloadText.style.whiteSpace,'pre');
+    ctx.setMessagePayloadWrap(true);
+    ctx.openModal('Message','<pre id="messagePayloadText">raw</pre>','raw');
+    assert.equal(elements.messageWrapCheckbox.checked,true);
+    ctx.openModal('Other','<pre>other</pre>');
+    assert.equal(elements.messageWrapControl.hidden,true);
+  } finally {ctx.document=previousDocument;ctx.localStorage=previousStorage;}
+});
+
+test('message timezone provenance identifies the entity file and site', () => {
+  const previous=ctx.currentParsedDoc;
+  try {
+    ctx.currentParsedDoc={sections:{Renatus_Entity:{sourceFile:'Renatus_Entity_Writable_20261215.txt',parsed:{entities:[{category:'site',dis:'Test Site',id:'@site-1',tz:'Kolkata',raw:{geoCity:'Hyderabad',geoCountry:'India'}}]}}}};
+    const source=ctx.getMessagesTimezoneSource();
+    assert.equal(source.source,'Renatus_Entity_Writable_20261215.txt');
+    assert.equal(source.siteNames[0],'Test Site');
+    assert.equal(source.valid,true);
+    assert.equal(source.siteDetails[0].name,'Test Site');
+    assert.equal(source.siteDetails[0].id,'@site-1');
+    assert.equal(source.siteDetails[0].location,'Hyderabad, India');
+    assert.equal(source.siteDetails[0].timezone,ctx.resolveIanaTimezone('Kolkata'));
+  } finally {ctx.currentParsedDoc=previous;}
+});
+
+test('message timezone icon inspects original site data without redundant banner fields', () => {
+  const previous=ctx.currentParsedDoc, previousModal=ctx.openModal;
+  const raw='HayStackEntity(id=@site-1, dis=Test <Site>, tz=Kolkata, organization=75F, geoCountry=India, geoCity=Hyderabad)';
+  let modal;
+  try {
+    ctx.currentParsedDoc={sections:{Renatus_Entity:{sourceFile:'Renatus_Entity_Writable_test.txt',parsed:{entities:[
+      {category:'equipment',id:'@equip-1'},
+      {category:'site',id:'@site-1',dis:'Test <Site>',tz:'Kolkata',rawLine:raw}
+    ]}}}};
+    const markup=ctx.renderMessagesSiteContext();
+    assert.match(markup,/Test &lt;Site&gt;/);
+    assert.match(markup,/Timezone: <strong>[^<]+<\/strong> <button[^>]+onclick="openMessagesSiteRaw\(0\)"/);
+    assert.doesNotMatch(markup,/Site ID:|Location:|Timestamp timezone:|Timezone field:/);
+    assert.match(markup,/color:var\(--accent-teal\);">Renatus_Entity_Writable_test.txt/);
+    ctx.openModal=(...args)=>{modal=args;};
+    ctx.openMessagesSiteRaw(0);
+    assert.equal(modal[0],'Raw site details');
+    assert.equal(modal[2],raw);
+    assert.match(modal[1],/Test &lt;Site&gt;/);
+    assert.match(modal[1],/Renatus_Entity_Writable_test.txt/);
+    for (const key of ['tz','dis','organization','geoCountry']) assert.match(modal[1],new RegExp(`>${key}</mark>`));
+    assert.doesNotMatch(modal[1],/>geoCity<\/mark>/);
+    delete ctx.currentParsedDoc.sections.Renatus_Entity.parsed.entities[1].rawLine;
+    ctx.currentParsedDoc.sections.Renatus_Entity.parsed.entities[1].raw={tz:'Kolkata',dis:'Site <name>',organization:'75F',geoCountry:'India',description:'tz'};
+    ctx.openMessagesSiteRaw(0);
+    assert.equal((modal[1].match(/<mark /g)||[]).length,4);
+    assert.equal(modal[2],JSON.stringify(ctx.currentParsedDoc.sections.Renatus_Entity.parsed.entities[1].raw,null,2));
+    const haystack='HayStackEntity(Id=site-1, allEntries={@site-1={tz:"Kuala_Lumpur" site geoCity:"Singapore" organization:"SP Kallang HQ" dis:"SP Kallang HQ" geoCountry:"Singapore" description:"dis: not a key organization: neither" }})';
+    ctx.currentParsedDoc.sections.Renatus_Entity.parsed.entities[1].rawLine=haystack;
+    ctx.openMessagesSiteRaw(0);
+    for (const key of ['tz','dis','organization','geoCountry']) assert.match(modal[1],new RegExp(`>${key}</mark>`));
+    assert.equal((modal[1].match(/<mark /g)||[]).length,4);
+    assert.equal(modal[2],haystack);
+    assert.match(modal[1],/\ngeoCity:/);
+    assert.match(modal[1],/&quot;Kuala_Lumpur&quot; \nsite \ngeoCity:/);
+    for (const key of ['tz','dis','organization','geoCountry']) assert.match(modal[1],new RegExp(`\\n<mark[^>]*>${key}</mark>`));
+    assert.match(modal[1],/description:&quot;dis: not a key organization: neither&quot;/);
+  } finally {ctx.currentParsedDoc=previous;ctx.openModal=previousModal;}
+});
+
+test('message epochs use the site entity timezone with millisecond precision without mutating source', () => {
+  const previous = ctx.currentParsedDoc;
+  const epoch = Date.parse('2026-12-15T00:00:00.123Z');
+  const original = {timeToken:epoch,receivedTime:String(epoch+1000),handledTime:epoch+2000,raw:'original'};
+  try {
+    ctx.currentParsedDoc = {sections:{Renatus_Entity:{parsed:{entities:[{category:'site',tz:'Kolkata'}]}}}};
+    const formatted = ctx.messagesInSiteTimezone([original])[0];
+    assert.equal(formatted.timeTokenFormatted,'2026-12-15 05:30:00.123');
+    assert.equal(formatted.receivedTimeFormatted,'2026-12-15 05:30:01.123');
+    assert.equal(formatted.handledTimeFormatted,'2026-12-15 05:30:02.123');
+    assert.equal(formatted.timeToken,epoch);
+    assert.equal(formatted.raw,'original');
+    assert.equal(original.timeTokenFormatted,undefined);
+    ctx.currentParsedDoc.sections.Renatus_Entity.parsed.entities[0] = {category:'site',raw:{tz:'America/New_York'}};
+    assert.equal(ctx.formatMessageSiteTime(epoch,ctx.getMessagesTimezone()),'2026-12-14 19:00:00.123');
+    assert.equal(ctx.formatMessageSiteTime(Date.parse('2026-07-15T00:00:00Z'),ctx.getMessagesTimezone()),'2026-07-14 20:00:00.000');
+    assert.equal(ctx.formatMessageSiteTime('1797292800','Asia/Kolkata'),'2026-12-15 05:30:00.000');
+    assert.equal(ctx.formatMessageSiteTime(String(epoch*1000),'Asia/Kolkata'),'2026-12-15 05:30:00.123');
+    assert.equal(ctx.formatMessageSiteTime('N/A','UTC'),'N/A');
+    assert.equal(ctx.formatMessageSiteTime('recorded text','UTC'),'recorded text');
+  } finally {ctx.currentParsedDoc=previous;}
+});
+
+test('message timezone falls back to UTC for absent, invalid or ambiguous sites', () => {
+  const previous = ctx.currentParsedDoc;
+  try {
+    for (const entities of [[],[{category:'site',tz:'invalid'}],[{category:'site',tz:'Asia/Kolkata'},{category:'site',tz:'Asia/Singapore'}]]) {
+      ctx.currentParsedDoc = {sections:{Renatus_Entity:{parsed:{entities}}}};
+      assert.equal(ctx.getMessagesTimezone(),'UTC');
+      assert.equal(ctx.messagesInSiteTimezone([{timeToken:Date.parse('2026-12-15T00:00:00Z')}])[0].timeTokenFormatted,'2026-12-15 00:00:00.000');
+    }
+    assert.equal(ctx.messagesInSiteTimezone([{timeToken:'N/A',timeTokenFormatted:'2026-12-15 10:00:00'}])[0].timeTokenFormatted,'2026-12-15 10:00:00');
+  } finally {ctx.currentParsedDoc=previous;}
+});
+
 vm.runInContext(script.slice(scanStart, script.indexOf('\n}', scanStart) + 2), ctx);
 const rawStart = script.indexOf('function openOtaAlertRaw(');
 vm.runInContext(script.slice(rawStart, script.indexOf('\n}', rawStart) + 2), ctx);
@@ -315,12 +483,70 @@ test('Sensor Info is linked to ordinary host OTA and target sensor OTA without i
   assert.equal(parsed.sessions.length,2);
   assert.ok(parsed.sessions.every(session => session.outcome === 'Not recorded'));
   const markup = ctx.renderOtaLogProgress([{name:'mixed.log',progress:parsed}]);
-  assert.equal((markup.match(/Related Sensor Info/g) || []).length,2);
+  assert.equal((markup.match(/Related Sensor Info/g) || []).length,1);
   const second = markup.slice(markup.indexOf('id="otaAttempt-0-1"'));
-  assert.match(second,/MySense \(16\)/);
+  assert.match(second,/MySense/);
   assert.doesNotMatch(second,/VeroSense \(20\)/);
   assert.match(second,/2.3/);
   assert.match(second,/Independent reports across the source log/);
+});
+
+test('sensor OTA combines packet history and source-wide connection changes with exact raw links', () => {
+  const parsed=ctx.parseOtaLogProgress([
+    ...sensorInfoLines(0,7906,{address:'0b',type:'20',connection:'1',serial:'sensor-original'}),
+    otaMeta(1,20,7906),
+    sensorHeader(2,7906,'SENSOR_OTA_IN_PROGRESS'),
+    sensorRow(2,'VEROSENSE','0B','SERVER_UPDATE_IN_PROGRESS',{packet:12}),
+    ...sensorInfoLines(4,7906,{address:'0b',type:'20',connection:'0',serial:'sensor-original'}),
+    ...sensorInfoLines(5,7906,{address:'0b',type:'16',serial:'wrong-family'}),
+    ...sensorInfoLines(6,7905,{address:'0b',type:'20',serial:'wrong-host'}),
+    ...sensorInfoLines(7,7906,{address:'0b',type:'20',connection:'2',serial:'sensor-original'}),
+    ...sensorInfoLines(8,7906,{address:'0b',type:'20',connection:'1',serial:'sensor-recovered'}),
+    ...sensorInfoLines(9,7906,{address:'0c',type:'20',connection:'0',serial:'late-discovery'})
+  ].join('\n'));
+  const session=parsed.sessions[0];
+  const logs=[{name:'combined.log',progress:parsed}];
+  const original=JSON.stringify(parsed);
+  const timeline=ctx.renderSensorTimeline(session,session.sensors[0],logs,0,0);
+  assert.match(timeline,/<details open/);
+  assert.match(timeline,/Sensor timeline \(5\)/);
+  assert.match(timeline,/2 disconnect observation\(s\)/);
+  assert.equal((timeline.match(/class="sensor-disconnect-row"/g)||[]).length,2);
+  assert.match(timeline,/Sensor Info \(independent\)/);
+  assert.match(timeline,/does not establish OTA success or the cause/);
+  assert.match(timeline,/Packet/);
+  assert.match(timeline,/0 \(Disconnected\)/);
+  assert.match(timeline,/2 \(Disconnect hold\)/);
+  assert.match(timeline,/sensor-recovered/);
+  assert.doesNotMatch(timeline,/wrong-family|wrong-host|late-discovery/);
+  const times=[...timeline.matchAll(/<tr(?: class="sensor-disconnect-row")?><td>[\s\S]*?<\/td><td>(?:OTA|Sensor Info \(independent\))<\/td>/g)]
+    .map(match=>match[0].match(/11-12 21:00:\d{2}\.000/)[0]);
+  assert.deepEqual(times,[
+    '11-12 21:00:00.000','11-12 21:00:02.000','11-12 21:00:04.000',
+    '11-12 21:00:07.000','11-12 21:00:08.000'
+  ]);
+  const infoIndex=parsed.sensorInfo.findIndex(info=>info.address==='7906'&&info.typeCode==='20'&&info.sensorAddress==='0b');
+  assert.ok(timeline.includes(`openOtaAlertRaw(0, ${infoIndex}, 'sensorInfoFirst', 1)`));
+  const markup=ctx.renderOtaLogProgress(logs);
+  assert.doesNotMatch(markup,/Related Sensor Info/);
+  assert.match(markup,/late-discovery/);
+  assert.equal(JSON.stringify(parsed),original);
+});
+
+test('Sensor Info highlights disconnected and disconnect-hold rows even after recovery', () => {
+  const parsed=ctx.parseOtaLogProgress([
+    ...sensorInfoLines(0,10,{connection:'0'}),
+    ...sensorInfoLines(1,10,{connection:'2'}),
+    ...sensorInfoLines(2,10,{connection:'1'})
+  ].join('\n'));
+  const markup=ctx.renderSensorInfo([{name:'sensor.log',progress:parsed}]);
+  assert.match(markup,/Disconnect observed/);
+  assert.match(markup,/<details open><summary>Sensor Info history/);
+  assert.equal((markup.match(/class="sensor-disconnect-row"/g)||[]).length,2);
+  assert.match(markup,/<tr class="sensor-disconnect-row"><td>0 \(Disconnected\)/);
+  assert.match(markup,/<tr class="sensor-disconnect-row"><td>2 \(Disconnect hold\)/);
+  assert.doesNotMatch(markup,/<tr class="sensor-disconnect-row"><td>1 \(Connected\)/);
+  assert.match(html,/\.data-table tr\.sensor-disconnect-row > td\s*\{[^}]*background:/);
 });
 
 test('untagged Sensor Info fields separated by unrelated log lines do not attach to an older sensor', async () => {
@@ -361,10 +587,10 @@ test('Device to Sensor has independent stage timing, packet history and sensor a
   assert.match(session.sensors[0].rawRecords.join('\n'),/Sequence number: 12/);
   const markup = ctx.renderOtaLogProgress([{name:'sensors.log',progress:parsed}]);
   assert.match(markup,/Host node: 5902/);
-  assert.match(markup,/Sensor addresses: 0a \(hex; 10 decimal\)/);
-  assert.match(markup,/<th>Host \/ node address<\/th><th>Sensor addresses \(observed\)<\/th>/);
+  assert.match(markup,/Sensor addresses: Hex: 0a \| Dec: 10/);
+  assert.match(markup,/<th>Node Addr<\/th><th>Sensor Addr<\/th>/);
   assert.match(markup,/<td>Device to Sensor<\/td><td>Per-sensor status below/);
-  assert.match(markup,/Device to Sensor timeline \(3\)/);
+  assert.match(markup,/Sensor timeline \(3\)/);
   assert.ok(markup.indexOf('<td>CCU to CM') < markup.indexOf('<td>CM to Device'));
   assert.ok(markup.indexOf('<td>CM to Device') < markup.indexOf('<td>Device to Sensor'));
   assert.equal(session.history.length,0);
@@ -383,7 +609,7 @@ test('sensor addresses and serials can come from independent diagnostics without
   assert.equal(session.sensorTargets.length,2);
   const markup = ctx.renderOtaLogProgress([{name:'sensors.log',progress:parsed}]);
   const attempt = markup.slice(markup.indexOf('id="otaAttempt-0-0"'),markup.indexOf('id="otaAttempt-0-1"'));
-  assert.match(attempt,/0a \(hex; 10 decimal\)/);
+  assert.match(attempt,/Hex: 0a \| Dec: 10/);
   assert.match(attempt,/000000aa/);
   assert.match(attempt,/OTA status not recorded \(address from Sensor Info\)/);
   assert.doesNotMatch(attempt,/0b \(hex|0c \(hex/);
@@ -1016,6 +1242,193 @@ test('All OTA graph separates attempt series and includes node/stage/packet hove
   assert.match(ctx.buildOtaProgressChart(history,null,ctx.otaChartTimes(history),1400),/viewBox="0 0 1400 360"/);
 });
 
+test('Device to Sensor graphs retain independent sensor packet series and honest status milestones', () => {
+  const session = {address:'5902',startedAt:'12-31 23:59:58.000',history:[
+    {timestamp:'12-31 23:59:59.000',stage:'CM to Device',percent:100,current:100,total:100}
+  ],sensors:['0a','0b'].map(address => ({address,type:'SENSOR',history:[
+    {timestamp:'01-01 00:00:00.000',packet:12,state:'SERVER_UPDATE_IN_PROGRESS'},
+    {timestamp:'01-01 00:00:01.000',packet:20,state:'SERVER_UPDATE_IN_PROGRESS'},
+    {timestamp:'01-01 00:00:02.000',state:address === '0a' ? 'SERVER_UPDATE_PASS' : 'SERVER_OTA_FAIL',error:address === '0b' ? 'timeout' : ''}
+  ]}))};
+  const original=JSON.stringify(session);
+  const history=ctx.getOtaChartHistory(session,'0:0');
+  assert.equal(history.length,7);
+  assert.equal(new Set(history.map(sample=>sample.seriesId)).size,3);
+  assert.equal(ctx.otaChartTimes(history).at(-1)-ctx.otaChartTimes(history)[0],3000);
+  const chart=ctx.buildOtaProgressChart(history);
+  assert.equal((chart.match(/<polyline/g)||[]).length,3);
+  assert.match(chart,/Sensor packet count/);
+  assert.match(chart,/5902 : Device to Sensor : Packet 12 \(total not recorded\)\nAddr: 0a \(10\)\nType: SENSOR/);
+  assert.match(chart,/Status: SERVER_OTA_FAIL\nError: timeout/);
+  assert.match(chart,/Packet not recorded/);
+  assert.doesNotMatch(chart,/NaN|undefined|Device to Sensor[^"]*%/);
+  const targets=[...chart.matchAll(/class="chart-hit-target"[^>]*width="([^"]+)" height="([^"]+)"/g)];
+  assert.equal(targets.length,7);
+  assert.ok(targets.every(match=>Number(match[1])>0 && Number(match[2])>0));
+  const times=ctx.otaChartTimes(history);
+  assert.match(ctx.buildOtaProgressChart(history,[times[1],times[2]],times),/2 \/ 7 samples/);
+  assert.equal(JSON.stringify(session),original);
+});
+
+test('Device to Sensor-only attempts enable individual and combined graphs and preserve workspace filtering', () => {
+  const sensor={address:'0a',type:'SENSOR',history:[{timestamp:'12-15 01:00:00.000',packet:12,state:'IN_PROGRESS'}]};
+  const firmware={kind:'firmware',address:'5902',history:[],sensors:[sensor],stageTimes:{}};
+  const sequence={kind:'sequence',address:'1234',history:[{timestamp:'12-15 01:00:01.000',stage:'CCU to CM',current:1,total:10,percent:10}],stageTimes:{}};
+  const logs=[{name:'sensor.log',progress:{sessions:[firmware,sequence]}},{name:'other.log',progress:{sessions:[firmware]}}];
+  const markup=ctx.renderOtaLogProgress(logs);
+  assert.doesNotMatch(markup,/<button[^>]*openOtaProgressChart[^>]*disabled/);
+  const saved={getOtaWorkspaceLogs:ctx.getOtaWorkspaceLogs,setupOtaChartZoom:ctx.setupOtaChartZoom,openModal:ctx.openModal};
+  let samples,copy;
+  ctx.getOtaWorkspaceLogs=()=>logs;
+  ctx.setupOtaChartZoom=history=>{samples=history;};
+  ctx.openModal=(title,body,payload)=>{copy=payload;};
+  try {
+    ctx.openOtaProgressChart(0,0);
+    assert.equal(samples.length,1);
+    assert.match(copy,/Device to Sensor : Packet 12 \(total not recorded\)\nAddr: 0a \(10\)\nType: SENSOR/);
+    assert.doesNotMatch(copy,/%/);
+    ctx.openOtaProgressChart(-1,0,'firmware');
+    assert.equal(samples.length,2);
+    assert.equal(new Set(samples.map(sample=>sample.seriesId)).size,2);
+    assert.ok(samples.every(sample=>sample.stage==='Device to Sensor'));
+    ctx.openOtaProgressChart(-1,0,'sequence');
+    assert.equal(samples.length,1);
+    assert.equal(samples[0].address,'1234');
+  } finally {Object.assign(ctx,saved);}
+});
+
+test('Sensor Info connection labels follow SensorState_t without treating its sentinel as a state', () => {
+  for (const [value,expected] of [
+    [0,'0 (Disconnected)'],['1','1 (Connected)'],[2,'2 (Disconnect hold)'],
+    [3,'3'],['99','99'],[undefined,'Not recorded'],[null,'Not recorded']
+  ]) assert.equal(ctx.formatSensorConnection(value),expected);
+  const parsed=ctx.parseOtaLogProgress([
+    ...sensorInfoLines(0,10,{connection:'0'}),
+    ...sensorInfoLines(1,10,{connection:'1'}),
+    ...sensorInfoLines(2,10,{connection:'2'})
+  ].join('\n'));
+  const markup=ctx.renderSensorInfo([{name:'sensor.log',progress:parsed}]);
+  for (const state of ['0 (Disconnected)','1 (Connected)','2 (Disconnect hold)'])
+    assert.ok(markup.includes(`<td>${state}</td>`));
+  assert.equal(parsed.sensorInfo[0].observations[0].connection,'0');
+});
+
+test('firmware and sequence graph samples retain their own metadata device type and details', () => {
+  const packet={timestamp:'12-15 01:00:00.000',stage:'CM to Device',current:5,total:10,percent:50};
+  const firmware={address:'7906',target:'IDROCONTROL',version:'2.6',history:[packet],
+    metadata:[{data:{metadata:{deviceType:'FIRMWARE_DEVICE_IDROCONTROL'}}}]};
+  const sequence={kind:'sequence',address:'7905',target:'CONNECT_MODULE_SEQUENCE_TYPE',sequenceName:'Cooling',
+    sequenceId:0,serverId:0,version:'0',history:[packet],metadata:[{data:{metadata:{deviceType:'FIRMWARE_DEVICE_HYPERSTAT'}}}]};
+  for (const [session,type,detail] of [
+    [firmware,'FIRMWARE_DEVICE_IDROCONTROL','OTA Firmware: 2.6'],
+    [sequence,'FIRMWARE_DEVICE_HYPERSTAT','Sequence: Cooling\nSequence ID: 0\nSlave ID: 0']
+  ]) {
+    const original=JSON.stringify(session);
+    const samples=ctx.getOtaChartHistory(session);
+    assert.equal(samples[0].deviceType,type);
+    const description=ctx.otaChartSampleDescription(samples[0]);
+    assert.ok(description.includes(`\nDevice Type: ${type}\n${detail}`));
+    assert.ok(ctx.buildOtaProgressChart(samples).includes(description));
+    if (session.kind==='sequence') assert.doesNotMatch(description,/Firmware:/);
+    assert.equal(JSON.stringify(session),original);
+  }
+  assert.equal(ctx.getOtaChartHistory({...firmware,metadata:[]})[0].deviceType,'IDROCONTROL');
+  assert.equal(ctx.getOtaChartHistory({...firmware,metadata:[{data:{metadata:{deviceType:17}}}]})[0].deviceType,'FIRMWARE_DEVICE_IDROCONTROL');
+  assert.doesNotMatch(ctx.otaChartSampleDescription(ctx.getOtaChartHistory({history:[packet]})[0]),/deviceType:|undefined|null/);
+});
+
+test('Sensor Info hover lane stays separate from coincident and adjacent OTA samples', () => {
+  const history=[
+    ...[0,1,2,3,4].map(second=>({timestamp:`12-15 01:00:0${second}.000`,stage:'CCU to CM',current:second,total:4,percent:second*25})),
+    ...['0a','0b'].map(sensorAddress=>({timestamp:'12-15 01:00:02.000',stage:'Sensor Info',sensorAddress,connection:'0'})),
+    {timestamp:'12-15 01:00:03.001',stage:'Sensor Info',sensorAddress:'0a',connection:'1'}
+  ];
+  const chart=ctx.buildOtaProgressChart(history);
+  const targets=[...chart.matchAll(/<rect class="chart-hit-target" data-chart-lane="([^"]+)" x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"/g)]
+    .map(([,lane,x,y,width,height])=>({lane,x:Number(x),y:Number(y),width:Number(width),height:Number(height)}));
+  const info=targets.filter(target=>target.lane==='sensor-info');
+  const ota=targets.filter(target=>target.lane==='ota');
+  assert.equal(info.length,3);
+  assert.equal(ota.length,5);
+  assert.ok(info.every(target=>target.width>0&&target.height>0));
+  assert.ok(ota.every(target=>target.y+target.height<Math.min(...info.map(target=>target.y))));
+  assert.equal(info[0].x,info[1].x);
+  assert.equal(info[0].y+info[0].height,info[1].y);
+  assert.match(ctx.buildOtaProgressChart(history,[ctx.otaChartTimes(history)[2],ctx.otaChartTimes(history)[3]],ctx.otaChartTimes(history)),/data-chart-lane="sensor-info"/);
+});
+
+test('Sensor Info chart markers show connection transitions independently of OTA packet progress', () => {
+  const session={kind:'firmware',target:'VEROSENSE',address:'7906',history:[],startedAt:'11-12 21:00:01.000'};
+  const logs=[{name:'sensor.log',progress:{sessions:[session,{...session}],sensorInfo:[
+    {address:'7906',sensorAddress:'0b',typeCode:'20',observations:[
+      {firstSeen:'11-12 21:00:00.000',lastSeen:'11-12 21:00:01.000',connection:'1',version:'1.1',serialNumber:'000abc',reports:2},
+      {firstSeen:'11-12 21:00:03.000',lastSeen:'11-12 21:00:03.000',connection:'0',version:'1.1',reports:1},
+      {firstSeen:'11-12 21:00:04.000',lastSeen:'11-12 21:00:04.000',connection:'2',version:'1.1',reports:1},
+      {firstSeen:'11-12 21:00:05.000',lastSeen:'11-12 21:00:05.000',connection:'1',version:'1.2',reports:1}
+    ]},
+    {address:'7905',sensorAddress:'0b',typeCode:'20',observations:[{connection:'0'}]},
+    {address:'7906',sensorAddress:'0b',typeCode:'16',observations:[{connection:'0'}]}
+  ]}}];
+  const original=JSON.stringify(logs);
+  const history=ctx.getOtaChartHistory(session,'0:0',logs,0);
+  assert.equal(history.length,4);
+  assert.ok(history.every(sample=>sample.stage==='Sensor Info'&&sample.percent===null&&sample.current===null));
+  const chart=ctx.buildOtaProgressChart(history);
+  assert.equal((chart.match(/class="sensor-info-chart-marker"/g)||[]).length,4);
+  assert.equal((chart.match(/<polyline/g)||[]).length,0);
+  assert.doesNotMatch(chart,/NaN|undefined|Sensor Info[^"]*Packet/);
+  assert.match(chart,/Connection: 0 \(Disconnected\)/);
+  assert.match(chart,/Current Firmware: 1.2/);
+  assert.match(chart,/Serial: 000abc/);
+  assert.match(chart,/Marker lane is not packet progress/);
+  const times=ctx.otaChartTimes(history);
+  assert.match(ctx.buildOtaProgressChart(history,[times[1],times[2]],times),/2 \/ 4 samples/);
+  assert.doesNotMatch(ctx.renderOtaLogProgress(logs),/<button[^>]*openOtaProgressChart[^>]*disabled/);
+  assert.equal(ctx.getOtaSensorInfoChartHistory({...session,kind:'sequence'},logs,0).length,0);
+  const saved={getOtaWorkspaceLogs:ctx.getOtaWorkspaceLogs,setupOtaChartZoom:ctx.setupOtaChartZoom,openModal:ctx.openModal};
+  let samples,copy;
+  ctx.getOtaWorkspaceLogs=()=>logs;
+  ctx.setupOtaChartZoom=history=>{samples=history;};
+  ctx.openModal=(title,body,payload)=>{copy=payload;};
+  try {
+    ctx.openOtaProgressChart(0,0);
+    assert.equal(samples.length,4);
+    assert.match(copy,/Sensor Info \(independent diagnostics\)/);
+    assert.match(copy,/Connection: 2 \(Disconnect hold\)/);
+    assert.doesNotMatch(copy,/%|NaN|Packet/);
+    ctx.openOtaProgressChart(-1,0,'firmware');
+    assert.equal(samples.length,4);
+    assert.equal(new Set(samples.map(sample=>sample.chartSampleId)).size,4);
+  } finally {Object.assign(ctx,saved);}
+  assert.equal(JSON.stringify(logs),original);
+});
+
+test('OTA sensor tooltips use labeled lines and compact hexadecimal/decimal addresses', () => {
+  assert.equal(ctx.otaChartSampleDescription({
+    address:'7906',stage:'Device to Sensor',current:2379,sensorAddress:'0B',sensorType:'VEROSENSE',
+    version:'1.1',state:'SERVER_OTA_STATE_SERVER_UPDATE_IN_PROGRESS',error:'NODE_STATUS_VALUE_FW_OTA_FAIL_REBOOT_INTERRUPTION'
+  }), [
+    '7906 : Device to Sensor : Packet 2379 (total not recorded)',
+    'Addr: 0b (11)',
+    'Type: VEROSENSE',
+    'Current Firmware: 1.1',
+    'Status: SERVER_OTA_STATE_SERVER_UPDATE_IN_PROGRESS',
+    'Error: NODE_STATUS_VALUE_FW_OTA_FAIL_REBOOT_INTERRUPTION'
+  ].join('\n'));
+  assert.match(html,/\.ota-chart-tooltip\s*\{[^}]*max-width: min\(520px, calc\(100% - 16px\)\);[^}]*white-space: pre-wrap;[^}]*overflow-wrap: anywhere;/);
+});
+
+test('OTA summary wraps long completion reasons without stretching the table', () => {
+  const reason='updateOtaBundleStatusPoint: Final bundle status for node 7906 is OTA_HYPERSTAT_SPLIT_FAILED based on ConnectModuleStatus: OTA_REQUEST_RECEIVED and StatComponentStatus: NODE_STATUS_VALUE_FW_OTA_FAIL_INACTIVITY_TIMEOUT';
+  const markup=ctx.renderOtaLogProgress([{name:'ota.log',progress:{sessions:[{
+    address:'7906',history:[],outcome:'Failed',errors:[{message:reason}]
+  }]}}]);
+  assert.match(markup,/<th>Node Addr<\/th>/);
+  assert.match(markup,/<div class="ota-summary-completion">Failed<div>/);
+  assert.ok(markup.includes(reason));
+  assert.match(html,/\.ota-summary-completion\s*\{[^}]*max-width: 360px;[^}]*white-space: normal;[^}]*overflow-wrap: anywhere;/);
+});
+
 test('OTA top summary counts distinct nodes and shows total duration without transfer progress', () => {
   const session = (address,target,version,endedAt) => ({address,target,version,startedAt:'11-12 21:00:00.000',endedAt,history:[],found:true});
   const markup = ctx.renderOtaLogProgress([{name:'manual<log>.txt',progress:{sessions:[
@@ -1436,7 +1849,7 @@ test('OTA alert line numbers refer to the original streamed log rather than filt
     assert.match(modal[1],/white-space:pre;/);
     assert.match(modal[1],/overflow-x:auto/);
     assert.doesNotMatch(modal[1],/Wrap text/);
-    assert.match(html,/id="otaRawWrapControl"[\s\S]*?Wrap text<\/label>\s*<button[^>]*id="copyModalBtn"/);
+    assert.match(html,/id="otaRawWrapControl"[\s\S]*?id="messageWrapControl"[\s\S]*?Wrap text<\/label>\s*<button[^>]*id="copyModalBtn"/);
     assert.match(modal[1],/Source: original.log/);
     assert.equal(modal[2],`${initial}\r\n${persisted}`.replace(/\r\n/g,'\n'));
   } finally {
@@ -1703,7 +2116,7 @@ test('logcat wrap persists both values across inspections and hides for other in
   const elements = {
     detailsModal:{classList:{add(){}}},
     modalTitle:{},
-    modalBody:{querySelector() {return this.innerHTML.includes('otaRawLogcatText') ? {} : null;}},
+    modalBody:{querySelector(selector) {return selector === '#otaRawLogcatText' && this.innerHTML.includes('otaRawLogcatText') ? {} : null;}},
     otaRawWrapControl:{hidden:true},
     otaRawWrapCheckbox:{checked:true},
     copyModalBtn:{},

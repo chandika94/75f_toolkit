@@ -17,6 +17,16 @@ Tool pages live in [tools/](tools/). Each tool has a README in [info/](info/) th
 9. **[JSON Data Explorer](tools/json_data_explorer.html)** - Browse large JSON datasets as paginated tables with nested-object columns, global and per-column filtering, sorting, and filtered Excel/CSV exports. ([details](info/json_data_explorer.md))
 10. **[CCU Logs Comparison](tools/ccu_logs_comparison.html)** - Compare BACnet configuration and exposed objects across two remote CCU ZIP logs locally. ([details](info/ccu_logs_comparison.md))
 
+## Search Highlighting
+
+Searches and text filters highlight matching portions of displayed results
+throughout the toolkit, including column-filter matches and inspection dialogs
+opened from those results. Highlights update after sorting, paging or expanding
+details and disappear when the query is cleared. Existing filter semantics and
+copied/exported data are unchanged. The shared implementation lives in
+`scripts/toolkit_search_highlights.js` and is embedded in standalone tools by
+`scripts/build_toolkit_updates.js`.
+
 ## User Guides
 
 Every tool has a **📘 User Guide** button in its navigation bar that opens the

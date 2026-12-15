@@ -4,6 +4,12 @@ Tool: [recommended_versions.html](../tools/recommended_versions.html)
 
 This page shows recommended, available and beta software versions across 75F environments.
 
+The refresh icon in **Target Comparison** reloads only the open product component across enabled environments. Other components and CCU bundles remain unchanged; failures are reported in the comparison and notification.
+
+Closing artifact notes opened from **Target Comparison** returns to that comparison, including when using Escape or clicking outside the dialog. Close the comparison itself to dismiss it.
+
+Component versions from `associatedArtifacts` appear directly beneath the parent version, one component per line, without an extra heading. This applies to every artifact with associations in Target Comparison, the version matrix, artifact lists, bundle component views and release-note comparisons. These are the associated versions, not standalone recommendations; missing associations are not inferred.
+
 ## Supported functionality
 
 - **Environments**: 75F Prod, Carrier and Airoverse.

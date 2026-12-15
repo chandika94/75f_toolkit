@@ -11,7 +11,8 @@ assert.ok(start > 0 && end > start);
 function render(results, invoke = 'openRecommendedBundleNotesModal()', summaries = {}) {
   const calls = [];
   let modal;
-  vm.runInNewContext(html.slice(start, end) + `\n${invoke};`, {
+  const associatedHelper = html.slice(html.indexOf('  function renderPackedFirmware('), html.indexOf('  function renderMatrixTable('));
+  vm.runInNewContext(associatedHelper + html.slice(start, end) + `\n${invoke};`, {
     state: { bundleResults: results },
     ENV_CONFIGS: [{ key: 'prod', label: '75F Prod' }, { key: 'carrier', label: 'Carrier' },
       { key: 'airoverse', label: 'Airoverse' }],
@@ -32,6 +33,108 @@ function render(results, invoke = 'openRecommendedBundleNotesModal()', summaries
   });
   return { body: modal[2], title: modal[0], calls };
 }
+
+test('packed firmware uses associated artifact versions rather than standalone recommendations', () => {
+  const start=html.indexOf('  function renderPackedFirmware(');
+  const end=html.indexOf('  function renderMatrixTable(',start);
+  const context=vm.createContext({escapeHtml:value=>String(value).replace(/</g,'&lt;').replace(/>/g,'&gt;')});
+  vm.runInContext(html.slice(start,end),context);
+  const artifact={target:'HYPERSTAT_SPLIT',versionString:'106.4',associatedArtifacts:[
+    {target:'HYPERLITE',versionString:'106.4'},{target:'CONNECT_MODULE',versionString:'6.1'}
+  ]};
+  const original=JSON.stringify(artifact);
+  const markup=context.renderPackedFirmware(artifact);
+  assert.doesNotMatch(markup,/Packed firmware/);
+  assert.match(markup,/HYPERLITE: v106.4/);
+  assert.match(markup,/CONNECT_MODULE: v6.1/);
+  assert.equal(JSON.stringify(artifact),original);
+  assert.equal(context.renderPackedFirmware({target:'MYSTATLITE'}),'');
+  assert.match(context.renderPackedFirmware({associatedArtifacts:[{target:'<component>'}]}),/&lt;component&gt;: Version not provided/);
+  assert.match(html,/\$\{renderPackedFirmware\(a\)\}/);
+  assert.match(html,/\$\{renderPackedFirmware\(rec\)\}/);
+  assert.match(html,/\$\{renderPackedFirmware\(art\)\}/);
+  assert.match(html,/\$\{renderPackedFirmware\(item\)\}/);
+  assert.match(context.renderPackedFirmware({target:'MYSTATLITE',associatedArtifacts:[
+    {target:'MYSTAT',versionString:'2.0'},{target:'CONNECT_MODULE',versionString:'6.2'}
+  ]}),/MYSTAT: v2.0<\/div><div>CONNECT_MODULE: v6.2/);
+});
+
+test('Target Comparison refresh only fetches the open component in enabled environments', async () => {
+  const sourceStart=html.indexOf('  async function refreshTargetComparison(');
+  const sourceEnd=html.indexOf('  function openTargetCompareModal(',sourceStart);
+  const calls=[],toasts=[];
+  const other={ok:true,artifacts:[{id:'unchanged'}]};
+  const state={fetching:false,envEnabled:{prod:true,carrier:true,airoverse:false},results:{prod:{OTHER:other}}};
+  const button={disabled:false,setAttribute(){},removeAttribute(){}};
+  let renders=0,reopens=0;
+  const context=vm.createContext({
+    state,ENV_CONFIGS:[{key:'prod',label:'Prod'},{key:'carrier',label:'Carrier'},{key:'airoverse',label:'Airoverse'}],
+    getEffectiveToken:()=> 'token',
+    fetchSingleTarget:async (...args)=>{calls.push(args);return {ok:true,artifacts:[{id:args[0]}]};},
+    renderAllDataViews(){renders++;},
+    openTargetCompareModal(target){assert.equal(target,'CCU');reopens++;},
+    document:{getElementById:()=>button},
+    showToast:(...args)=>toasts.push(args)
+  });
+  vm.runInContext(html.slice(sourceStart,sourceEnd),context);
+  await context.refreshTargetComparison('CCU',button);
+  assert.deepEqual(calls,[['prod','CCU'],['carrier','CCU']]);
+  assert.equal(state.results.prod.OTHER,other);
+  assert.equal(state.results.airoverse,undefined);
+  assert.equal(renders,1);assert.equal(reopens,1);
+  assert.equal(state.fetching,false);assert.equal(button.disabled,false);
+  assert.equal(toasts.at(-1)[1],'success');
+  context.getEffectiveToken=()=> '';
+  await context.refreshTargetComparison('CCU',button);
+  assert.equal(calls.length,2);
+  assert.match(toasts.at(-1)[0],/Missing JWT/);
+  context.getEffectiveToken=()=> 'token';
+  context.fetchSingleTarget=async ()=>({ok:false,error:'HTTP 500',artifacts:[]});
+  await context.refreshTargetComparison('CCU',button);
+  assert.equal(toasts.at(-1)[1],'error');
+  assert.match(toasts.at(-1)[0],/HTTP 500/);
+  assert.equal(state.results.prod.OTHER,other);
+  state.fetching=true;
+  await context.refreshTargetComparison('CCU',button);
+  assert.match(toasts.at(-1)[0],/current fetch/);
+  assert.match(html,/refreshButton.addEventListener\('click', \(\) => refreshTargetComparison\(target, refreshButton\)\)/);
+});
+
+test('Target Comparison refresh appears beside Close and clears for other modals', () => {
+  assert.match(html,/id="modal-header-actions"[^>]*><\/span>\s*<button[^>]*id="btn-close-modal"/);
+  assert.match(html,/function openModal\(title, subtitle, bodyHtml, headerActions = '', returnAction = null\)/);
+  assert.match(html,/getElementById\('modal-header-actions'\)\.innerHTML = headerActions/);
+  const source=html.slice(html.indexOf('  function openTargetCompareModal('),html.indexOf('// Exports (CSV'));
+  assert.match(source,/\$\{colsHtml\}<\/div>`,\s*`<button[^>]*id="btn-refresh-target-comparison"/);
+});
+
+test('closing artifact notes returns to the parent Target Comparison before dismissing the modal', () => {
+  const start=html.indexOf('  let modalReturnAction = null;');
+  const end=html.indexOf('  function synchronizeNotesHorizontalScroll(',start);
+  const elements=Object.fromEntries(['modal-title','modal-subtitle','modal-body','modal-header-actions','detail-modal'].map(id=>[id,{
+    innerHTML:'',classList:{add(){this.hidden=true;},remove(){this.hidden=false;}}
+  }]));
+  const context=vm.createContext({document:{
+    getElementById:id=>elements[id],
+    querySelector:()=>({classList:{remove(){}}})
+  }});
+  vm.runInContext(html.slice(start,end),context);
+  const comparison=()=>context.openModal('Target Comparison: HYPERSTAT_SPLIT','Comparison','versions','refresh');
+  comparison();
+  context.openModal('Notes','Artifact','notes','',comparison);
+  context.closeModal();
+  assert.equal(elements['modal-title'].textContent,'Target Comparison: HYPERSTAT_SPLIT');
+  assert.equal(elements['modal-body'].innerHTML,'versions');
+  assert.equal(elements['modal-header-actions'].innerHTML,'refresh');
+  assert.equal(elements['detail-modal'].classList.hidden,false);
+  context.closeModal();
+  assert.equal(elements['detail-modal'].classList.hidden,true);
+  comparison();
+  context.openModal('Standalone notes','Artifact','notes');
+  context.closeModal();
+  assert.equal(elements['detail-modal'].classList.hidden,true);
+  assert.match(html,/openArtifactModal\(envKey, t, id, \(\) => openTargetCompareModal\(target\)\)/);
+});
 
 test('comparison icons are next to row labels, not bundle versions', () => {
   assert.match(html, /<strong>Bundle Name &amp; Status<\/strong>\s*<button[^>]+data-open-bundle-notes="RECOMMENDED"/);

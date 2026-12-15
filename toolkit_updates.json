@@ -1,9 +1,26 @@
 [
   {
-    "id": "remote-ccu-logs-analyzer-20261215",
-    "timestamp": "2026-12-15T02:23:44+05:30",
+    "id": "toolkit-search-sensor-graphs-artifact-comparison-20261215",
+    "timestamp": "2026-12-15T17:59:18+05:30",
+    "title": "Search highlights, sensor transitions and artifact comparison",
+    "files": ["remote_ccu_logs_analyzer.html", "ccu_logs_comparison.html", "haystack_domain_models_comparison.html", "haystack_domain_points_decoder.html", "json_data_explorer.html", "pcn_settings_decoder.html", "pi_loop_simulator.html", "recommended_versions.html", "smartnode_regular_update_decoder.html", "timezone_comparison.html"],
+    "changes": [
+      "Highlight matching search/filter text in supported result views and inspection dialogs across the toolkit, including global and column filters, without changing original data or copied payloads.",
+      "Display Renatus Messages timestamps in the site timezone from Renatus_Entity_Writable data, with explicit UTC fallback. Show site context and a raw-site inspector with readable fields and highlighted tz, dis, organization and geoCountry keys.",
+      "Preserve complete Kotlin Message records containing nested ids, normalize recorded handling statuses for accurate counters and filters, format latency with appropriate units, and persist payload wrapping independently from raw logcat wrapping.",
+      "Include Device-to-Sensor packet series in individual and combined OTA graphs, with separate sensor packet axes rather than inferred percentages. Show node/sensor details, current sensor firmware, metadata device type and target OTA firmware in multiline hover and copied data.",
+      "Combine per-sensor OTA timelines with matching independent Sensor Info observations, retaining source links and diagnostics outside the OTA interval. Label connection states using SensorState_t and highlight disconnected/disconnect-hold rows, including historical disconnects after recovery.",
+      "Plot Sensor Info connection transitions on a separate marker lane with independent hover targets so coincident OTA samples cannot hide diagnostics. Include markers in time filtering and copied data, and deduplicate observations across combined attempts.",
+      "Use compact Node Addr and Sensor Addr summary headers, explicit hexadecimal/decimal sensor addresses, and wrapped completion reasons to keep OTA views readable.",
+      "Add a target-only refresh icon beside Close in Target Comparison, refreshing the open component across enabled environments without refetching unrelated components or bundles. Return to the comparison when closing its artifact notes.",
+      "Display component versions from associatedArtifacts without an extra heading across version, comparison, bundle-component and release-note views. Use recorded associations for all applicable products rather than standalone recommended versions."
+    ]
+  },
+  {
+    "id": "aa9494e",
+    "timestamp": "2026-12-15T02:28:12+05:30",
     "title": "OTA diagnostics, reset alerts and accurate USB events",
-    "files": ["remote_ccu_logs_analyzer.html", "ccu_logs_comparison.html"],
+    "files": ["remote_ccu_logs_analyzer.html", "ccu_logs_comparison.html", "haystack_domain_models_comparison.html", "haystack_domain_points_decoder.html", "json_data_explorer.html", "pcn_settings_decoder.html", "pi_loop_simulator.html", "recommended_versions.html", "smartnode_regular_update_decoder.html", "timezone_comparison.html"],
     "changes": [
       "Separate firmware and sequence OTA attempts at actual request boundaries, identify transfer hops from packet evidence, and show sequence names, slave IDs and trigger times without merging later retries into earlier successes.",
       "Track Device-to-Sensor OTA progress and independent Sensor Info diagnostics, preserving recorded node and sensor addresses, firmware evidence and supporting source records.",

@@ -1,6 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { tools, buildNavigation, initializeToolkitNavigation } = require('./toolkit_navigation.js');
+const { initializeToolkitSearchHighlights } = require('./toolkit_search_highlights.js');
 
 const root = path.join(__dirname, '..');
 const toolsDir = path.join(root, 'tools');
@@ -99,6 +100,10 @@ function main() {
     const filename = path.join(toolsDir, file);
     const html = contents.get(file);
     let updated = updateHtml(updateNavigation(html, file), block);
+    const searchScript = `<script id="toolkit-search-highlights-script">\n${initializeToolkitSearchHighlights.toString()}\ninitializeToolkitSearchHighlights();\n</script>`;
+    updated = updated.includes('<script id="toolkit-search-highlights-script">')
+      ? updated.replace(/<script id="toolkit-search-highlights-script">[\s\S]*?<\/script>/, () => searchScript)
+      : updated.replace(/<\/body>/i, `${searchScript}\n</body>`);
     updated = updated.replace(/^[ \t]*\/\* Unified Top Suite Navigation[^*]*\*\/\s*\.suite-nav-bar\s*\{[\s\S]*?\.suite-theme-btn:hover\s*\{[^}]*\}/m, '');
     updated = updated.includes('<style id="toolkit-navigation-style">')
       ? updated.replace(/<style id="toolkit-navigation-style">[\s\S]*?<\/style>/, navStyle)
