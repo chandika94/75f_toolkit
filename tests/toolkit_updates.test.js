@@ -10,6 +10,14 @@ const { tools } = require('../scripts/toolkit_navigation.js');
 const root = path.join(__dirname, '..');
 const toolsDir = path.join(root, 'tools');
 const intentionallyOmittedHistoryCommits = new Set(['baa77f6']);
+// A release lists only tools whose own code changed. Navigation (bar, styles, links and its runtime) and the
+// Release Notes history data are regenerated into every tool, so changes there alone do not count.
+const withoutNavigationAndReleaseData = html => html.replace(/\r\n/g, '\n')
+  .replace(/<style id="toolkit-navigation-style">[\s\S]*?<\/style>/, '')
+  .replace(/<nav class="suite-nav-bar"[\s\S]*?<\/nav>/, '')
+  .replace(/function initializeToolkitNavigation\(\)[\s\S]*?\ninitializeToolkitNavigation\(\);/, '')
+  .replace(/initializeToolkitUpdates\(\s*\[[\s\S]*?\);\s*\n\}\)\(\);/, 'initializeToolkitUpdates(HISTORY);\n})();')
+  .split('\n').filter(line => !/class="suite-nav-link[ "]/.test(line)).join('\n');
 const files = fs.readdirSync(toolsDir).filter(file => file.endsWith('.html')).sort();
 const history = JSON.parse(fs.readFileSync(path.join(root, 'toolkit_updates.json'), 'utf8'));
 const runtime = fs.readFileSync(path.join(root, 'scripts', 'toolkit_updates.js'), 'utf8');
@@ -115,7 +123,7 @@ test('release history validates actual HTML filenames and sorts by absolute time
 
 test('release history covers every non-navigation HTML change in Git history', t => {
   const git = args => require('node:child_process').execFileSync('git', args,
-    { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+    { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
   let log;
   try {
     log = git(['log', '--format=@@%h %aI', '--name-only', '--', ...files,
@@ -124,29 +132,41 @@ test('release history covers every non-navigation HTML change in Git history', t
     t.skip('Git history is unavailable');
     return;
   }
-  const byId = new Map(history.map(entry => [entry.id, entry]));
+  // A commit's releases are a summary entry with id <hash> and/or itemized entries with id <name>-<hash>.
+  const releasesFor = id => history.filter(entry => entry.id === id || entry.id.endsWith(`-${id}`));
   const commits = log.split('@@').filter(Boolean).map(chunk => {
     const [header, ...names] = chunk.trim().split(/\r?\n/).filter(Boolean);
     const [id, timestamp] = header.split(' ');
     return { id, timestamp, files: names.filter(name => files.includes(name.replace(/^tools\//, ''))) };
   });
   assert.ok(commits.length > 0);
+  const version = (revision, file) => {
+    try { return git(['show', `${revision}:${file}`]); } catch { return null; }
+  };
   for (const commit of commits) {
-    const changed = commit.files.filter(file => git(['show', '--format=', '-U0', commit.id, '--', file])
-      .split(/\r?\n/).filter(line => /^[+-](?![+-]{2} )/.test(line))
-      .some(line => !/class="suite-nav-link[ "]/.test(line))).map(file => file.replace(/^tools\//, ''));
-    const entry = byId.get(commit.id);
+    const changed = commit.files.filter(file => {
+      const before = version(`${commit.id}^`, file), after = version(commit.id, file);
+      return before === null || after === null ||
+        withoutNavigationAndReleaseData(before) !== withoutNavigationAndReleaseData(after);
+    }).map(file => file.replace(/^tools\//, '')).sort();
+    const releases = releasesFor(commit.id);
     if (intentionallyOmittedHistoryCommits.has(commit.id)) {
-      assert.equal(entry, undefined, `${commit.id} is intentionally omitted from visible Release Notes`);
+      assert.equal(releases.length, 0, `${commit.id} is intentionally omitted from visible Release Notes`);
       continue;
     }
     if (!changed.length) {
-      assert.equal(entry, undefined, `${commit.id} only changed navigation links`);
+      assert.equal(releases.length, 0, `${commit.id} only changed navigation or Release Notes data`);
       continue;
     }
-    assert.ok(entry, `Missing Release Notes entry for commit ${commit.id}`);
-    assert.equal(Date.parse(entry.timestamp), Date.parse(commit.timestamp), commit.id);
-    assert.deepEqual([...entry.files].sort(), changed.sort(), `${commit.id}: affected files`);
+    assert.ok(releases.length, `Missing Release Notes entry for commit ${commit.id}`);
+    for (const release of releases) {
+      if (release.id === commit.id) assert.equal(Date.parse(release.timestamp), Date.parse(commit.timestamp), `${release.id}: timestamp`);
+      else assert.ok(Date.parse(release.timestamp) <= Date.parse(commit.timestamp), `${release.id}: dated after its commit`);
+      const unchanged = release.files.filter(file => !changed.includes(file));
+      assert.deepEqual(unchanged, [], `${release.id}: lists tools whose code did not change`);
+    }
+    assert.deepEqual([...new Set(releases.flatMap(release => release.files))].sort(), changed,
+      `${commit.id}: tools with code changes must each appear in a release`);
   }
 });
 

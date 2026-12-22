@@ -8,7 +8,8 @@ const tools = [
   ['smartnode_regular_update_decoder.html', 'SmartNode Decoder', '🔄'],
   ['timezone_comparison.html', 'TZ Comparison', '🌐'],
   ['pi_loop_simulator.html', 'PI Loop Simulator', '🎛️'],
-  ['json_data_explorer.html', 'JSON Data Explorer', '🔎']
+  ['json_data_explorer.html', 'JSON Data Explorer', '🔎'],
+  ['ota_logs_analyzer.html', 'OTA Logs Analyzer', '📶']
 ];
 
 function buildNavigation(file, themeButton, guide = false) {

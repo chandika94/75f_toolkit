@@ -20,8 +20,9 @@ const document = {
   }
 };
 const analyzerParser = {
-  SECTION_ORDER:['CCU_Info','BACnet_Config','Renatus_Messages'],
-  SECTION_CONFIG:{CCU_Info:{name:'CCU System Info',icon:'i'},BACnet_Config:{name:'BACnet Config',icon:'B'},Renatus_Messages:{name:'Renatus Messages',icon:'M'}},
+  SECTION_ORDER:['a75f.io.renatus_preferences','CCU_Info','BACnet_Config','Renatus_Messages'],
+  SECTION_CONFIG:{'a75f.io.renatus_preferences':{name:'CCU Preferences',icon:'P'},CCU_Info:{name:'CCU System Info',icon:'i'},BACnet_Config:{name:'BACnet Config',icon:'B'},Renatus_Messages:{name:'Renatus Messages',icon:'M'}},
+  formatLastTimeToken: (value, document) => `${value}\n[${document?.zone || 'UTC fallback'}]`,
   buildBacnetGroups: entities => entities,
   bacnetText: value => String(value || '').replace(/^[rs]:/, ''),
   bacnetRef: value => String(value || '').replace(/^[rs]:/, '').replace(/^@/, '').split(/\s+/)[0].toLowerCase()
@@ -41,7 +42,7 @@ test('release notes accurately describe analyzer screen coverage without claimin
   assert.equal(Object.keys(config).length, 25);
   assert.ok(supported.every(key => key in config));
   const release = JSON.parse(fs.readFileSync(path.join(root, 'toolkit_updates.json'), 'utf8'))
-    .find(entry => entry.id === 'ccu-logs-comparison-20261211');
+    .find(entry => entry.id === 'ccu-logs-comparison-235442b');
   assert.match(release.changes.join(' '), /14 of the analyzer's 25 component screens/);
   assert.match(release.changes.join(' '), /not full UI or feature parity/);
   assert.match(html, /<title>75F Toolkit - CCU Logs Comparison<\/title>/);
@@ -1402,6 +1403,35 @@ test('component tabs follow analyzer order and isolate BACnet and other comparis
   assert.equal(ctx.filteredRows().length, 0);
   assert.match(document.getElementById('componentNotice').textContent, /analyzer-style sections/);
   vm.runInContext('state.component = null', ctx);
+});
+
+test('component tabs default to preferences when present and preserve manual selections', () => {
+  vm.runInContext(`state.A = {document:{sections:{CCU_Info:{}, BACnet_Config:{}, 'a75f.io.renatus_preferences':{}}}};
+    state.B = {document:{sections:{CCU_Info:{}, BACnet_Config:{}}}};
+    state.component = null; state.rows = []; state.selectedFields.clear();`, ctx);
+  ctx.renderComponentTabs();
+  assert.equal(vm.runInContext('state.component', ctx), 'a75f.io.renatus_preferences');
+  const tabs = document.getElementById('componentTabs');
+  assert.ok(tabs.innerHTML.indexOf('CCU Preferences') < tabs.innerHTML.indexOf('CCU System Info'));
+  vm.runInContext(`state.component = 'CCU_Info'`, ctx);
+  ctx.renderComponentTabs();
+  assert.equal(vm.runInContext('state.component', ctx), 'CCU_Info');
+  vm.runInContext(`state.component = 'CCU_Info'`, ctx);
+  ctx.selectArchive('A', null);
+  assert.equal(vm.runInContext('state.component', ctx), null);
+});
+
+test('preference token comparison formats each side using its own site without changing raw values', () => {
+  vm.runInContext(`state.A = {document:{zone:'America/New_York', sections:{'a75f.io.renatus_preferences':{parsed:{lastTimeToken:'1796997612749'}}}}};
+    state.B = {document:{zone:'Asia/Kolkata', sections:{'a75f.io.renatus_preferences':{parsed:{lastTimeToken:'1796997612750'}}}}}`, ctx);
+  const row = vm.runInContext('buildComparison(state.A,state.B).rows', ctx).find(item => item.object === '$["lastTimeToken"]');
+  assert.equal(row.status, 'modified');
+  const formatted = ctx.formatComparisonRow(row);
+  assert.equal(formatted.a, '1796997612749\n[America/New_York]');
+  assert.equal(formatted.b, '1796997612750\n[Asia/Kolkata]');
+  assert.equal(row.a, '1796997612749');
+  assert.equal(ctx.formatComparisonRow({...row, b:undefined}).b, undefined);
+  assert.equal(ctx.formatComparisonRow({...row, object:'$["city"]'}).a, row.a);
 });
 
 test('field picker searches, selects multiple fields, preserves sections, and clears unavailable selections', () => {

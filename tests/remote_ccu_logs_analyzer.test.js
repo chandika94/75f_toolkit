@@ -12,6 +12,54 @@ const script = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
   .map(match => match[1]).find(source => source.includes('function parseCcuInfoData'));
 assert.ok(script);
 
+test('preferences tab is initially selected when available, with system info as fallback', () => {
+  const nodes = {
+    sectionTabBar: {appendChild() {}},
+    sectionNavWrapper: {style: {}},
+    sectionPanesContainer: {style: {}, appendChild() {}}
+  };
+  let selected;
+  const context = vm.createContext({
+    document: {getElementById: id => nodes[id], createElement: () => ({setAttribute() {}})},
+    renderPaneContent() {}, switchSectionTab: key => { selected = key; },
+    escapeHtml: String
+  });
+  const configStart = script.indexOf('const SECTION_CONFIG =');
+  const renderStart = script.indexOf('function renderSectionTabBar(');
+  vm.runInContext(script.slice(configStart, renderStart), context);
+  vm.runInContext(script.slice(renderStart, script.indexOf('\n}', renderStart) + 2), context);
+  const prefs = {entries:{}}, info = {entries:{}}, bacnet = {entries:{}};
+  context.renderSectionTabBar({CCU_Info:info, BACnet_Config:bacnet, 'a75f.io.renatus_preferences':prefs});
+  assert.equal(selected, 'a75f.io.renatus_preferences');
+  context.renderSectionTabBar({CCU_Info:info, BACnet_Config:bacnet});
+  assert.equal(selected, 'CCU_Info');
+  context.renderSectionTabBar({BACnet_Config:bacnet});
+  assert.equal(selected, 'BACnet_Config');
+});
+
+test('facility location has one encoded map link between city and weather, or N/A if unavailable', () => {
+  const context = vm.createContext({
+    escapeHtml: value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
+    filterMigrationFlags() {}, filterKvTable() {}, currentParsedDoc:null, formatLastTimeToken: () => 'N/A'
+  });
+  for (const name of ['renderMapsLink', 'renderRenatusPrefsPane']) {
+    const start = script.indexOf(`function ${name}(`);
+    vm.runInContext(script.slice(start, script.indexOf('\n}', start) + 2), context);
+  }
+  const pane = {};
+  const parsed = {address:'123 Main & 1st', city:'Eustis', state:'FL', outsideTemp:'N/A', outsidePrecip:'N/A', migrationFlags:[]};
+  context.renderRenatusPrefsPane(pane, {parsed, entries:{}});
+  const locationCard = pane.innerHTML.split('<!-- CCU System Status Card -->')[0];
+  assert.match(locationCard, /Address:<\/span><span class="info-value">123 Main &amp; 1st<\/span>/);
+  assert.match(locationCard, /City & State:<\/span><span class="info-value">Eustis, FL<\/span>/);
+  assert.match(locationCard, /Facility Location:<\/span><span class="info-value">.*https:\/\/www\.google\.com\/maps\/search\/\?api=1&amp;query=123%20Main%20%26%201st%2C%20Eustis%2C%20FL/);
+  assert.equal((locationCard.match(/maps\/search/g) || []).length, 1);
+  assert.ok(locationCard.indexOf('City & State:') < locationCard.indexOf('Facility Location:'));
+  assert.ok(locationCard.indexOf('Facility Location:') < locationCard.indexOf('Outside Ambient Temp:'));
+  context.renderRenatusPrefsPane(pane, {parsed:{...parsed, address:'N/A', city:'', state:''}, entries:{}});
+  assert.match(pane.innerHTML, /Facility Location:<\/span><span class="info-value">N\/A<\/span>/);
+});
+
 test('OTA Cache badge counts firmware summary attempts only when cache keys are absent', () => {
   const nodes = {
     sectionTabBar: {children: [], appendChild(child) { this.children.push(child); }},
@@ -193,10 +241,47 @@ for (const name of ['finalizeValue', 'formatBytes', 'formatDurationMs', 'formatE
 }
 
 const scanStart = script.indexOf('async function scanOtaLogStream(');
-for (const name of ['getOtaSensorInfoChartHistory','renderSensorTimeline','formatSensorConnection','getOtaChartHistory','otaChartSampleDescription','getMessagesTimezone','formatMessageSiteTime','messagesInSiteTimezone','formatMessageLatency','getMessagesTimezoneSource','renderMessagesSiteContext','openMessagesSiteRaw','setMessagePayloadWrap','normalizeMessageStatus','parseMessagesData','formatEpochOrDate']) {
+for (const name of ['getOtaSensorInfoChartHistory','renderSensorTimeline','formatSensorConnection','getOtaChartHistory','otaChartSampleDescription','getMessagesTimezone','formatMessageSiteTime','formatEpochMillisInTimezone','formatLastTimeToken','messagesInSiteTimezone','formatMessageLatency','getMessagesTimezoneSource','renderMessagesSiteContext','openMessagesSiteRaw','setMessagePayloadWrap','normalizeMessageStatus','parseMessagesData','formatEpochOrDate']) {
   const start = script.indexOf(`function ${name}(`);
   vm.runInContext(script.slice(start,script.indexOf('\n}',start)+2),ctx);
 }
+
+test('last time token excludes appended restrictions and uses site timezone with explicit fallback', () => {
+  const context = vm.createContext({
+    finalizeValue: ctx.finalizeValue,
+    formatDateFriendly: () => 'date', filterMigrationFlags() {}, filterKvTable() {},
+    formatLastTimeToken: ctx.formatLastTimeToken, escapeHtml: ctx.escapeHtml,
+    currentParsedDoc: {sections:{Renatus_Entity:{parsed:{entities:[{category:'site',tz:'America/New_York'}]}}}}
+  });
+  for (const name of ['parseRenatusPrefsData', 'parseSectionData', 'renderMapsLink', 'renderRenatusPrefsPane']) {
+    const start = script.indexOf(`function ${name}(`);
+    vm.runInContext(script.slice(start, script.indexOf('\n}', start) + 2), context);
+  }
+  for (const suffix of ['\nApp Restrictions: AAAAAA==', ' App Restrictions: AAAAAA==', '']) {
+    const section = context.parseSectionData('a75f.io.renatus_preferences', `city: Eustis\nlastTimeToken: 1796997612749${suffix}`);
+    assert.equal(section.entries.lastTimeToken, 1796997612749);
+    assert.equal(section.parsed.lastTimeToken, '1796997612749');
+    assert.ok(section.rawText.includes(`1796997612749${suffix}`));
+    const pane = {};
+    context.renderRenatusPrefsPane(pane, section);
+    assert.match(pane.innerHTML, /<div class="info-item" style="align-items: center;"><span class="info-label">Last Time Token:<\/span><span class="info-value" style="white-space: pre-line;">1796997612749\n\[.*America\/New_York\]<\/span>/);
+    assert.doesNotMatch(pane.innerHTML, /App Restrictions/);
+  }
+  const invalid = context.parseSectionData('a75f.io.renatus_preferences', 'lastTimeToken: not-a-token\nunrecognized continuation');
+  assert.equal(invalid.entries.lastTimeToken, 'not-a-token\nunrecognized continuation');
+  const doc = zones => ({sections:{Renatus_Entity:{parsed:{entities:zones.map(tz => ({category:'site',tz}))}}}});
+  const raw = '1796997612749';
+  const utc = ctx.formatMessageSiteTime(raw, 'UTC');
+  const ny = ctx.formatMessageSiteTime(raw, 'America/New_York');
+  assert.equal(ctx.formatLastTimeToken(raw, doc(['America/New_York'])), `${raw}\n[${ny} America/New_York]`);
+  assert.equal(ctx.formatLastTimeToken(raw, doc([])), `${raw}\n[${utc} UTC; site timezone unavailable or ambiguous]`);
+  assert.equal(ctx.formatLastTimeToken(raw, doc(['America/New_York','Asia/Kolkata'])), `${raw}\n[${utc} UTC; site timezone unavailable or ambiguous]`);
+  assert.equal(ctx.formatLastTimeToken(0, doc(['UTC'])), '0\n[1970-01-01 00:00:00.000 UTC]');
+  assert.equal(ctx.formatLastTimeToken('1000000000', doc(['UTC'])), '1000000000\n[1970-01-12 13:46:40.000 UTC]');
+  assert.equal(ctx.formatLastTimeToken('99999999999999999999', doc([])), '99999999999999999999 [invalid epoch milliseconds]');
+  assert.equal(ctx.formatLastTimeToken('bogus', doc([])), 'bogus [invalid epoch milliseconds]');
+  assert.equal(ctx.formatLastTimeToken('N/A', doc([])), 'N/A');
+});
 
 test('Kotlin Message records retain nested ids without becoming standalone JSON messages', () => {
   const record = 'Message(messageId=1796997370935-0, command=removeEntity, id=null, ids=[{"val":"cb9cda8e-2142-44dd-a82e-90e758c0e028"}], value=null, who=null, level=null, remoteCmdType=null, remoteCmdLevel=null, version=null, timeToken=1796997370935, receivedTime=1796997370299, handledTime=1796997370356, handlingStatus=true, retryCount=0, error=, autoCXStopTime=, autoCXState=0, loglevel=, sequenceId=null, target_id=d3a0f5b3-155b-4d2d-ace2-6883bd07241b, target_scope=CCU, bundle_id=null, duration=null, appliedData=null, targetDevice1=null, targetDevice2=null, deviceVersion1=null, deviceVersion2=null)';

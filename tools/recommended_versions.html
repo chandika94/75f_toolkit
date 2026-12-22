@@ -1551,6 +1551,7 @@
           <a href="./timezone_comparison.html" class="suite-nav-link"><span aria-hidden="true">🌐</span> TZ Comparison</a>
           <a href="./pi_loop_simulator.html" class="suite-nav-link"><span aria-hidden="true">🎛️</span> PI Loop Simulator</a>
           <a href="./json_data_explorer.html" class="suite-nav-link"><span aria-hidden="true">🔎</span> JSON Data Explorer</a>
+          <a href="./ota_logs_analyzer.html" class="suite-nav-link"><span aria-hidden="true">📶</span> OTA Logs Analyzer</a>
         </div>
       </details>
     </div>
@@ -5586,20 +5587,27 @@ function initializeToolkitUpdates(history, orderedToolTitles) {
 }
 initializeToolkitUpdates([
   {
-    "id": "ccu-traces-bacnet-export-guide-navigation-20261215",
-    "timestamp": "2026-12-15T14:26:23-06:00",
+    "id": "ota-logs-analyzer-20261218",
+    "timestamp": "2026-12-18T10:32:34+05:30",
+    "title": "OTA Logs Analyzer: OTA outcomes, reboots and progress over time",
+    "files": [
+      "ota_logs_analyzer.html"
+    ],
+    "changes": [
+      "New OTA Logs Analyzer: load CCU, CM, device and sensor logs together (text, .hex, ZIP or 7z) to see how many OTAs were triggered, whether each new image actually loaded, and how many times devices rebooted.",
+      "Mark each OTA as Applied, Not applied, Interrupted, Waiting or Already on device, with a step-by-step story from trigger and packet transfer through verification, reboot, bootloader image checks (including fallback to the previous image) and the version that came up. Sensor OTAs follow the image from device to sensor and confirm the sensor's reported version.",
+      "Explore OTA activity and transfer progress on interactive charts with a shared time window, drag-to-zoom, a full-range strip and a hover readout of running version, OTA progress and the last reboot.",
+      "List every reboot with its reset cause, the version running afterwards and whether it followed or interrupted an OTA, plus a running-version history.",
+      "Open any step in a log viewer that shows the matching lines in context: whole bootloader and application blocks for reboots, every corrupt packet with Previous/Next, and more lines on demand. Close it with Esc or a click outside."
+    ]
+  },
+  {
+    "id": "020543d",
+    "timestamp": "2026-12-15T14:27:51-06:00",
     "title": "CCU trace copying, clearer BACnet exports and guide navigation",
     "files": [
       "remote_ccu_logs_analyzer.html",
-      "ccu_logs_comparison.html",
-      "haystack_domain_models_comparison.html",
-      "haystack_domain_points_decoder.html",
-      "json_data_explorer.html",
-      "pcn_settings_decoder.html",
-      "pi_loop_simulator.html",
-      "recommended_versions.html",
-      "smartnode_regular_update_decoder.html",
-      "timezone_comparison.html"
+      "ccu_logs_comparison.html"
     ],
     "changes": [
       "Copy an individual crash with its source, restart context, incident, root cause and displayed call stack, or use Copy All Traces to include every crash in one clipboard action.",
@@ -5611,8 +5619,8 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "toolkit-search-sensor-graphs-artifact-comparison-20261215",
-    "timestamp": "2026-12-15T17:59:18+05:30",
+    "id": "f66258d",
+    "timestamp": "2026-12-15T18:01:07+05:30",
     "title": "Search highlights, sensor transitions and artifact comparison",
     "files": [
       "remote_ccu_logs_analyzer.html",
@@ -5644,15 +5652,7 @@ initializeToolkitUpdates([
     "title": "OTA diagnostics, reset alerts and accurate USB events",
     "files": [
       "remote_ccu_logs_analyzer.html",
-      "ccu_logs_comparison.html",
-      "haystack_domain_models_comparison.html",
-      "haystack_domain_points_decoder.html",
-      "json_data_explorer.html",
-      "pcn_settings_decoder.html",
-      "pi_loop_simulator.html",
-      "recommended_versions.html",
-      "smartnode_regular_update_decoder.html",
-      "timezone_comparison.html"
+      "ccu_logs_comparison.html"
     ],
     "changes": [
       "Separate firmware and sequence OTA attempts at actual request boundaries, identify transfer hops from packet evidence, and show sequence names, slave IDs and trigger times without merging later retries into earlier successes.",
@@ -5686,15 +5686,7 @@ initializeToolkitUpdates([
     "title": "EaaS equipment caches and diagnostic improvements",
     "files": [
       "remote_ccu_logs_analyzer.html",
-      "ccu_logs_comparison.html",
-      "haystack_domain_models_comparison.html",
-      "haystack_domain_points_decoder.html",
-      "json_data_explorer.html",
-      "pcn_settings_decoder.html",
-      "pi_loop_simulator.html",
-      "recommended_versions.html",
-      "smartnode_regular_update_decoder.html",
-      "timezone_comparison.html"
+      "ccu_logs_comparison.html"
     ],
     "changes": [
       "Decode nested EnergyAsAFirstClassCitizenEvaluation equipment_caches for nameplate-based, external, CT-based and unknown cache types.",
@@ -5977,6 +5969,19 @@ initializeToolkitUpdates([
       "Plain Renatus searches now match exact tag or populated field names in both analyzer and comparison, including their three subviews and filtered exports. Searching schedule no longer matches scheduleStatus or quoted display/domain names.",
       "Search values explicitly with dis==\"full display name\", domainName==\"equipScheduleStatus\" or id==@entity-id. Boolean tag queries and copied reference expressions remain supported; explicit ==text and !=text retain indexed-text substring matching.",
       "Double-click start_toolkit.bat on Windows to start Python 3, open the local toolkit and enable browser app installation. The launcher reuses a verified running toolkit server and reports missing Python or port conflicts."
+    ]
+  },
+  {
+    "id": "ccu-logs-analyzer-entity-search-235442b",
+    "timestamp": "2026-12-12T04:17:37+05:30",
+    "title": "CCU Logs Analyzer entity search",
+    "files": [
+      "remote_ccu_logs_analyzer.html"
+    ],
+    "changes": [
+      "Search Renatus entities with the same query syntax as CCU Logs Comparison: exact field equality and inequality, quoted and @-prefixed IDs, AND/OR/NOT with nested parentheses, reference presence, and mixed marker and key/value criteria.",
+      "Highlight matching markers, reference fields and key/value tags, with badges beside entity names when matching tags are hidden.",
+      "Show references by their full *Ref keys and copy IDs and references with consistent icons. Copying a pointRef produces a query that finds both the point and the entities that reference it."
     ]
   },
   {
@@ -6294,6 +6299,10 @@ initializeToolkitUpdates([
   [
     "json_data_explorer.html",
     "75F Toolkit - JSON Data Explorer"
+  ],
+  [
+    "ota_logs_analyzer.html",
+    "75F Toolkit - OTA Logs Analyzer"
   ]
 ]);
 })();

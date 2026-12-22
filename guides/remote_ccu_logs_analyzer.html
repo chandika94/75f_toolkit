@@ -33,6 +33,7 @@
           <a href="./timezone_comparison.html" class="suite-nav-link"><span aria-hidden="true">🌐</span> TZ Comparison</a>
           <a href="./pi_loop_simulator.html" class="suite-nav-link"><span aria-hidden="true">🎛️</span> PI Loop Simulator</a>
           <a href="./json_data_explorer.html" class="suite-nav-link"><span aria-hidden="true">🔎</span> JSON Data Explorer</a>
+          <a href="./ota_logs_analyzer.html" class="suite-nav-link"><span aria-hidden="true">📶</span> OTA Logs Analyzer</a>
         </div>
       </details>
     </div>
@@ -212,7 +213,7 @@
         </figure>
         <ul>
           <li><strong>📍 Site &amp; Facility Location</strong>: address, city, outside temperature and precipitation.</li>
-          <li><strong>💻 CCU Architecture &amp; Status</strong>: whether the CCU is registered, its role (primary or not), installation type, storage and database box sizes, <strong>Sync Start Time</strong> and <strong>Last Time Token</strong>.</li>
+          <li><strong>💻 CCU Architecture &amp; Status</strong>: whether the CCU is registered, its role (primary or not), installation type, storage and database box sizes, <strong>Sync Start Time</strong> and <strong>Last Time Token</strong>. The token is shown as epoch milliseconds and site time using the site entity's time zone; UTC is explicitly labeled when the site time zone is unavailable or ambiguous.</li>
           <li><strong>🌐 BACnet_Config</strong>: a short BACnet summary. Click <strong>View Details →</strong> to see all of it.</li>
           <li><strong>🚩 CCU Schema &amp; Feature Migration Flags</strong>: each migration is shown as <strong>DONE</strong> or <strong>PENDING</strong>. Use <strong>Done</strong> and <strong>Pending</strong> to filter. A migration that stays pending after an upgrade is worth reporting.</li>
           <li><strong>🔍 All Preferences Keys &amp; Values</strong>: every key with its type and value. Type in <strong>Search keys or values...</strong> to find a key. Use <strong>Copy</strong> on a row or <strong>📋 Copy All</strong> for the whole list. Epoch timestamps are also shown as readable dates.</li>

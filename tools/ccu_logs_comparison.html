@@ -454,6 +454,7 @@ table { border-collapse:collapse; width:100%; font-size:.8rem; } th,td { text-al
           <a href="./timezone_comparison.html" class="suite-nav-link"><span aria-hidden="true">🌐</span> TZ Comparison</a>
           <a href="./pi_loop_simulator.html" class="suite-nav-link"><span aria-hidden="true">🎛️</span> PI Loop Simulator</a>
           <a href="./json_data_explorer.html" class="suite-nav-link"><span aria-hidden="true">🔎</span> JSON Data Explorer</a>
+          <a href="./ota_logs_analyzer.html" class="suite-nav-link"><span aria-hidden="true">📶</span> OTA Logs Analyzer</a>
         </div>
       </details>
       <span class="suite-nav-current"><span class="suite-nav-next" aria-hidden="true">▶️</span><a href="./ccu_logs_comparison.html" class="suite-nav-link active" aria-current="page"><span aria-hidden="true">🔀</span> CCU Logs Comparison</a></span>
@@ -1551,6 +1552,11 @@ function parseSectionData(name, body) {
 
   if (currentKey) {
     sectionObj.entries[currentKey] = finalizeValue(currentValueLines.join('\n'));
+  }
+
+  if (name === 'a75f.io.renatus_preferences' && typeof sectionObj.entries.lastTimeToken === 'string') {
+    const token = sectionObj.entries.lastTimeToken.match(/^(-?\d+)(?:\s+App Restrictions\s*:[\s\S]*)?$/i);
+    if (token) sectionObj.entries.lastTimeToken = finalizeValue(token[1]);
   }
 
   // Specific section post-processing
@@ -5639,7 +5645,7 @@ function parseRenatusPrefsData(entries) {
   const appDataSize = entries['APP_DATA_SIZE'] !== undefined ? `${entries['APP_DATA_SIZE']} MB` : 'N/A';
   const hisBoxSize = entries['HIS_BOX_SIZE'] !== undefined ? `${entries['HIS_BOX_SIZE']} records` : 'N/A';
   const syncStartTime = entries['syncStartTime'] ? formatDateFriendly(entries['syncStartTime']) : 'N/A';
-  const lastTimeToken = entries['lastTimeToken'] ? formatDateFriendly(entries['lastTimeToken']) : 'N/A';
+  const lastTimeToken = entries['lastTimeToken'] == null ? 'N/A' : String(entries['lastTimeToken']);
 
   // Collect all *_SIZE* fields dynamically
   const sizeMetrics = [];
@@ -7608,8 +7614,8 @@ function formatMessageLatency(milliseconds) {
   return `${days ? `${days}d ` : ''}${days || hours ? `${hours}h ` : ''}${minutes}m ${seconds}s`;
 }
 
-function getMessagesTimezoneSource() {
-  const section = currentParsedDoc?.sections?.Renatus_Entity;
+function getMessagesTimezoneSource(doc = currentParsedDoc) {
+  const section = doc?.sections?.Renatus_Entity;
   const sites = section?.parsed?.entities?.filter(entity => entity.category === 'site') || [];
   const source = section?.sourceFile || section?.name || 'Renatus_Entity_Writable*';
   const siteNames = sites.map(site => site.dis || site.raw?.dis || site.id).filter(Boolean);
@@ -7692,14 +7698,31 @@ function formatMessageSiteTime(value, timeZone) {
   const number = Number(text);
   const digits = text.replace(/^-/, '').length;
   const milliseconds = digits === 10 ? number * 1000 : digits > 13 ? Math.trunc(number / 1000) : number;
+  return formatEpochMillisInTimezone(milliseconds, timeZone) || String(value);
+}
+
+function formatEpochMillisInTimezone(milliseconds, timeZone) {
   const date = new Date(milliseconds);
-  if (!Number.isFinite(date.getTime())) return String(value);
+  if (!Number.isFinite(date.getTime())) return null;
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone, year:'numeric', month:'2-digit', day:'2-digit',
     hour:'2-digit', minute:'2-digit', second:'2-digit', fractionalSecondDigits:3, hourCycle:'h23'
   }).formatToParts(date);
   const fields = Object.fromEntries(parts.map(part => [part.type,part.value]));
   return `${fields.year}-${fields.month}-${fields.day} ${fields.hour}:${fields.minute}:${fields.second}.${fields.fractionalSecond}`;
+}
+
+function formatLastTimeToken(value, doc) {
+  if (value === null || value === undefined || value === '' || value === 'N/A') return 'N/A';
+  const text = String(value).trim();
+  const milliseconds = Number(text);
+  if (!/^-?\d+$/.test(text) || !Number.isSafeInteger(milliseconds) || !Number.isFinite(new Date(milliseconds).getTime())) {
+    return `${text} [invalid epoch milliseconds]`;
+  }
+  const source = getMessagesTimezoneSource(doc);
+  const zone = source.valid ? source.siteDetails[0].timezone : 'UTC';
+  const label = source.valid ? zone : 'UTC; site timezone unavailable or ambiguous';
+  return `${text}\n[${formatEpochMillisInTimezone(milliseconds, zone)} ${label}]`;
 }
 
 function messagesInSiteTimezone(messages) {
@@ -9053,9 +9076,14 @@ function copyEnergyRaw() {
 }
 
 // Copy Entity ID helper with two query forms: (id==\"entityId\" or id==@entityId)
-function copyEntityId(rawId, el) {
+function buildEntityIdQuery(rawId, includeScheduleRef) {
   const cleanId = String(rawId || '').replace(/^@+/, '').trim();
-  const textToCopy = `(id==\\"${cleanId}\\" or id==@${cleanId})`;
+  const scheduleTerms = includeScheduleRef ? ` or scheduleRef==\\"${cleanId}\\" or scheduleRef==@${cleanId}` : '';
+  return `(id==\\"${cleanId}\\" or id==@${cleanId}${scheduleTerms})`;
+}
+
+function copyEntityId(rawId, el, includeScheduleRef) {
+  const textToCopy = buildEntityIdQuery(rawId, includeScheduleRef === true);
 
   const handleSuccess = () => {
     if (el) {
@@ -9737,10 +9765,10 @@ function renderEntityTableRow(ent, siteTz) {
             <span>${ent.icon}</span> ${escapeHtml(ent.categoryTitle || ent.category)}
           </span>
           <div style="display: flex; align-items: center; gap: 6px; width: 100%;">
-          <span style="font-family: var(--font-mono); font-size: 11px; color: var(--accent-purple); word-break: break-all; cursor: pointer; line-height: 1.3;" onclick="copyEntityId('${escapeHtml(jsCleanEntId)}', this)" title="Click to copy (id==\\&quot;${escapeHtml(cleanEntId)}\\&quot; or id==@${escapeHtml(cleanEntId)})">
+          <span style="font-family: var(--font-mono); font-size: 11px; color: var(--accent-purple); word-break: break-all; cursor: pointer; line-height: 1.3;" onclick="copyEntityId('${escapeHtml(jsCleanEntId)}', this, ${ent.category === 'schedule'})" title="Click to copy ${escapeHtml(buildEntityIdQuery(cleanEntId, ent.category === 'schedule'))}">
             ${escapeHtml(ent.id)}
           </span>
-          <button type="button" class="btn btn-outline btn-sm copy-entity-id-btn" onclick="copyEntityId('${escapeHtml(jsCleanEntId)}', this)" aria-label="Copy entity ID ${escapeHtml(cleanEntId)}" title="Copy entity ID" style="padding: 1px 5px; font-size: 10px; height: 18px; line-height: 1; border-radius: 3px; flex-shrink: 0;">&#128203;</button>
+          <button type="button" class="btn btn-outline btn-sm copy-entity-id-btn" onclick="copyEntityId('${escapeHtml(jsCleanEntId)}', this, ${ent.category === 'schedule'})" aria-label="Copy entity ID ${escapeHtml(cleanEntId)}" title="Copy entity ID" style="padding: 1px 5px; font-size: 10px; height: 18px; line-height: 1; border-radius: 3px; flex-shrink: 0;">&#128203;</button>
           </div>
         </div>
       </td>
@@ -12395,6 +12423,12 @@ function renderSanityReportPane(paneEl, secData) {
 }
 
 // Section Meta Configuration
+function renderMapsLink(p) {
+  const parts = [p.address, p.city, p.state].map(v => String(v ?? '').trim()).filter(v => v && v !== 'N/A');
+  if (!parts.length) return '';
+  const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(parts.join(', '))}`;
+  return ` <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" title="Open in Google Maps" aria-label="Open location in Google Maps" style="text-decoration: none; margin-left: 4px;">&#128205;</a>`;
+}
 const SECTION_CONFIG = {
   'CCU_Info': { name: 'CCU System Info', icon: 'ℹ️', badgeType: 'props' },
   'Renatus_USB_Events': { name: 'USB Events', icon: '🔌', badgeType: 'events' },
@@ -12426,8 +12460,8 @@ const SECTION_CONFIG = {
 };
 
 const SECTION_ORDER = [
-  'CCU_Info',
   'a75f.io.renatus_preferences',
+  'CCU_Info',
   'Renatus_USB_Events',
   'Renatus_Messages',
   'EnergyAsA',
@@ -12582,12 +12616,12 @@ function renderSectionTabBar(sections) {
     renderPaneContent(pane, key, sec);
   });
 
-  // Activate first available tab (or CCU_Info, or a75f, or rebootDataCache, or BACnet, or ANR)
+  // Activate preferences when available, otherwise retain the existing fallback order.
   let initialKey = sortedKeys[0];
-  if (sortedKeys.includes('CCU_Info')) {
-    initialKey = 'CCU_Info';
-  } else if (sortedKeys.includes('a75f.io.renatus_preferences')) {
+  if (sortedKeys.includes('a75f.io.renatus_preferences')) {
     initialKey = 'a75f.io.renatus_preferences';
+  } else if (sortedKeys.includes('CCU_Info')) {
+    initialKey = 'CCU_Info';
   } else if (sortedKeys.includes('rebootDataCache')) {
     initialKey = 'rebootDataCache';
   } else if (sortedKeys.includes('BACnet_Config')) {
@@ -13155,6 +13189,7 @@ function renderRenatusPrefsPane(paneEl, secData) {
           <div class="info-item"><span class="info-label">Facility / Site Name:</span><span class="info-value" style="font-weight: 700; color: var(--accent-primary);">${escapeHtml(siteName)}</span></div>
           <div class="info-item"><span class="info-label">Address:</span><span class="info-value">${escapeHtml(p.address)}</span></div>
           <div class="info-item"><span class="info-label">City & State:</span><span class="info-value">${escapeHtml(p.city)}${p.city && p.state ? ', ' : ''}${escapeHtml(p.state)}</span></div>
+          <div class="info-item"><span class="info-label">Facility Location:</span><span class="info-value">${renderMapsLink(p) || 'N/A'}</span></div>
           <div class="info-item"><span class="info-label">Outside Ambient Temp:</span><span class="info-value" style="color: var(--accent-orange); font-weight: 700;">${tempDisplay}</span></div>
           <div class="info-item"><span class="info-label">Precipitation:</span><span class="info-value" style="color: var(--accent-teal); font-weight: 700;">${precipDisplay}</span></div>
         </div>
@@ -13192,7 +13227,7 @@ function renderRenatusPrefsPane(paneEl, secData) {
             <div class="info-item"><span class="info-label">HIS Box Size:</span><span class="info-value">${p.hisBoxSize}</span></div>
           `}
           <div class="info-item"><span class="info-label">Sync Start Time:</span><span class="info-value">${p.syncStartTime}</span></div>
-          <div class="info-item"><span class="info-label">Last Time Token:</span><span class="info-value">${p.lastTimeToken}</span></div>
+          <div class="info-item" style="align-items: center;"><span class="info-label">Last Time Token:</span><span class="info-value" style="white-space: pre-line;">${escapeHtml(formatLastTimeToken(p.lastTimeToken, currentParsedDoc))}</span></div>
         </div>
       </div>
 
@@ -16999,7 +17034,7 @@ function setupEventListeners() {
 
 
 
-return { unzipBuffer, normalizePreferencesText, parsePrefsDocument, parseEntitySection, parseCcuInfoSection, parseUsbEventsSection, parseMessagesSection, parseEnergySection, hasBacnetData, buildBacnetGroups, bacnetText, bacnetRef, buildMultiSheetXlsxFile, entityComparisonRenderer, renderBacnetConfigPane, renderCcuTabletInfoSection, renderCcuNetworkSection, renderCcuMemorySection, renderCcuBundleAppsSection, renderCcuAdditionalPropsSection, SECTION_CONFIG, SECTION_ORDER };
+return { unzipBuffer, normalizePreferencesText, parsePrefsDocument, parseEntitySection, parseCcuInfoSection, parseUsbEventsSection, parseMessagesSection, parseEnergySection, hasBacnetData, buildBacnetGroups, bacnetText, bacnetRef, buildMultiSheetXlsxFile, formatLastTimeToken, entityComparisonRenderer, renderBacnetConfigPane, renderCcuTabletInfoSection, renderCcuNetworkSection, renderCcuMemorySection, renderCcuBundleAppsSection, renderCcuAdditionalPropsSection, SECTION_CONFIG, SECTION_ORDER };
 })();
 </script>
 <!-- END CCU PARSER -->
@@ -17683,7 +17718,8 @@ function renderComponentTabs() {
     const ai = order.indexOf(a), bi = order.indexOf(b);
     return ai < 0 ? (bi < 0 ? a.localeCompare(b) : 1) : bi < 0 ? -1 : ai - bi;
   });
-  if (!keys.includes(state.component)) state.component = keys.includes('BACnet_Config') ? 'BACnet_Config' : keys[0] || null;
+  if (!keys.includes(state.component)) state.component = keys.includes('a75f.io.renatus_preferences')
+    ? 'a75f.io.renatus_preferences' : keys.includes('BACnet_Config') ? 'BACnet_Config' : keys[0] || null;
   document.getElementById('componentTabs').innerHTML = keys.map(key => {
     const config = analyzerParser.SECTION_CONFIG[key] || {name:key, icon:'📄'};
     return `<button type="button" class="component-tab" data-component="${escapeText(key)}" aria-selected="${key === state.component}"><span>${escapeText(config.icon)}</span><span>${escapeText(config.name)}</span></button>`;
@@ -17757,8 +17793,15 @@ function filteredRows() {
   });
 }
 
+function formatComparisonRow(row) {
+  if (row.section !== 'CCU Preferences' || row.object !== '$["lastTimeToken"]') return row;
+  return {...row,
+    a: row.a === undefined ? undefined : analyzerParser.formatLastTimeToken(row.a, state.A?.document),
+    b: row.b === undefined ? undefined : analyzerParser.formatLastTimeToken(row.b, state.B?.document)};
+}
+
 function render() {
-  const visible = filteredRows();
+  const visible = filteredRows().map(formatComparisonRow);
   const inline = document.getElementById('comparisonMode').value !== 'diff';
   const selectedStatus = document.getElementById('statusFilter').value;
   document.querySelectorAll('[data-status-filter]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.statusFilter === selectedStatus)));
@@ -17958,7 +18001,10 @@ function wireEntityComparisonControls(root, parsed, entities, refresh) {
           } else {
             const value = String(rawId || element.textContent.trim()).replace(/^@+/,'');
             const key = call[1] === 'copyParentReference' ? argumentsList[0] : 'id';
-            copyEntityComparisonText(analyzerParser.entityComparisonRenderer.referenceQuery(key,value),element);
+            const renderer = analyzerParser.entityComparisonRenderer;
+            copyEntityComparisonText(key === 'id'
+              ? renderer.idQuery(value,/,\s*true\s*\)\s*$/.test(call[2]) || entities.get(id)?.category === 'schedule')
+              : renderer.referenceQuery(key,value),element);
           }
         });
       } else if (call && ['copyEntityJson','copyPriorityArraysJson','copyEntityRaw'].includes(call[1])) {
@@ -18927,7 +18973,7 @@ async function exportComparisonExcel(objectsOnly = false) {
   document.getElementById('exportStatus').textContent = 'Preparing download…';
   document.getElementById('error').textContent = '';
   try {
-    const visible = filteredRows();
+    const visible = filteredRows().map(formatComparisonRow);
     const rows = visible.map(r => [r.section, r.object, r.field, r.status, displayValue(r.a), displayValue(r.b)]);
     const cellStyles = visible.map(r => [
       '', '', '', r.status,
@@ -18989,7 +19035,7 @@ async function exportComparisonExcel(objectsOnly = false) {
 
 async function selectArchive(side, file) {
   const version = ++state.version[side], status = document.getElementById(`state${side}`);
-  state[side] = null; document.getElementById('results').hidden = true; document.getElementById('error').textContent = '';
+  state[side] = null; state.component = null; document.getElementById('results').hidden = true; document.getElementById('error').textContent = '';
   if (!file) { status.textContent = `No ${side === 'A' ? 'baseline' : 'target'} log loaded`; return; }
   status.textContent = 'Reading archive…';
   let comparing = false;
@@ -19366,20 +19412,27 @@ function initializeToolkitUpdates(history, orderedToolTitles) {
 }
 initializeToolkitUpdates([
   {
-    "id": "ccu-traces-bacnet-export-guide-navigation-20261215",
-    "timestamp": "2026-12-15T14:26:23-06:00",
+    "id": "ota-logs-analyzer-20261218",
+    "timestamp": "2026-12-18T10:32:34+05:30",
+    "title": "OTA Logs Analyzer: OTA outcomes, reboots and progress over time",
+    "files": [
+      "ota_logs_analyzer.html"
+    ],
+    "changes": [
+      "New OTA Logs Analyzer: load CCU, CM, device and sensor logs together (text, .hex, ZIP or 7z) to see how many OTAs were triggered, whether each new image actually loaded, and how many times devices rebooted.",
+      "Mark each OTA as Applied, Not applied, Interrupted, Waiting or Already on device, with a step-by-step story from trigger and packet transfer through verification, reboot, bootloader image checks (including fallback to the previous image) and the version that came up. Sensor OTAs follow the image from device to sensor and confirm the sensor's reported version.",
+      "Explore OTA activity and transfer progress on interactive charts with a shared time window, drag-to-zoom, a full-range strip and a hover readout of running version, OTA progress and the last reboot.",
+      "List every reboot with its reset cause, the version running afterwards and whether it followed or interrupted an OTA, plus a running-version history.",
+      "Open any step in a log viewer that shows the matching lines in context: whole bootloader and application blocks for reboots, every corrupt packet with Previous/Next, and more lines on demand. Close it with Esc or a click outside."
+    ]
+  },
+  {
+    "id": "020543d",
+    "timestamp": "2026-12-15T14:27:51-06:00",
     "title": "CCU trace copying, clearer BACnet exports and guide navigation",
     "files": [
       "remote_ccu_logs_analyzer.html",
-      "ccu_logs_comparison.html",
-      "haystack_domain_models_comparison.html",
-      "haystack_domain_points_decoder.html",
-      "json_data_explorer.html",
-      "pcn_settings_decoder.html",
-      "pi_loop_simulator.html",
-      "recommended_versions.html",
-      "smartnode_regular_update_decoder.html",
-      "timezone_comparison.html"
+      "ccu_logs_comparison.html"
     ],
     "changes": [
       "Copy an individual crash with its source, restart context, incident, root cause and displayed call stack, or use Copy All Traces to include every crash in one clipboard action.",
@@ -19391,8 +19444,8 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "toolkit-search-sensor-graphs-artifact-comparison-20261215",
-    "timestamp": "2026-12-15T17:59:18+05:30",
+    "id": "f66258d",
+    "timestamp": "2026-12-15T18:01:07+05:30",
     "title": "Search highlights, sensor transitions and artifact comparison",
     "files": [
       "remote_ccu_logs_analyzer.html",
@@ -19424,15 +19477,7 @@ initializeToolkitUpdates([
     "title": "OTA diagnostics, reset alerts and accurate USB events",
     "files": [
       "remote_ccu_logs_analyzer.html",
-      "ccu_logs_comparison.html",
-      "haystack_domain_models_comparison.html",
-      "haystack_domain_points_decoder.html",
-      "json_data_explorer.html",
-      "pcn_settings_decoder.html",
-      "pi_loop_simulator.html",
-      "recommended_versions.html",
-      "smartnode_regular_update_decoder.html",
-      "timezone_comparison.html"
+      "ccu_logs_comparison.html"
     ],
     "changes": [
       "Separate firmware and sequence OTA attempts at actual request boundaries, identify transfer hops from packet evidence, and show sequence names, slave IDs and trigger times without merging later retries into earlier successes.",
@@ -19466,15 +19511,7 @@ initializeToolkitUpdates([
     "title": "EaaS equipment caches and diagnostic improvements",
     "files": [
       "remote_ccu_logs_analyzer.html",
-      "ccu_logs_comparison.html",
-      "haystack_domain_models_comparison.html",
-      "haystack_domain_points_decoder.html",
-      "json_data_explorer.html",
-      "pcn_settings_decoder.html",
-      "pi_loop_simulator.html",
-      "recommended_versions.html",
-      "smartnode_regular_update_decoder.html",
-      "timezone_comparison.html"
+      "ccu_logs_comparison.html"
     ],
     "changes": [
       "Decode nested EnergyAsAFirstClassCitizenEvaluation equipment_caches for nameplate-based, external, CT-based and unknown cache types.",
@@ -19757,6 +19794,19 @@ initializeToolkitUpdates([
       "Plain Renatus searches now match exact tag or populated field names in both analyzer and comparison, including their three subviews and filtered exports. Searching schedule no longer matches scheduleStatus or quoted display/domain names.",
       "Search values explicitly with dis==\"full display name\", domainName==\"equipScheduleStatus\" or id==@entity-id. Boolean tag queries and copied reference expressions remain supported; explicit ==text and !=text retain indexed-text substring matching.",
       "Double-click start_toolkit.bat on Windows to start Python 3, open the local toolkit and enable browser app installation. The launcher reuses a verified running toolkit server and reports missing Python or port conflicts."
+    ]
+  },
+  {
+    "id": "ccu-logs-analyzer-entity-search-235442b",
+    "timestamp": "2026-12-12T04:17:37+05:30",
+    "title": "CCU Logs Analyzer entity search",
+    "files": [
+      "remote_ccu_logs_analyzer.html"
+    ],
+    "changes": [
+      "Search Renatus entities with the same query syntax as CCU Logs Comparison: exact field equality and inequality, quoted and @-prefixed IDs, AND/OR/NOT with nested parentheses, reference presence, and mixed marker and key/value criteria.",
+      "Highlight matching markers, reference fields and key/value tags, with badges beside entity names when matching tags are hidden.",
+      "Show references by their full *Ref keys and copy IDs and references with consistent icons. Copying a pointRef produces a query that finds both the point and the entities that reference it."
     ]
   },
   {
@@ -20074,6 +20124,10 @@ initializeToolkitUpdates([
   [
     "json_data_explorer.html",
     "75F Toolkit - JSON Data Explorer"
+  ],
+  [
+    "ota_logs_analyzer.html",
+    "75F Toolkit - OTA Logs Analyzer"
   ]
 ]);
 })();

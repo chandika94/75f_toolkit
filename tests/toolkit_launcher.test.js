@@ -41,6 +41,22 @@ test('an unresponsive existing server is reported without launching a second ser
   assert.match(result.stderr.replace(/\s+/g, ' '), /Port 8000 is not responding within 3 seconds/);
 });
 
+test('a server that closes connections is reported without stopping or starting a process', { skip: process.platform !== 'win32' }, () => {
+  for (const status of ['ConnectionClosed', 'ReceiveFailure', 'SendFailure', 'KeepAliveFailure']) {
+    const result = run(`
+      function Invoke-ToolkitRequest {
+        throw [System.Net.WebException]::new('Connection closed', [System.Net.WebExceptionStatus]::${status})
+      }
+      function Start-Process { throw 'must not start another server' }
+      function Stop-Process { throw 'must not stop an unverified server' }
+    `);
+    assert.equal(result.status, 1, result.stdout);
+    assert.match(result.stderr.replace(/\s+/g, ' '), /server on port 8000 closed the connection before it could be verified/);
+    assert.match(result.stderr.replace(/\s+/g, ' '), /Get-NetTCPConnection -LocalPort 8000 -State Listen/);
+    assert.match(result.stderr.replace(/\s+/g, ' '), /No process was stopped/);
+  }
+});
+
 test('transient startup timeouts are retried before opening the browser', { skip: process.platform !== 'win32' }, () => {
   const result = run(`
     $script:requests = 0

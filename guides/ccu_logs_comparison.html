@@ -32,6 +32,7 @@
           <a href="./timezone_comparison.html" class="suite-nav-link"><span aria-hidden="true">🌐</span> TZ Comparison</a>
           <a href="./pi_loop_simulator.html" class="suite-nav-link"><span aria-hidden="true">🎛️</span> PI Loop Simulator</a>
           <a href="./json_data_explorer.html" class="suite-nav-link"><span aria-hidden="true">🔎</span> JSON Data Explorer</a>
+          <a href="./ota_logs_analyzer.html" class="suite-nav-link"><span aria-hidden="true">📶</span> OTA Logs Analyzer</a>
         </div>
       </details>
       <span class="suite-nav-current"><span class="suite-nav-next" aria-hidden="true">▶️</span><a href="./ccu_logs_comparison.html" class="suite-nav-link active" aria-current="page"><span aria-hidden="true">🔀</span> CCU Logs Comparison</a></span>
@@ -82,6 +83,7 @@
       <p>The upload panel collapses after both logs load. Use <strong>Expand Input</strong> to reopen it. Open <strong>Fields</strong> to search and select multiple configuration paths and object fields; choose <strong>All fields</strong> to clear the selection. Click outside the picker or press Escape to close it. Field selections remain active when switching sections. Select <strong>Export Excel</strong> to download the currently filtered comparison offline, including an export details sheet with file names, selected fields, filters and any warnings. The button shows progress and temporarily prevents duplicate downloads. Status and affected values retain the comparison colors: green for added, red for removed, amber for modified, and neutral for unchanged.</p>
       <p>Added values appear in green, removed values in red and modified values in amber. Click a status chip or summary card to filter that status; click it again to show all statuses. You can also use the section, field, status and search controls to narrow results. The field selector lists configuration paths and exposed-object fields from both logs. BACnet summary cards count distinct compared points and devices, with configuration-field counts shown separately. Renatus Entities counts distinct entities. A matched record is modified if any field changes, including added or removed fields; added and removed records are counted once. Other components count comparison rows. Summary counts cover the full component, independent of filters.</p>
       <p>Choose an analyzer component from the tabs to restrict the difference table and Excel export to that component. BACnet Config includes both configuration parameters and exposed objects. Components without comparison support show a notice.</p>
+      <p>CCU Preferences displays each Last Time Token as epoch milliseconds and its corresponding site time, using the site entity in each archive. If a site time zone is unavailable or ambiguous, the displayed time is labeled UTC. Comparison status still uses the original token.</p>
     </section>
     <section id="renatus-search" aria-labelledby="renatus-search-title">
       <h2 id="renatus-search-title">Search Renatus entities</h2>

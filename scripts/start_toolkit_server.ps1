@@ -34,6 +34,14 @@ function Test-ToolkitServer {
             if ($Starting) { return $false }
             throw 'Port 8000 is not responding within 3 seconds. Close the existing Python server window and retry; do not start a second server on the same port.'
         }
+        if ($_.Exception.Status -in @(
+            [System.Net.WebExceptionStatus]::ConnectionClosed,
+            [System.Net.WebExceptionStatus]::ReceiveFailure,
+            [System.Net.WebExceptionStatus]::SendFailure,
+            [System.Net.WebExceptionStatus]::KeepAliveFailure
+        )) {
+            throw "A server on port 8000 closed the connection before it could be verified. Close its server window if appropriate, then retry. To identify the listener, run: Get-NetTCPConnection -LocalPort 8000 -State Listen | Select-Object LocalAddress, OwningProcess. No process was stopped. Details: $($_.Exception.Message)"
+        }
         throw "Cannot verify the server on port 8000: $($_.Exception.Message)"
     }
     $content = $response.Content

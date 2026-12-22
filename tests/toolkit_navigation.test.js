@@ -16,7 +16,7 @@ test('tool navigation follows the requested screen order', () => {
     'haystack_domain_points_decoder.html', 'haystack_domain_models_comparison.html',
     'remote_ccu_logs_analyzer.html', 'recommended_versions.html', 'ccu_logs_comparison.html',
     'pcn_settings_decoder.html', 'smartnode_regular_update_decoder.html', 'timezone_comparison.html',
-    'pi_loop_simulator.html', 'json_data_explorer.html'
+    'pi_loop_simulator.html', 'json_data_explorer.html', 'ota_logs_analyzer.html'
   ]);
   assert.equal(tools[2][1], 'CCU Logs Analyzer');
 });

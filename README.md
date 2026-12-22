@@ -16,6 +16,7 @@ Tool pages live in [tools/](tools/). Each tool has a README in [info/](info/) th
 8. **[PI Loop Simulator](tools/pi_loop_simulator.html)** - Interactive simulator and cross-repository parity analyzer for 75F PI control loops across **CCU** (`GenericPIController`, `ControlLoop`, `SystemPILoopController`), **CM4** (`picontrol_loop.c`), and **SmartNode / Commonv1** (`sn_profile_generic_pi.c`, `sn_profile_vav.c`, `sn_profile_dynamic_airflow_balancing.c`, `sn_profile_lighting_control.c`), featuring closed-loop plant simulation, open-loop waveforms, interactive stepping, CCU/node log replay, relay hysteresis, and side-by-side comparison. ([details](info/pi_loop_simulator.md))
 9. **[JSON Data Explorer](tools/json_data_explorer.html)** - Browse large JSON datasets as paginated tables with nested-object columns, global and per-column filtering, sorting, and filtered Excel/CSV exports. ([details](info/json_data_explorer.md))
 10. **[CCU Logs Comparison](tools/ccu_logs_comparison.html)** - Compare BACnet configuration and exposed objects across two remote CCU ZIP logs locally. ([details](info/ccu_logs_comparison.md))
+11. **[OTA Logs Analyzer](tools/ota_logs_analyzer.html)** - Analyze CCU Android logcat, CM, device, and sensor firmware evidence in a combined local timeline, with local ZIP/7z and text log uploads. ([details](info/ota_logs_analyzer.md))
 
 ## Search Highlighting
 
@@ -65,6 +66,12 @@ the toolkit. To stop it, close that window or double-click the launcher again
 and confirm the stop prompt. Choose no to keep the existing server running and
 open the toolkit. The launcher reports port conflicts or missing Python 3 explicitly.
 It works regardless of the directory it is launched from.
+
+If a server on port 8000 closes connections or does not respond, close its server
+window and retry if it is safe to do so. To identify the listener, run
+`Get-NetTCPConnection -LocalPort 8000 -State Listen | Select-Object LocalAddress, OwningProcess`
+in PowerShell, then inspect the reported PID with `Get-Process -Id <PID>`.
+The launcher will not stop an unverified server automatically.
 
 For production hosting, follow the **[Static Web Apps deployment guide](guides/deployment.md)**,
 including the dependency checklist, build order and Azure workflow example.

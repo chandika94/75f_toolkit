@@ -1,0 +1,24 @@
+{
+  "id": "../tools/ota_logs_analyzer.html",
+  "name": "75F Toolkit - OTA Logs Analyzer",
+  "short_name": "OTA Logs Analyzer",
+  "start_url": "../tools/ota_logs_analyzer.html",
+  "scope": "../",
+  "display": "standalone",
+  "background_color": "#164b7e",
+  "theme_color": "#164b7e",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

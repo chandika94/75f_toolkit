@@ -26,7 +26,7 @@ const html = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
 const a = html.indexOf(start), b = html.indexOf(end);
 if (a < 0 || b < a) throw new Error('Parser markers not found');
 const escaped = source.replace(/<\/script/gi, '<\\/script');
-const block = `${start}\n<script>\nconst analyzerParser = (() => {\n${escaped}\nreturn { unzipBuffer, normalizePreferencesText, parsePrefsDocument, parseEntitySection, parseCcuInfoSection, parseUsbEventsSection, parseMessagesSection, parseEnergySection, hasBacnetData, buildBacnetGroups, bacnetText, bacnetRef, buildMultiSheetXlsxFile, entityComparisonRenderer, renderBacnetConfigPane, renderCcuTabletInfoSection, renderCcuNetworkSection, renderCcuMemorySection, renderCcuBundleAppsSection, renderCcuAdditionalPropsSection, SECTION_CONFIG, SECTION_ORDER };\n})();\n</script>\n${end}`;
+const block = `${start}\n<script>\nconst analyzerParser = (() => {\n${escaped}\nreturn { unzipBuffer, normalizePreferencesText, parsePrefsDocument, parseEntitySection, parseCcuInfoSection, parseUsbEventsSection, parseMessagesSection, parseEnergySection, hasBacnetData, buildBacnetGroups, bacnetText, bacnetRef, buildMultiSheetXlsxFile, formatLastTimeToken, entityComparisonRenderer, renderBacnetConfigPane, renderCcuTabletInfoSection, renderCcuNetworkSection, renderCcuMemorySection, renderCcuBundleAppsSection, renderCcuAdditionalPropsSection, SECTION_CONFIG, SECTION_ORDER };\n})();\n</script>\n${end}`;
 const updated = html.slice(0, a) + block + html.slice(b + end.length);
 if (process.argv.includes('--check')) {
   if (updated !== html) throw new Error('Regenerate the CCU comparison parser');
