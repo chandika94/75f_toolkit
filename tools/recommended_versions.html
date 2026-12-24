@@ -377,7 +377,7 @@
     }
 
     .segmented button.env-pill-warning:not(.active) {
-      color: var(--accent-amber);
+      color: var(--text-primary);
       background-color: var(--accent-amber-bg);
     }
 
@@ -891,11 +891,8 @@
       line-height: 1.35;
     }
 
-    .ver-hint {
-      font-size: 10.5px;
-      color: var(--accent-amber);
-      font-weight: 600;
-    }
+    /* Component Kit: yellow is a fill, so warning labels are dark text on the amber tint. */
+    .ver-hint .badge { font-size: 11px; font-weight: 700; }
 
     .empty-state {
       padding: 38px 20px;
@@ -1162,6 +1159,7 @@
     }
 
     .modal-header {
+      flex-wrap: wrap;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -1182,6 +1180,9 @@
     .bundle-notes-columns {
       display: grid;
       grid-template-columns: repeat(3, minmax(240px, 1fr));
+      grid-template-rows: minmax(0, 1fr);
+      flex: 1;
+      min-height: 0;
       gap: 14px;
       overflow-x: auto;
     }
@@ -1203,6 +1204,7 @@
 
     .bundle-notes-columns > section {
       min-width: 0;
+      min-height: 0;
       display: flex;
       flex-direction: column;
     }
@@ -1211,12 +1213,20 @@
       font-size: 15px;
     }
 
+    .packed-inline { font-size: 11px; font-weight: 400; color: var(--text-secondary); overflow-wrap: anywhere; }
+    .packed-inline i { font-style: normal; }
+    @media (max-width: 1024px) {
+      .packed-inline, .packed-inline span { display: block; line-height: 16px; }
+      .packed-inline i { display: none; }
+    }
+
     .bundle-notes-columns .release-notes-frame {
       flex: 1;
       min-width: 0;
+      min-height: 0;
       box-sizing: border-box;
       overflow-wrap: anywhere;
-      overflow-x: auto;
+      overflow: auto;
     }
 
     .bundle-notes-columns .release-notes-frame table {
@@ -1303,6 +1313,34 @@
       color: var(--text-secondary);
     }
 
+    /* Popup views: "Wrap Text" off keeps each line whole and scrolls sideways. */
+    .btn-toggle[aria-pressed="true"] { border-color: var(--accent-blue); background-color: var(--accent-blue-bg); }
+    .modal-tools { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+    .compare-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+    .compare-columns > .token-panel { min-width: 0; }
+    .compare-list { display: flex; flex-direction: column; gap: 7px; max-height: 56vh; overflow: auto; }
+    .compare-item { flex: 0 0 auto; min-width: max-content; padding: 8px 10px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--bg-secondary); white-space: nowrap; }
+    .compare-item div { white-space: inherit !important; }
+    .modal-body.wrap-data .compare-item { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+    .modal-body .raw-json-box { white-space: pre; overflow-wrap: normal; word-break: normal; }
+    .modal-body.wrap-data .raw-json-box, .modal-body.wrap-data .release-notes-frame pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .modal-body.wrap-data .release-notes-frame table { width: 100%; min-width: 0; }
+    .modal-body.wrap-data .release-notes-frame :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
+    .icon-btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 24px; vertical-align: middle; }
+    .icon-btn svg, #btn-refresh-target-comparison svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .icon-btn.compare-icon { margin-right: 4px; }
+    .compare-icon svg { width: 15px; height: 15px; }
+    #btn-refresh-target-comparison svg { width: 16px; height: 16px; }
+    #btn-refresh-target-comparison[aria-busy="true"] svg { animation: refresh-spin 0.9s linear infinite; }
+    @keyframes refresh-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { #btn-refresh-target-comparison[aria-busy="true"] svg { animation: none; opacity: 0.5; } }
+    /* Fingers need a bigger target than a mouse pointer. */
+    @media (hover: none), (pointer: coarse) {
+      .icon-btn { min-width: 40px; min-height: 36px !important; } /* the theme sets 24px */
+    }
+    .staging-origin { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 4px; background: var(--bg-primary); }
+    .debug-switch { padding: 12px 14px 0; }
+
     /* Staging tab */
     .staging-panel.live { box-shadow: inset 4px 0 0 var(--accent-red); }
     .staging-panel { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
@@ -1311,8 +1349,22 @@
     .staging-actions { display: flex; gap: 4px; flex-wrap: wrap; }
     .usage-link { display: block; padding: 1px 0; border: 0; background: none; color: var(--accent-blue); font: inherit; font-size: 12px; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
     .usage-link:hover { text-decoration: underline; }
-    .staging-group-toggle { display: grid; grid-template-columns: 12px 200px 44px 200px minmax(230px, 1fr); align-items: center; justify-items: start; gap: 10px; width: 100%; padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-    #staging-content tr.staging-group td { background-color: var(--bg-tertiary); }
+    #staging-content tr.staging-group td, #artifacts-tbody tr.artifact-group td { background-color: var(--bg-tertiary); }
+    .artifact-group-toggle { --indent: calc(var(--depth, 0) * 20px); display: grid; grid-template-columns: 12px calc(190px - var(--indent)) 44px minmax(230px, 1.1fr) minmax(190px, 1fr) 285px; align-items: center; justify-items: start; gap: 10px; box-sizing: border-box; width: 100%; padding: 4px 0 4px var(--indent); border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+    #staging-content tr.staging-group td { vertical-align: middle; }
+    .artifact-group-toggle > strong { overflow-wrap: anywhere; }
+    #artifacts-tbody tr.artifact-group.family td { border-top: 2px solid var(--kit-border); }
+    #artifacts-tbody tr[style*="--target-color"] > td:first-child, #staging-content tr[style*="--target-color"] > td:first-child { box-shadow: inset 4px 0 0 var(--target-color); }
+    .target-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12px; color: var(--text-secondary); }
+    .version-cell:has(div) { min-width: 165px; }
+    .target-dot { display: inline-block; flex: none; width: 9px; height: 9px; margin-right: 5px; border-radius: 50%; background: var(--target-color); }
+    @media (max-width: 1024px) {
+      .artifact-group-toggle { position: sticky; left: 14px; display: flex; flex-wrap: wrap; gap: 4px 10px; width: calc(100vw - 80px); min-height: 40px; }
+      #staging-content .artifact-group-toggle { left: 0; width: calc(100vw - 150px); }
+    }
+    /* Saved text colors were chosen on a white page, so the dark theme leaves them out. */
+    [data-theme="light"] .release-notes-frame [style*="--note-color"] { color: var(--note-color); }
+    [data-theme="light"] .release-notes-frame [style*="--note-background"] { background-color: var(--note-background); }
     .staging-progress-text { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 5px; font-size: 12px; color: var(--text-secondary); }
     #staging-progress .env-progress-bar { position: relative; height: 8px; }
     #staging-progress .env-progress-bar::after { content: ''; position: absolute; inset: 0; width: 30%; background: linear-gradient(90deg, transparent, var(--accent-blue), transparent); opacity: 0.45; animation: staging-sweep 1.4s linear infinite; }
@@ -1324,6 +1376,39 @@
     .notes-editor { display: flex; flex-direction: column; gap: 6px; font-weight: 400; }
     .notes-editor iframe { width: 100%; height: 340px; border: 1px solid var(--border-color); border-radius: 4px; background: #fff; }
     #staging-modal .notes-editor textarea { height: 340px; }
+    .notes-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 4px; border: 1px solid var(--border-color); border-radius: 4px; background: var(--bg-tertiary); }
+    .notes-tools .sep { width: 1px; height: 20px; margin: 0 4px; background: var(--border-color); }
+    .notes-tool { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 30px; padding: 0 6px; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--text-primary); font: inherit; font-size: 15px; cursor: pointer; }
+    .notes-tool:hover { background: var(--kit-primary-10); }
+    .notes-tool:is([aria-pressed="true"], [aria-expanded="true"]) { border-color: var(--kit-primary); background: var(--kit-primary-10); color: var(--kit-primary); }
+    .notes-tool svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .notes-tool .bar { border-bottom: 3px solid #ED1C24; line-height: 1.05; padding: 0 2px; }
+    .notes-tool .bar.mark { border-color: #FBB03B; }
+    .notes-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 13px; }
+    .notes-panel .input[type="url"] { flex: 1 1 200px; min-width: 0; }
+    .notes-panel .input[type="number"] { width: 64px; }
+    .notes-swatch { width: 28px; height: 28px; border: 1px solid var(--kit-text-3); border-radius: 4px; cursor: pointer; }
+    .version-picker { position: relative; font-weight: 400; }
+    .version-picker-btn { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 4px 10px; border: 1px solid var(--kit-border); border-radius: 4px; background: var(--kit-input-bg); color: var(--text-primary); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+    .version-picker-btn::after { content: ''; flex: none; width: 7px; height: 7px; margin: -4px 2px 0 auto; border: solid var(--kit-primary); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+    .version-picker-btn .placeholder { color: var(--text-muted); }
+    .version-picker-btn[aria-expanded="true"] { border-color: var(--kit-primary); }
+    .version-picker-panel { position: absolute; z-index: 5; top: calc(100% + 2px); left: 0; width: 100%; min-width: 210px; padding: 8px 0; border: 1px solid var(--kit-border); border-radius: 4px; background: var(--kit-surface); box-shadow: var(--shadow-lg); }
+    .version-picker-panel .input { display: block; width: calc(100% - 16px); margin: 0 8px 6px; }
+    .version-picker-list { max-height: 230px; overflow-y: auto; overscroll-behavior: contain; outline: none; }
+    .version-option { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; padding: 6px 12px; font-size: 14px; line-height: 18px; cursor: pointer; }
+    .version-option:is(.active, :hover):not([aria-disabled="true"]) { background: var(--kit-primary-10); }
+    .version-option[aria-selected="true"] { font-weight: 700; }
+    .version-option[aria-disabled="true"], .version-option[aria-disabled="true"] .version-status { color: var(--kit-text-3); cursor: not-allowed; }
+    .version-status { font-size: 12px; font-weight: 400; color: var(--text-secondary); }
+    .version-status.RECOMMENDED { color: var(--accent-green); }
+    .version-status.LATEST_BETA { color: var(--accent-purple); }
+    .version-picker-empty { padding: 6px 12px; color: var(--text-muted); font-size: 13px; }
+    .required-mark { color: var(--accent-red); }
+    @media (hover: none), (pointer: coarse) {
+      .notes-tool, .notes-swatch { min-width: 40px; height: 40px; }
+      .version-picker-btn, .version-option { min-height: 40px; align-items: center; align-content: center; }
+    }
     #staging-modal textarea, #staging-op-form textarea { min-height: 180px; resize: vertical; }
 
     /* Recommended Versions — screen-specific 75F Component Kit rules. Theme tokens,
@@ -1519,7 +1604,7 @@
   border-bottom: 1px solid var(--border-color);
   border-radius: 0;
   box-shadow: none;
-  font: 12px/18px "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  font: 12px/18px Lato, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
   text-align: left;
   box-sizing: border-box;
 }
@@ -1545,8 +1630,16 @@
 }
 .suite-nav-screens { flex-wrap: wrap; gap: 8px; }
 .suite-nav-actions { margin-left: auto; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
-.suite-nav-current { display: inline-flex; align-items: center; gap: 6px; }
-.suite-nav-next { font-size: 12px; line-height: 1; }
+/* As tall as the bar, so the menu below it leaves no gap. */
+.suite-nav-current { display: inline-flex; align-items: center; min-height: 46px; margin: -8px 0; }
+.suite-nav-next {
+  width: 0;
+  height: 0;
+  margin-left: 3px;
+  border: 5px solid transparent;
+  border-right-width: 0;
+  border-left: 6px solid #2563eb;
+}
 .suite-nav-bar .suite-nav-link,
 .suite-nav-bar .suite-guide-link,
 .suite-nav-bar .suite-theme-btn,
@@ -1584,11 +1677,14 @@
   border-color: var(--border-color);
   background: var(--bg-card, var(--bg-secondary));
 }
-.suite-nav-bar .suite-nav-link:hover,
-.suite-nav-more > summary:hover {
+.suite-nav-bar .suite-nav-link:hover {
   color: var(--text-primary);
   background: var(--bg-tertiary, var(--bg-secondary));
   border-color: var(--border-color);
+}
+.suite-nav-bar .suite-nav-link:not(.active):hover {
+  background: rgba(37, 99, 235, .25);
+  border-color: transparent;
 }
 .suite-nav-bar .suite-nav-link.active {
   background: #2563eb;
@@ -1604,8 +1700,16 @@
 [data-theme="light"] .suite-nav-bar #theme-toggle::before,
 [data-theme="light"] .suite-nav-bar #themeToggle::before { content: "☀️"; }
 .suite-nav-bar :focus-visible { outline: 2px solid var(--accent-blue, #3b82f6); outline-offset: 2px; }
-.suite-nav-more { position: relative; flex: 0 0 auto; margin: 0; padding: 0; border: 0; }
-.suite-nav-more > summary { list-style: none; }
+/* The dots and arrow are one button as tall as the bar, so the menu below it leaves no gap. */
+.suite-nav-more { position: relative; flex: 0 0 auto; margin: -8px 0; padding: 0; border: 0; }
+.suite-nav-more > summary { position: relative; isolation: isolate; min-height: 46px; list-style: none; }
+/* The highlight is only as tall as the tool buttons. It stays while the menu that belongs to the dots is open. */
+.suite-nav-more > summary::before { content: ''; position: absolute; inset: 7px -1px; z-index: -1; border-radius: 6px; transition: background-color .15s; }
+.suite-nav-bar .suite-nav-more > summary:focus-visible { outline: none; }
+.suite-nav-more > summary:focus-visible::before { outline: 2px solid var(--accent-blue, #3b82f6); outline-offset: 1px; }
+.suite-nav-more > summary:hover { color: var(--text-primary); }
+.suite-nav-more > summary:hover::before { background: rgba(37, 99, 235, .25); }
+.suite-nav-more[open]:not(:has(+ .suite-nav-current)) > summary::before { background: rgba(37, 99, 235, .25); }
 .suite-nav-more > summary::-webkit-details-marker { display: none; }
 .suite-nav-more .suite-nav-menu {
   position: absolute;
@@ -1614,26 +1718,61 @@
   z-index: 100;
   display: flex;
   flex-direction: column;
-  gap: 4px;
   width: max-content;
-  min-width: 220px;
+  min-width: 160px;
   max-width: calc(100vw - 40px);
-  padding: 6px;
+  max-height: calc(100vh - 63px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 0;
   border: 1px solid var(--border-color);
-  border-radius: 6px;
+  border-top: 0;
+  border-radius: 0 0 6px 6px;
   background: var(--bg-card, var(--bg-secondary));
-  box-shadow: 0 8px 24px #0004;
+  box-shadow: 0 8px 16px #0003;
   text-align: left;
 }
 .suite-nav-menu .suite-nav-link {
   display: flex;
+  flex: 0 0 auto;
   width: 100%;
+  min-height: 34px;
+  padding: 7px 16px 7px 9px;
+  border-radius: 0;
   font-weight: 400;
   text-align: left;
   white-space: normal;
 }
+.suite-nav-menu .suite-nav-pinned { display: none; }
 @media (max-width: 1250px) {
   .suite-nav-screens { flex: 1 1 calc(100% - 110px); }
+}
+/* Tablets: two pinned tools, plus the selected one. The menu lists the rest. */
+@media (max-width: 1024px) {
+  .suite-nav-screens { flex: 0 1 auto; }
+  .suite-nav-screens > .suite-nav-wide:not(.active) { display: none; }
+  .suite-nav-menu .suite-nav-wide { display: flex; }
+  .suite-nav-menu .suite-nav-link { min-height: 40px; }
+}
+/* Phones: the selected tool, the dots and Theme on one row, the other buttons below. The menu lists every tool. */
+@media (max-width: 600px) {
+  .suite-nav-bar { gap: 3px 6px; padding: 8px 12px; }
+  .suite-nav-bar::after { content: ''; order: 4; flex: 0 0 100%; }
+  .suite-nav-bar:has([aria-current]) .suite-nav-label { display: none; }
+  .suite-nav-screens, .suite-nav-actions { display: contents; }
+  .suite-nav-screens > .suite-nav-link:not(.active) { display: none; }
+  .suite-nav-screens > .suite-nav-link, .suite-nav-current { order: 1; }
+  .suite-nav-more { order: 2; }
+  .suite-nav-next { display: none; }
+  .suite-nav-bar .suite-theme-btn { order: 3; margin-left: auto; }
+  .suite-nav-actions > * { order: 5; }
+  .suite-nav-bar .suite-nav-actions > * { flex: 1 1 auto; justify-content: center; padding: 5px 6px; }
+  .suite-nav-bar .suite-nav-actions > .suite-theme-btn { flex: 0 0 auto; padding: 5px 10px; }
+  .suite-nav-menu .suite-nav-link, .suite-nav-menu .suite-nav-pinned { display: flex; min-height: 40px; }
+}
+@media (max-width: 360px) {
+  .suite-nav-bar { column-gap: 3px; }
+  .suite-nav-bar .suite-nav-more > summary, .suite-nav-bar .suite-nav-actions > .suite-theme-btn { padding: 5px 6px; }
 }
 @media print {
   .suite-nav-bar { display: none; }
@@ -1666,6 +1805,7 @@
 :is(:root, body)[data-theme] {
   --kit-primary: #E5561A;
   --kit-primary-hover: #E24301;
+  --kit-primary-25: rgba(229, 86, 26, 0.25);
   --kit-on-primary: #FFFFFF;
   --kit-alert-blue: #0071BC;
   --kit-alert-yellow: #FBB03B;
@@ -1815,17 +1955,28 @@
 :root[data-theme] body, body[data-theme] { font-family: var(--kit-font); background-color: var(--kit-surface); color: var(--kit-text); }
 :where(html, body)[data-theme] :where(a:not([class])) { color: var(--kit-primary); }
 :is(:root, body)[data-theme] :is(input[type="checkbox"], input[type="radio"], input[type="range"]) { accent-color: var(--kit-primary); }
+/* Browsers give form controls their own font. Code, JSON, hex, tokens and URLs keep the code font (.mono). */
+:is(:root, body)[data-theme] :is(button, input, select, optgroup, .badge, .kpi-value, .bacnet-kpi-val, .col-idx) { font-family: var(--kit-font); }
 :is(:root, body)[data-theme] :is(code, kbd, samp, pre, textarea.mono, .mono) { font-family: var(--kit-mono); }
 :is(:root, body)[data-theme] ::selection { background-color: var(--kit-primary-10); }
 
 /* ---------- Shared navigation bar ---------- */
 :is(:root, body)[data-theme] .suite-nav-bar { font-family: var(--kit-font); background: var(--kit-surface); border-bottom-color: var(--kit-divider); }
 :is(:root, body)[data-theme] .suite-nav-bar .suite-nav-link.active { background: var(--kit-primary); border-color: var(--kit-primary); color: var(--kit-on-primary); font-weight: 700; }
+:is(:root, body)[data-theme] .suite-nav-bar .suite-nav-link:not(.active):hover { background: var(--kit-primary-25); border-color: transparent; color: var(--text-primary); }
 :is(:root, body)[data-theme] .suite-nav-bar :is(.suite-guide-link, .suite-theme-btn, .suite-install-btn, #toolkit-updates-trigger) { border-color: var(--kit-border); border-radius: var(--kit-radius); }
-:is(:root, body)[data-theme] .suite-nav-bar :is(.suite-nav-link, .suite-nav-more > summary) { border-radius: var(--kit-radius); }
+:is(:root, body)[data-theme] .suite-nav-bar .suite-nav-screens > :is(.suite-nav-link, .suite-nav-current) { border-radius: var(--kit-radius); }
+:is(:root, body)[data-theme] .suite-nav-bar .suite-nav-current .suite-nav-link { border-radius: var(--kit-radius); }
+:is(:root, body)[data-theme] .suite-nav-more > summary::before { border-radius: var(--kit-radius); }
+:is(:root, body)[data-theme] .suite-nav-more > summary:hover::before { background: var(--kit-primary-25); }
+:is(:root, body)[data-theme] .suite-nav-more[open]:not(:has(+ .suite-nav-current)) > summary::before { background: var(--kit-primary-25); }
+:is(:root, body)[data-theme] .suite-nav-bar .suite-nav-next { border-left-color: var(--kit-primary); }
 :is(:root, body)[data-theme] .suite-nav-bar :is(.suite-guide-link, .suite-theme-btn, .suite-install-btn, #toolkit-updates-trigger):hover { border-color: var(--kit-primary); }
-:is(:root, body)[data-theme] .suite-nav-bar :focus-visible { outline-color: var(--kit-focus); }
-:is(:root, body)[data-theme] .suite-nav-more .suite-nav-menu { border-radius: var(--kit-radius); box-shadow: var(--kit-shadow-pop); }
+:is(:root, body)[data-theme] .suite-nav-bar :focus-visible, :is(:root, body)[data-theme] .suite-nav-more > summary:focus-visible::before { outline-color: var(--kit-focus); }
+:is(:root, body)[data-theme] .suite-nav-more .suite-nav-menu { border-radius: 0 0 var(--kit-radius) var(--kit-radius); background: var(--kit-surface); }
+
+/* ---------- Popups: only the popup scrolls, the page behind it stays where it is ---------- */
+html:has(dialog[open], .modal-overlay:is(.open, .active), .modal-backdrop.open, .modal-backdrop[role="dialog"]:not(.collapsed), .cfg-modal.open, .tz-modal-overlay:not(.collapsed)) { overflow: hidden; scrollbar-gutter: stable; }
 
 /* ---------- Header and cards ---------- */
 :is(:root, body)[data-theme] :is(header, .app-header, .card, .panel) { border-radius: var(--kit-radius); box-shadow: none; }
@@ -1931,8 +2082,8 @@
 </style>
 <!-- TOOLKIT PWA: generated by scripts/build_pwa.js -->
 <link rel="manifest" href="../pwa/toolkit.webmanifest">
-<meta name="theme-color" content="#164b7e">
-<link rel="apple-touch-icon" href="../pwa/icon-192.png">
+<meta name="theme-color" content="#E5561A">
+<link rel="apple-touch-icon" href="../pwa/app-icon-192.png">
 <script id="toolkit-pwa-script">
 (function initializeToolkitPwa() {
   if (typeof navigator === 'undefined' || typeof window === 'undefined' || typeof document === 'undefined') return;
@@ -2037,11 +2188,15 @@
     <div class="suite-nav-screens">
       <a href="./haystack_domain_points_decoder.html" class="suite-nav-link"><span aria-hidden="true">📍</span> Points Decoder</a>
       <a href="./haystack_domain_models_comparison.html" class="suite-nav-link"><span aria-hidden="true">📊</span> Models Comparison</a>
-      <a href="./remote_ccu_logs_analyzer.html" class="suite-nav-link"><span aria-hidden="true">🧠</span> CCU Logs Analyzer</a>
-      <a href="./recommended_versions.html" class="suite-nav-link active" aria-current="page"><span aria-hidden="true">🚀</span> Recommended Versions</a>
+      <a href="./remote_ccu_logs_analyzer.html" class="suite-nav-link suite-nav-wide"><span aria-hidden="true">🧠</span> CCU Logs Analyzer</a>
+      <a href="./recommended_versions.html" class="suite-nav-link suite-nav-wide active" aria-current="page"><span aria-hidden="true">🚀</span> Recommended Versions</a>
       <details class="suite-nav-more">
         <summary aria-label="More tools" aria-expanded="false" title="More tools">•••</summary>
         <div class="suite-nav-menu">
+          <a href="./haystack_domain_points_decoder.html" class="suite-nav-link suite-nav-pinned"><span aria-hidden="true">📍</span> Points Decoder</a>
+          <a href="./haystack_domain_models_comparison.html" class="suite-nav-link suite-nav-pinned"><span aria-hidden="true">📊</span> Models Comparison</a>
+          <a href="./remote_ccu_logs_analyzer.html" class="suite-nav-link suite-nav-pinned suite-nav-wide"><span aria-hidden="true">🧠</span> CCU Logs Analyzer</a>
+          <a href="./recommended_versions.html" class="suite-nav-link suite-nav-pinned suite-nav-wide active" aria-current="page"><span aria-hidden="true">🚀</span> Recommended Versions</a>
           <a href="./ccu_logs_comparison.html" class="suite-nav-link"><span aria-hidden="true">🔀</span> CCU Logs Comparison</a>
           <a href="./pcn_settings_decoder.html" class="suite-nav-link"><span aria-hidden="true">🔌</span> PCN, CN &amp; MSS Decoder</a>
           <a href="./smartnode_regular_update_decoder.html" class="suite-nav-link"><span aria-hidden="true">🔄</span> SmartNode Decoder</a>
@@ -2187,11 +2342,13 @@
         <span>🌐 Production Environments &amp; Target Query Controls</span>
         <span class="card-subtitle" id="targets-count-label">37 OpenAPI targets ready</span>
       </div>
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-        <button type="button" class="btn btn-xs" id="btn-toggle-advanced">⚙️ Headers &amp; Endpoints</button>
+      <div class="auth-header-controls">
+        <span id="global-fetch-status" role="status" style="font-size:12px;color:var(--text-secondary);">Ready — enter token and click Fetch</span>
+        <button type="button" class="btn btn-sm" id="btn-toggle-env-collapse" aria-expanded="true" aria-controls="env-card-body">Collapse</button>
       </div>
     </div>
-    <div class="card-body">
+    <div id="global-error-banner" class="alert-banner alert-error collapsed" style="margin:12px 14px 0;"></div>
+    <div class="card-body" id="env-card-body">
       <!-- Advanced Settings Drawer -->
       <div id="advanced-settings-panel" class="collapsed" style="background:var(--bg-primary);border:1px solid var(--border-color);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:10px;">
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;">
@@ -2253,11 +2410,10 @@
           </label>
         </div>
         <div class="fetch-controls-right">
-          <span id="global-fetch-status" style="font-size:12px;color:var(--text-secondary);">Ready — enter token and click Fetch</span>
+          <button type="button" class="btn btn-xs" id="btn-clear-saved" title="Delete the fetched data saved in this browser. Tokens are not affected.">Clear Saved Data</button>
+          <button type="button" class="btn btn-xs" id="btn-toggle-advanced">⚙️ Headers &amp; Endpoints</button>
         </div>
       </div>
-
-      <div id="global-error-banner" class="alert-banner alert-error collapsed"></div>
     </div>
   </section>
 
@@ -2308,14 +2464,11 @@
         <button type="button" class="tab-btn" data-tab="artifacts">
           🗂️ All Artifacts <span class="tab-count" id="count-tab-artifacts">0</span>
         </button>
-        <button type="button" class="tab-btn" data-tab="coverage">
-          📡 Target Coverage &amp; Diagnostics <span class="tab-count" id="count-tab-coverage">37</span>
-        </button>
-        <button type="button" class="tab-btn" data-tab="raw">
-          🧾 Raw JSON <span class="tab-count" id="count-tab-raw">0</span>
-        </button>
         <button type="button" class="tab-btn" data-tab="staging">
           🛠️ Manage Versions <span class="tab-count" id="count-tab-staging">0</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="debug">
+          🧰 Debug Info
         </button>
       </div>
       <div id="last-updated-banner" style="font-size:11.5px;color:var(--text-muted);">No API pull completed yet</div>
@@ -2411,6 +2564,7 @@
               <option value="AVAILABLE">AVAILABLE</option>
               <option value="DEPRECATED">DEPRECATED</option>
             </select>
+            <button type="button" class="btn" data-manage="create" data-kind="bundle" data-env-filter="bundles-env-filter">+ Add Bundle</button>
           </div>
           <div class="table-wrap">
             <table>
@@ -2468,6 +2622,11 @@
           <option value="100">100 / page</option>
           <option value="ALL">Show All</option>
         </select>
+        <label class="check-inline"><input type="checkbox" id="chk-group-env"> Group by environment</label>
+        <label class="check-inline"><input type="checkbox" id="chk-group-target"> Group by target</label>
+        <button type="button" class="btn artifact-group-btn collapsed" id="btn-expand-artifacts">Expand All</button>
+        <button type="button" class="btn artifact-group-btn collapsed" id="btn-collapse-artifacts">Collapse All</button>
+        <button type="button" class="btn" data-manage="create" data-kind="artifact" data-env-filter="artifacts-env-filter">+ Add Artifact</button>
       </div>
       <div class="table-wrap">
         <table>
@@ -2492,8 +2651,13 @@
       <div class="pagination-bar" id="artifacts-pagination"></div>
     </div>
 
-    <!-- TAB 3: Target Coverage & Diagnostics -->
-    <div id="tab-panel-coverage" class="collapsed">
+    <!-- TAB 3: Debug Info (diagnostics and raw data) -->
+    <div id="tab-panel-debug" class="collapsed">
+    <div class="debug-switch"><div class="segmented" id="debug-views">
+      <button type="button" class="active" data-debug-view="coverage">📡 Target Coverage &amp; Diagnostics <span class="tab-count" id="count-tab-coverage">37</span></button>
+      <button type="button" data-debug-view="raw">🧾 Raw JSON <span class="tab-count" id="count-tab-raw">0</span></button>
+    </div></div>
+    <div id="debug-view-coverage">
       <div class="filters-bar">
         <input type="text" id="coverage-search" class="input" style="min-width:220px;max-width:340px;" placeholder="Filter target name...">
         <label class="check-inline">
@@ -2520,10 +2684,31 @@
         </table>
       </div>
     </div>
+    <!-- TAB 4: Raw JSON Inspector -->
+    <div id="debug-view-raw" class="collapsed">
+      <div class="filters-bar">
+        <select id="raw-env-select" class="select">
+          <option value="prod">75F Prod</option>
+          <option value="carrier">Carrier</option>
+          <option value="airoverse">Airoverse</option>
+        </select>
+        <select id="raw-target-select" class="select">
+          <option value="__RECOMMENDED_SUMMARY__">All Recommended Summary (Env)</option>
+          <option value="__ALL_ENV__">All Artifacts Combined (Env)</option>
+        </select>
+        <button type="button" class="btn btn-sm" id="btn-copy-raw-json">📋 Copy JSON</button>
+        <button type="button" class="btn btn-sm" id="btn-download-raw-json">⬇️ Download JSON</button>
+      </div>
+      <div style="padding:14px;">
+        <pre id="raw-json-output" class="raw-json-box" style="max-height:560px;">No data fetched yet.</pre>
+      </div>
+    </div>
+    </div>
 
     <!-- TAB 5: Manage Versions (read + guarded writes) -->
     <div id="tab-panel-staging" class="collapsed">
       <div class="staging-panel">
+        <div id="staging-origin" class="staging-origin collapsed"></div>
         <div class="staging-switches">
           <label class="check-inline"><input type="checkbox" id="chk-staging-enabled"> <strong>Enable version management</strong></label>
           <label class="check-inline"><input type="checkbox" id="chk-live-enabled"> <strong>Enable production</strong></label>
@@ -2579,25 +2764,6 @@
       </div>
     </div>
 
-    <!-- TAB 4: Raw JSON Inspector -->
-    <div id="tab-panel-raw" class="collapsed">
-      <div class="filters-bar">
-        <select id="raw-env-select" class="select">
-          <option value="prod">75F Prod</option>
-          <option value="carrier">Carrier</option>
-          <option value="airoverse">Airoverse</option>
-        </select>
-        <select id="raw-target-select" class="select">
-          <option value="__RECOMMENDED_SUMMARY__">All Recommended Summary (Env)</option>
-          <option value="__ALL_ENV__">All Artifacts Combined (Env)</option>
-        </select>
-        <button type="button" class="btn btn-sm" id="btn-copy-raw-json">📋 Copy JSON</button>
-        <button type="button" class="btn btn-sm" id="btn-download-raw-json">⬇️ Download JSON</button>
-      </div>
-      <div style="padding:14px;">
-        <pre id="raw-json-output" class="raw-json-box" style="max-height:560px;">No data fetched yet.</pre>
-      </div>
-    </div>
   </section>
 </div>
 
@@ -2609,8 +2775,10 @@
         <h2 id="modal-title" style="font-size:15px;font-weight:700;margin:0;">Details</h2>
         <div id="modal-subtitle" style="font-size:12px;color:var(--text-secondary);margin-top:2px;"></div>
       </div>
-      <div style="display:flex;align-items:center;gap:8px;">
-        <span id="modal-header-actions" style="display:flex;align-items:center;"></span>
+      <div class="modal-tools">
+        <span id="modal-header-actions" style="display:flex;align-items:center;gap:8px;"></span>
+        <button type="button" class="btn btn-sm btn-toggle" id="btn-modal-sync" aria-pressed="true" title="Scroll all three environments together">⇅ Sync Scroll</button>
+        <button type="button" class="btn btn-sm btn-toggle" id="btn-modal-wrap" aria-pressed="false" title="Wrap long lines instead of scrolling sideways">↵ Wrap Text</button>
         <button type="button" class="btn btn-sm" id="btn-close-modal">✕ Close</button>
       </div>
     </div>
@@ -2718,7 +2886,10 @@
     APP_HEADER: '75f_vm_app_header',
     STAGING_ENABLED: '75f_vm_staging_enabled',
     TEST_ENV: '75f_vm_test_env',
-    TEST_GROUPED: '75f_vm_test_grouped'
+    TEST_GROUPED: '75f_vm_test_grouped',
+    ARTIFACT_GROUPS: '75f_vm_artifact_groups',
+    ENV_COLLAPSED: '75f_vm_env_collapsed',
+    POPUP_VIEW: '75f_vm_popup_view'
   };
 
   // =========================================================================
@@ -2756,12 +2927,15 @@
     staging: {
       envKey: 'staging', liveEnabled: false, actionsRunning: 0,
       enabled: false, writes: false, view: 'artifacts', loaded: false, loading: false, error: '', dataNote: '',
-      limit: 100, selected: new Set(), grouped: false, expandedGroups: new Set(), spec: null, specError: '', specLoading: false, log: [], renamed: {}
+      limit: 100, selected: new Set(), grouped: false, expandedGroups: new Set(), spec: null, specError: '', specLoading: false, log: [], renamed: {},
+      origin: null // where an edit started in the comparison tabs, for the Back button
     },
     activeTab: 'matrix',
     matrixMode: 'HAS_DATA',
     artifactsSort: { key: 'updated', dir: 'desc' },
     artifactsPage: 1,
+    // open: groups opened by the user; closed: groups closed while a search opens them all
+    artifactGroups: { env: false, target: false, open: new Set(), closed: new Set() },
     lastFetchedAt: null
   };
 
@@ -3374,6 +3548,25 @@
     return s;
   }
 
+  // Drops colors that would be unreadable on a white page: light text needs its own dark
+  // background, and a dark background needs its own light text (both come from dark-mode pastes).
+  function readableNoteColors(color, background) {
+    const brightness = value => {
+      if (/^white$/i.test(value)) return 1;
+      if (/^black$/i.test(value)) return 0;
+      if (/^(red|orange|green|blue|purple)$/i.test(value)) return 0.5;
+      if (/^yellow$/i.test(value)) return 0.9;
+      const [r, g, b, alpha = 1] = (/^rgba?\(/i.test(value || '') ? value.match(/[\d.]+/g) : []).map(Number);
+      return b === undefined || alpha < 0.2 ? null : (r * 0.299 + g * 0.587 + b * 0.114) / 255;
+    };
+    const text = brightness(color), back = brightness(background);
+    const lightText = text !== null && text > 0.65, darkBack = back !== null && back < 0.45;
+    return {
+      color: text !== null && (!lightText || darkBack) && !(darkBack && !lightText) ? color : '',
+      background: back !== null && (!darkBack || lightText) ? background : ''
+    };
+  }
+
   function sanitizeReleaseNotesHtml(raw) {
     const unwrapped = unwrapReleaseNotes(raw);
     if (!unwrapped) return '<span style="color:var(--text-muted);">No release notes provided.</span>';
@@ -3404,11 +3597,12 @@
             } else if (name === 'class' || name === 'id') {
               child.removeAttribute(attr.name);
             } else if (name === 'style') {
-              // Keep bold/italic/margin cues while removing fixed font colors/backgrounds
+              // Keep bold/italic/margin cues. Colors become variables that only the light theme applies.
+              const colors = readableNoteColors(child.style.color, child.style.backgroundColor);
               const cleaned = attr.value
-                .replace(/color\s*:[^;]+;?/gi, '')
-                .replace(/background(-color)?\s*:[^;]+;?/gi, '')
-                .replace(/font-family\s*:[^;]+;?/gi, '');
+                .replace(/(^|;)\s*(?:color|background(?:-color)?|font-family|--note-[\w-]*)\s*:[^;]*/gi, '$1')
+                .replace(/;{2,}/g, ';').replace(/^;+/, '') +
+                (colors.color ? `;--note-color:${colors.color}` : '') + (colors.background ? `;--note-background:${colors.background}` : '');
               if (cleaned.trim()) child.setAttribute('style', cleaned);
               else child.removeAttribute('style');
             }
@@ -3488,10 +3682,17 @@
     return document.getElementById('select-app-header').value || 'INTERNAL';
   }
 
+  // Identifies the settings a response was fetched with. Region-filtered data is never saved.
+  function savedKey(envKey) {
+    if (document.getElementById('input-region-id').value.trim() !== '') return '';
+    const base = (state.envBaseUrls[envKey] || '').replace(/\/+$/, '');
+    return `comparison|${envKey}|${base}|${document.getElementById('select-app-header').value || 'INTERNAL'}`;
+  }
+
   // A response that overlapped a write may show the old data, so it is not marked as shareable.
   function responseTag(envKey) {
-    const source = comparisonSource(envKey), writes = state.staging.log.length, at = Date.now();
-    return () => ({ source: state.staging.log.length === writes ? source : '', at });
+    const source = comparisonSource(envKey), context = savedKey(envKey), writes = state.staging.log.length, at = Date.now();
+    return () => ({ source: state.staging.log.length === writes ? source : '', context, at });
   }
 
   function fetchSingleTarget(envKey, target, signal) {
@@ -3730,6 +3931,93 @@
     renderEnvCards();
   }
 
+  // =========================================================================
+  // Saved data: the last fetched versions stay in this browser (IndexedDB), so a page refresh
+  // shows them without any request. Tokens are never part of it.
+  // =========================================================================
+  const savedData = new Map();
+
+  function useSavedStore(mode, work) {
+    return new Promise((resolve, reject) => {
+      const open = indexedDB.open('75f_recommended_versions', 1);
+      open.onupgradeneeded = () => open.result.createObjectStore('fetched', { keyPath: 'key' });
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        const tx = db.transaction('fetched', mode);
+        const request = work(tx.objectStore('fetched'));
+        tx.oncomplete = () => { db.close(); resolve(request.result); };
+        tx.onabort = () => { db.close(); reject(tx.error); };
+      };
+    });
+  }
+
+  // Without storage (blocked or full) everything still works, only a refresh needs a new fetch.
+  function saveData(entry) {
+    savedData.set(entry.key, entry);
+    useSavedStore('readwrite', store => store.put(entry)).catch(() => {});
+  }
+
+  // A failed or cancelled fetch keeps the previous copy.
+  function saveComparison(envKey) {
+    const key = savedKey(envKey);
+    const status = state.envStatus[envKey];
+    if (!key || status.phase !== 'done') return;
+    const usable = r => Boolean(r && (!r.ok || r.context === key));
+    const results = Object.fromEntries(Object.entries(state.results[envKey]).filter(([, r]) => usable(r)));
+    const bundles = usable(state.bundleResults[envKey]) ? state.bundleResults[envKey] : null;
+    const times = [...Object.values(results), bundles].filter(r => r?.ok).map(r => r.at);
+    if (!times.length) return;
+    // The oldest part decides the time shown after a refresh.
+    saveData({ key, envKey, at: Math.min(...times), status: { ...status }, targets: [...state.targets], full: state.fullTargets.has(envKey), results, bundles });
+  }
+
+  async function restoreSavedData() {
+    try {
+      (await useSavedStore('readonly', store => store.getAll())).forEach(e => { if (!savedData.has(e.key)) savedData.set(e.key, e); });
+    } catch { return; }
+    const found = state.fetching ? [] : ENV_CONFIGS.filter(e => state.envEnabled[e.key] && state.envStatus[e.key].phase === 'idle')
+      .map(e => savedData.get(savedKey(e.key))).filter(Boolean).sort((a, b) => a.at - b.at);
+    if (found.length) {
+      const mark = r => ({ ...r, restored: true });
+      found.forEach(e => {
+        state.results[e.envKey] = Object.fromEntries(Object.entries(e.results).map(([t, r]) => [t, mark(r)]));
+        state.bundleResults[e.envKey] = e.bundles && mark(e.bundles);
+        state.envStatus[e.envKey] = { ...createEmptyEnvStatus(), ...e.status };
+        if (e.full) state.fullTargets.add(e.envKey);
+      });
+      state.targets = [...new Set([...found.at(-1).targets, ...found.flatMap(e => Object.keys(e.results))])].sort();
+      state.lastFetchedAt = new Date(found.at(-1).at);
+      const [from, to] = [found[0], found.at(-1)].map(e => new Date(e.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }));
+      const when = from === to ? to : `${from} to ${to}`;
+      document.getElementById('global-fetch-status').textContent = `Showing saved data from ${when}. Fetch to get the latest.`;
+      document.getElementById('last-updated-banner').textContent = `Saved data, last fetched: ${when}`;
+      updateTargetSelectors();
+      renderEnvCards();
+      renderAllDataViews();
+    }
+    if (state.staging.enabled && !state.staging.loaded && restoreManagedData()) renderStaging();
+  }
+
+  // Staging and QA. Production in Manage Versions uses the comparison data (reuseComparisonData).
+  function restoreManagedData() {
+    const s = state.staging, env = testEnv();
+    const saved = savedData.get(`managed|${env.key}`);
+    if (!saved || !s.enabled || s.loading) return false;
+    state.results[env.key] = saved.results;
+    state.bundleResults[env.key] = saved.bundles;
+    Object.assign(s, { loaded: true, fromSaved: true, error: '',
+      dataNote: `Showing saved ${env.label} data from ${new Date(saved.at).toLocaleString()}, no new requests. Load again to get the latest.` });
+    return true;
+  }
+
+  function clearSavedData() {
+    savedData.clear();
+    useSavedStore('readwrite', store => store.clear()).then(
+      () => showToast('Saved data deleted. What is on screen stays until you refresh the page.', 'success'),
+      () => showToast('Saved data could not be deleted.', 'error'));
+  }
+
   async function startFetch(envKeys, options = {}) {
     if (state.fetching) return;
     const bundlesOnly = Boolean(options.bundlesOnly);
@@ -3809,6 +4097,7 @@
       document.getElementById('btn-fetch-all').disabled = false;
       document.getElementById('btn-fetch-bundles-only').disabled = false;
       document.getElementById('btn-abort-fetch').classList.add('collapsed');
+      selectedEnvs.forEach(saveComparison);
       renderAllDataViews();
       finishSharing();
     }
@@ -4178,9 +4467,10 @@
   }
 
   function switchTab(tab) {
+    if (tab !== 'staging' && state.staging.origin && !endManageOrigin()) return;
     state.activeTab = tab;
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-tab') === tab));
-    ['matrix', 'bundles', 'artifacts', 'coverage', 'raw', 'staging'].forEach(t => {
+    ['matrix', 'bundles', 'artifacts', 'staging', 'debug'].forEach(t => {
       document.getElementById(`tab-panel-${t}`).classList.toggle('collapsed', t !== tab);
     });
     // Production tokens can also be changed at the top of the page.
@@ -4239,6 +4529,23 @@
     document.getElementById('btn-copy-md').disabled = !hasExportData;
   }
 
+  const ICONS = {
+    compare: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16M15 4v16"/></svg>',
+    edit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+    add: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+    refresh: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>'
+  };
+
+  // Opens the record (or a new one) in Manage Versions; see manageFromComparison.
+  function manageButton(verb, kind, envKey, { id = '', target = '', name = '', text = '' } = {}) {
+    const envLabel = ENV_CONFIGS.find(e => e.key === envKey)?.label || envKey;
+    const label = verb === 'edit' ? `Edit ${name} in ${envLabel}` : `Add a new ${name} in ${envLabel}`;
+    return `<button type="button" class="btn ${text ? 'btn-sm' : 'btn-xs'} icon-btn" data-manage="${verb}" data-kind="${kind}" data-env="${escapeHtml(envKey)}" data-id="${escapeHtml(id)}" data-target="${escapeHtml(target)}" data-name="${escapeHtml(name)}" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}">${ICONS[verb === 'edit' ? 'edit' : 'add']}${escapeHtml(text)}</button>`;
+  }
+  const editArtifactButton = (envKey, a, target = a.target, text = '') =>
+    manageButton('edit', 'artifact', envKey, { id: a.id, target, name: `${target} v${a.versionString}`, text });
+  const editBundleButton = (envKey, b, text = '') => manageButton('edit', 'bundle', envKey, { id: b.id, name: `bundle ${b.name || b.id}`, text });
+
   function renderMatrixEnvCell(summary, envKey, target) {
     if (!summary || !summary.fetched) {
       return '<span style="color:var(--text-muted);font-size:11.5px;">Not fetched</span>';
@@ -4246,8 +4553,9 @@
     if (summary.error) {
       return `<span class="badge badge-red" title="${escapeHtml(summary.error)}">Error (${summary.status || 'NET'})</span>`;
     }
+    const addButton = manageButton('create', 'artifact', envKey, { target, name: `${target} artifact` });
     if (summary.artifacts.length === 0) {
-      return '<span style="color:var(--text-muted);font-size:11.5px;">0 artifacts</span>';
+      return `<span style="color:var(--text-muted);font-size:11.5px;">0 artifacts</span> ${addButton}`;
     }
 
     const rec = summary.primaryRec;
@@ -4264,25 +4572,27 @@
           <button type="button" class="ver-btn" data-open-artifact="${escapeHtml(envKey)}|${escapeHtml(target)}|${escapeHtml(rec.id)}" title="View release notes &amp; details">
             ★ v${escapeHtml(rec.versionString)}
           </button>
+          ${editArtifactButton(envKey, rec, target)}${addButton}
           ${size ? `<span class="badge badge-neutral">${escapeHtml(size)}</span>` : ''}
         </div>
         <div class="ver-meta">
           ${renderPackedFirmware(rec)}
-          <div class="mono" style="font-size:11px;color:var(--text-primary);">${escapeHtml(rec.filename || '—')}${escapeHtml(minReq)}</div>
+          <div style="font-size:11px;color:var(--text-primary);">${escapeHtml(rec.filename || '—')}${escapeHtml(minReq)}</div>
           <div>${escapeHtml(rec.lastUpdatedBy?.emailId || '—')} • <span title="${escapeHtml(ts.full)}">${escapeHtml(ts.short)}</span></div>
         </div>
       `);
     } else {
-      parts.push(`<span class="badge badge-neutral">No RECOMMENDED (${summary.artifacts.length} total)</span>`);
+      parts.push(`<div class="ver-main"><span class="badge badge-neutral">No RECOMMENDED (${summary.artifacts.length} total)</span>${addButton}</div>`);
     }
 
     if (newer) {
       parts.push(`
         <div class="ver-hint">
-          ↑ Newer AVAILABLE:
+          <span class="badge badge-amber">↑ Newer AVAILABLE</span>
           <button type="button" class="btn btn-xs" style="padding:1px 6px;" data-open-artifact="${escapeHtml(envKey)}|${escapeHtml(target)}|${escapeHtml(newer.id)}">
             v${escapeHtml(newer.versionString)}
           </button>
+          ${editArtifactButton(envKey, newer, target)}
           ${renderPackedFirmware(newer)}
         </div>
       `);
@@ -4293,6 +4603,7 @@
           <button type="button" class="ver-btn beta" style="font-size:10.5px;padding:1px 7px;" data-open-artifact="${escapeHtml(envKey)}|${escapeHtml(target)}|${escapeHtml(beta.id)}">
             β LATEST_BETA v${escapeHtml(beta.versionString)}
           </button>
+          ${editArtifactButton(envKey, beta, target)}
           ${renderPackedFirmware(beta)}
         </div>
       `);
@@ -4301,12 +4612,23 @@
     return `<div class="ver-cell">${parts.join('')}</div>`;
   }
 
-  function renderPackedFirmware(artifact) {
+  function packedFirmwareLabels(artifact) {
     const associated = Array.isArray(artifact?.associatedArtifacts) ? artifact.associatedArtifacts : [];
-    if (!associated.length) return '';
-    return `<div style="font-size:11px;color:var(--text-secondary);margin-top:4px;white-space:normal;overflow-wrap:anywhere;">${associated.filter(item => item && typeof item === 'object').map(item =>
-      `<div>${escapeHtml(item.target || 'Unknown component')}: ${item.versionString ? `v${escapeHtml(item.versionString)}` : 'Version not provided'}</div>`
-    ).join('')}</div>`;
+    return associated.filter(item => item && typeof item === 'object').map(item =>
+      `${escapeHtml(item.target || 'Unknown component')}: ${item.versionString ? `v${escapeHtml(item.versionString)}` : 'Version not provided'}`);
+  }
+
+  function renderPackedFirmware(artifact) {
+    const labels = packedFirmwareLabels(artifact);
+    if (!labels.length) return '';
+    return `<div style="font-size:11px;color:var(--text-secondary);margin-top:4px;white-space:normal;overflow-wrap:anywhere;">${labels.map(label => `<div>${label}</div>`).join('')}</div>`;
+  }
+
+  // The same on one line, for popups: [ HYPERLITE: v106.5 | CONNECT_MODULE: v6.1 ]
+  // Tablets and phones show one per line, without the marks.
+  function renderPackedFirmwareInline(artifact) {
+    const labels = packedFirmwareLabels(artifact);
+    return labels.length ? ` <span class="packed-inline"><i>[ </i>${labels.map(label => `<span>${label}</span>`).join('<i> | </i>')}<i> ]</i></span>` : '';
   }
 
   function renderMatrixTable(matrixRows) {
@@ -4371,9 +4693,9 @@
       const isMismatch = row.parity === 'DIFFERS' || row.parity === 'PARTIAL';
       return `
         <tr class="${isMismatch ? 'row-mismatch' : ''}">
-          <td>
-            <strong class="mono" style="font-size:13px;">${escapeHtml(row.target)}</strong>
-            <button type="button" class="btn btn-xs" data-compare-artifact-notes="${escapeHtml(row.target)}" title="Compare recommended artifact release notes across environments" aria-label="Compare ${escapeHtml(row.target)} recommended artifact release notes across environments"><span aria-hidden="true">📋</span></button>
+          <td style="white-space:nowrap;">
+            <button type="button" class="btn btn-xs icon-btn compare-icon" data-compare-artifact-notes="${escapeHtml(row.target)}" title="Compare recommended artifact release notes across environments" aria-label="Compare ${escapeHtml(row.target)} recommended artifact release notes across environments">${ICONS.compare}</button>
+            <strong style="font-size:13px;">${escapeHtml(row.target)}</strong>
             <div style="font-size:11px;color:var(--text-muted);">${totalAll} artifact${totalAll === 1 ? '' : 's'}</div>
           </td>
           <td>${row.typeLabel !== '—' ? `<span class="badge ${row.typeLabel.includes('ANDROID') ? 'badge-purple' : 'badge-teal'}">${escapeHtml(row.typeLabel)}</span>` : '—'}</td>
@@ -4399,13 +4721,91 @@
       btn.addEventListener('click', () => {
         openTargetCompareModal(btn.getAttribute('data-compare-target'));
       });
-      tbody.querySelectorAll('[data-compare-artifact-notes]').forEach(btn => {
-        btn.addEventListener('click', () => openArtifactNotesComparison(btn.getAttribute('data-compare-artifact-notes')));
-      });
+    });
+    tbody.querySelectorAll('[data-compare-artifact-notes]').forEach(btn => {
+      btn.addEventListener('click', () => openArtifactNotesComparison(btn.getAttribute('data-compare-artifact-notes')));
     });
   }
 
+  // Parent target -> the targets packed in it, e.g. HYPERSTAT_SPLIT -> HYPERLITE, CONNECT_MODULE.
+  function targetFamilies(artifacts) {
+    const families = new Map();
+    artifacts.forEach(a => (a.associatedArtifacts || []).forEach(part => {
+      if (!part?.target || part.target === a.target) return;
+      if (!families.has(a.target)) families.set(a.target, new Set());
+      families.get(a.target).add(part.target);
+    }));
+    // When no version lists its parts, use the documented ones that are in the data (IDRO_CONTROL, for example).
+    const present = new Set(artifacts.map(a => a.target));
+    Object.entries(REQUIRED_ASSOCIATIONS).forEach(([target, parts]) => {
+      const found = parts.filter(t => present.has(t));
+      if (present.has(target) && !families.has(target) && found.length) families.set(target, new Set(found));
+    });
+    return new Map([...families].sort(([a], [b]) => a.localeCompare(b)).map(([t, parts]) => [t, [...parts].sort((a, b) => a.localeCompare(b))]));
+  }
+
+  // Green and red are left out because they mean a status. A target has one color everywhere.
+  const TARGET_COLORS = ['#0071BC', '#DB2777', '#0D9488', '#7C3AED', '#CA8A04', '#0891B2', '#9A3412', '#6366F1', '#64748B'];
+  function targetColors(families) {
+    const colors = new Map();
+    families.forEach((parts, target) => [target, ...parts].forEach(t => {
+      if (!colors.has(t)) colors.set(t, TARGET_COLORS[colors.size % TARGET_COLORS.length]);
+    }));
+    return colors;
+  }
+
+  const targetColorStyle = color => (color ? `style="--target-color:${color}"` : '');
+  const targetDot = color => (color ? `<span class="target-dot" ${targetColorStyle(color)} aria-hidden="true"></span>` : '');
+
+  // "Uses" for a target with parts, "Used in" for a part.
+  function targetRelations(target, families, colors) {
+    const usedIn = [...families].filter(([, parts]) => parts.includes(target)).map(([t]) => t);
+    const chips = (label, list) => (list.length ? `<span>${label}</span>${list.map(t => `<span>${targetDot(colors.get(t))}${escapeHtml(t)}</span>`).join('')}` : '');
+    return `<span class="target-chips">${chips('Uses', families.get(target) || [])}${chips('Used in', usedIn)}</span>`;
+  }
+
+  // Nested groups: environment, then target. A target with parts comes first and holds a group for
+  // itself and each part; the parts are also listed on their own.
+  function artifactGroupTree(rows, { env, target }, families) {
+    const byTarget = (list, prefix, envKey) => {
+      const groups = groupByTarget(list);
+      const leaf = (t, at) => ({ key: `${at}t:${t}`, kind: 'target', name: t, envKey, rows: groups.get(t), children: [] });
+      const parents = [...families.keys()].filter(t => groups.has(t));
+      return [
+        ...parents.map(t => {
+          const children = [t, ...families.get(t)].filter(x => groups.has(x)).map(x => leaf(x, `${prefix}f:${t}/`));
+          return { key: `${prefix}f:${t}`, kind: 'family', name: t, envKey, rows: children.flatMap(c => c.rows), children };
+        }),
+        ...[...groups.keys()].filter(t => !parents.includes(t)).map(t => leaf(t, prefix))
+      ];
+    };
+    if (!env) return target ? byTarget(rows, '', '') : [];
+    return ENV_CONFIGS.map(e => ({ e, list: rows.filter(a => a.envKey === e.key) })).filter(x => x.list.length).map(({ e, list }) => ({
+      key: `e:${e.key}`, kind: 'env', name: e.label, envKey: e.key, rows: list, children: target ? byTarget(list, `e:${e.key}/`, e.key) : []
+    }));
+  }
+
+  // One version when every environment shown agrees, otherwise one per environment.
+  function recommendedSummary(rows) {
+    const recommended = rows.filter(a => a.status === 'RECOMMENDED');
+    const versions = new Set(recommended.map(a => a.versionString));
+    if (!versions.size) return '';
+    const envs = new Set(rows.map(a => a.envKey));
+    if (versions.size === 1 && new Set(recommended.map(a => a.envKey)).size === envs.size) return `Recommended v${[...versions][0]}`;
+    return `Recommended ${ENV_CONFIGS.flatMap(e => recommended.filter(a => a.envKey === e.key).map(a => `${e.label} v${a.versionString}`)).join(', ')}`;
+  }
+
+  let artifactGroupKeys = [];
+  let artifactGroupsAutoOpen = false;
+
   function renderAllArtifactsTable(flatArtifacts) {
+    const grouping = state.artifactGroups;
+    const grouped = grouping.env || grouping.target;
+    ['env', 'target'].forEach(k => { document.getElementById(`chk-group-${k}`).checked = grouping[k]; });
+    document.querySelectorAll('.artifact-group-btn').forEach(b => b.classList.toggle('collapsed', !grouped));
+    document.getElementById('artifacts-page-size').classList.toggle('collapsed', grouped);
+    const families = targetFamilies(flatArtifacts);
+    const colors = targetColors(families);
     const search = document.getElementById('artifacts-search').value.trim().toLowerCase();
     const envF = document.getElementById('artifacts-env-filter').value;
     const statusF = document.getElementById('artifacts-status-filter').value;
@@ -4469,19 +4869,19 @@
       return 'badge-purple';
     };
 
-    tbody.innerHTML = pageItems.map(a => {
+    const rowHtml = a => {
       const ts = formatTimestamp(a.lastUpdatedBy?.timestamp);
       const assocCount = Array.isArray(a.associatedArtifacts) ? a.associatedArtifacts.length : 0;
       return `
-        <tr>
+        <tr ${targetColorStyle(colors.get(a.target))}>
           <td><span class="badge ${envBadge(a.envKey)}">${escapeHtml(a.envLabel)}</span></td>
-          <td class="mono"><strong>${escapeHtml(a.target)}</strong></td>
+          <td style="white-space:nowrap;">${targetDot(colors.get(a.target))}<strong>${escapeHtml(a.target)}</strong></td>
           <td><span class="badge ${a.type === 'ANDROID' ? 'badge-purple' : 'badge-teal'}">${escapeHtml(a.type || '—')}</span></td>
           <td><span class="badge ${statusBadge(a.status)}">${escapeHtml(a.status || '—')}</span></td>
-          <td class="mono"><strong>v${escapeHtml(a.versionString || '—')}</strong>${renderPackedFirmware(a)}</td>
-          <td class="mono" style="font-size:11.5px;">${escapeHtml(a.minRequiredVersionString || '—')}</td>
+          <td><div class="version-cell"><strong>v${escapeHtml(a.versionString || '—')}</strong>${renderPackedFirmware(a)}</div></td>
+          <td style="font-size:11.5px;">${escapeHtml(a.minRequiredVersionString || '—')}</td>
           <td>
-            <div class="mono" style="font-size:11.5px;">${escapeHtml(a.filename || '—')}</div>
+            <div style="font-size:11.5px;">${escapeHtml(a.filename || '—')}</div>
             <div style="font-size:11px;color:var(--text-secondary);">
               ${typeof a.fileSizeMB === 'number' ? `${a.fileSizeMB} MB` : '—'}
               ${assocCount > 0 ? ` • ${assocCount} associated` : ''}
@@ -4493,10 +4893,35 @@
           </td>
           <td>
             <button type="button" class="btn btn-xs" data-art-detail="${escapeHtml(a.envKey)}|${escapeHtml(a.target)}|${escapeHtml(a.id)}">Notes / JSON</button>
+            ${editArtifactButton(a.envKey, a)}
           </td>
         </tr>
       `;
-    }).join('');
+    };
+
+    const tree = artifactGroupTree(filtered, grouping, families);
+    const flatten = nodes => nodes.flatMap(n => [n.key, ...flatten(n.children)]);
+    artifactGroupKeys = flatten(tree);
+    // A search opens the groups so its results are visible, unless there are too many to draw quickly.
+    artifactGroupsAutoOpen = Boolean(search) && filtered.length <= 200;
+    const isOpen = key => (artifactGroupsAutoOpen ? !grouping.closed.has(key) : grouping.open.has(key));
+    const groupHtml = (node, depth) => {
+      const open = isOpen(node.key);
+      const color = node.kind === 'env' ? '' : colors.get(node.name);
+      const newest = node.rows.reduce((max, a) => Math.max(max, Date.parse(a.lastUpdatedBy?.timestamp || '') || 0), 0);
+      const own = node.kind === 'family' ? node.children[0].rows : node.rows;
+      const recommended = node.kind === 'env' ? '' : recommendedSummary(own);
+      const relations = node.kind === 'env' || (node.kind === 'target' && node.key.includes('f:')) ? '<span></span>' : targetRelations(node.name, families, colors);
+      return `<tr class="artifact-group ${node.kind}" ${targetColorStyle(color)}><td colspan="9"><button type="button" class="artifact-group-toggle" style="--depth:${depth}" data-group="${escapeHtml(node.key)}" aria-expanded="${open}">
+          <span aria-hidden="true">${open ? '▼' : '▶'}</span>
+          <strong>${node.kind === 'env' ? `<span class="badge ${envBadge(node.envKey)}">${escapeHtml(node.name)}</span>` : targetDot(color) + escapeHtml(node.name)}</strong>
+          <span class="badge badge-neutral">${node.rows.length}</span>
+          <span>${recommended ? `<span class="badge badge-green" style="white-space:normal;">${escapeHtml(recommended)}</span>` : ''}</span>
+          ${relations}
+          <span class="card-subtitle">Last updated ${escapeHtml(formatTimestamp(newest ? new Date(newest).toISOString() : '').full)}</span></button></td></tr>${!open ? ''
+        : node.children.length ? node.children.map(c => groupHtml(c, depth + 1)).join('') : node.rows.map(rowHtml).join('')}`;
+    };
+    tbody.innerHTML = grouped ? tree.map(n => groupHtml(n, 0)).join('') : pageItems.map(rowHtml).join('');
 
     tbody.querySelectorAll('[data-art-detail]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -4505,6 +4930,10 @@
       });
     });
 
+    if (grouped) {
+      pagBar.innerHTML = `<div>${filtered.length} artifact${filtered.length === 1 ? '' : 's'} in ${tree.length} group${tree.length === 1 ? '' : 's'}</div>`;
+      return;
+    }
     pagBar.innerHTML = `
       <div>Showing ${startIdx + 1}–${Math.min(startIdx + pageSize, filtered.length)} of ${filtered.length} artifacts</div>
       <div style="display:flex;align-items:center;gap:6px;">
@@ -4562,7 +4991,7 @@
     document.getElementById('coverage-tbody').innerHTML = rows.map((t, idx) => `
       <tr>
         <td style="color:var(--text-muted);">${idx + 1}</td>
-        <td class="mono"><strong>${escapeHtml(t)}</strong></td>
+        <td><strong>${escapeHtml(t)}</strong></td>
         <td>${cellHtml('prod', t)}</td>
         <td>${cellHtml('carrier', t)}</td>
         <td>${cellHtml('airoverse', t)}</td>
@@ -4618,14 +5047,15 @@
       });
 
       const componentDefs = [
-        { key: 'ccuArtifact', label: 'CCU App (ccuArtifact)', target: 'CCU' },
-        { key: 'cmArtifact', label: 'CM Firmware (cmArtifact)', target: 'CM' },
-        { key: 'bacArtifact', label: 'BACnet App (bacArtifact)', target: 'BAC' },
-        { key: 'homeArtifact', label: 'Home App (homeArtifact)', target: 'HOME' },
-        { key: 'remoteArtifact', label: 'Remote App (remoteArtifact)', target: 'REMOTE' }
+        { key: 'ccuArtifact', label: 'CCU App', target: 'CCU' },
+        { key: 'cmArtifact', label: 'CM Firmware', target: 'CM' },
+        { key: 'bacArtifact', label: 'BACnet App', target: 'BAC' },
+        { key: 'homeArtifact', label: 'Home App', target: 'HOME' },
+        { key: 'remoteArtifact', label: 'Remote App', target: 'REMOTE' }
       ];
 
       const rowsHtml = [];
+      const addBundle = envKey => manageButton('create', 'bundle', envKey, { name: 'bundle' });
 
       // Row 1: Bundle Name & Status
       const bundleNameVals = {};
@@ -4633,7 +5063,7 @@
       const bundleNameParity = computeValueParity(bundleNameVals);
       rowsHtml.push(`
         <tr class="${bundleNameParity === 'DIFFERS' || bundleNameParity === 'PARTIAL' ? 'row-mismatch' : ''}">
-          <td><strong>Bundle Name &amp; Status</strong> <button type="button" class="btn btn-xs" data-open-bundle-notes="RECOMMENDED" title="Compare recommended bundle release notes across environments" aria-label="Compare recommended bundle release notes across 75F Prod, Carrier and Airoverse"><span aria-hidden="true">📋</span></button></td>
+          <td><button type="button" class="btn btn-xs icon-btn compare-icon" data-open-bundle-notes="RECOMMENDED" title="Compare recommended bundle release notes across environments" aria-label="Compare recommended bundle release notes across 75F Prod, Carrier and Airoverse">${ICONS.compare}</button> <strong>Bundle Name &amp; Status</strong></td>
           ${ENV_CONFIGS.map(e => {
             const br = state.bundleResults[e.key];
             if (!br) return '<td><span style="color:var(--text-muted);font-size:11.5px;">Not fetched</span></td>';
@@ -4646,11 +5076,12 @@
                   <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                     <span class="badge badge-green">★ RECOMMENDED</span>
                     <strong>${escapeHtml(rec.name || rec.id)}</strong>
+                    ${editBundleButton(e.key, rec)}${addBundle(e.key)}
                   </div>
                   ${rec.description ? `<div style="font-size:11.5px;color:var(--text-secondary);">${escapeHtml(rec.description)}</div>` : ''}
                   <div><button type="button" class="btn btn-xs" data-open-bundle="${escapeHtml(e.key)}|${escapeHtml(rec.id)}">Notes / JSON</button></div>
-                </div>` : '<span class="badge badge-neutral">No RECOMMENDED bundle</span>'}
-              ${beta ? `<div style="margin-top:5px;"><button type="button" class="btn btn-xs" data-open-bundle="${escapeHtml(e.key)}|${escapeHtml(beta.id)}">β Beta: ${escapeHtml(beta.name || beta.id)}</button></div>` : ''}
+                </div>` : `<span class="badge badge-neutral">No RECOMMENDED bundle</span> ${addBundle(e.key)}`}
+              ${beta ? `<div style="margin-top:5px;"><button type="button" class="btn btn-xs" data-open-bundle="${escapeHtml(e.key)}|${escapeHtml(beta.id)}">β Beta: ${escapeHtml(beta.name || beta.id)}</button> ${editBundleButton(e.key, beta)}</div>` : ''}
             </td>`;
           }).join('')}
           <td>${parityBadgeHtml(bundleNameParity)}</td>
@@ -4667,7 +5098,7 @@
 
         rowsHtml.push(`
           <tr class="${p === 'DIFFERS' || p === 'PARTIAL' ? 'row-mismatch' : ''}">
-            <td><strong>${escapeHtml(comp.label)}</strong> <button type="button" class="btn btn-xs" data-bundle-artifact-notes="${escapeHtml(comp.key)}" data-artifact-label="${escapeHtml(comp.label)}" title="Compare bundle component release notes across environments" aria-label="Compare ${escapeHtml(comp.label)} bundle component release notes across environments"><span aria-hidden="true">📋</span></button></td>
+            <td><button type="button" class="btn btn-xs icon-btn compare-icon" data-bundle-artifact-notes="${escapeHtml(comp.key)}" data-artifact-label="${escapeHtml(comp.label)}" title="Compare bundle component release notes across environments" aria-label="Compare ${escapeHtml(comp.label)} bundle component release notes across environments">${ICONS.compare}</button> <strong>${escapeHtml(comp.label)}</strong></td>
             ${ENV_CONFIGS.map(e => {
               const br = state.bundleResults[e.key];
               if (!br) return '<td><span style="color:var(--text-muted);font-size:11.5px;">Not fetched</span></td>';
@@ -4687,12 +5118,13 @@
                     <button type="button" class="ver-btn" data-open-bundle-art="${escapeHtml(e.key)}|${escapeHtml(art.target || comp.target)}|${escapeHtml(art.id)}">
                       v${escapeHtml(art.versionString)}
                     </button>
+                    ${editArtifactButton(e.key, art, art.target || comp.target)}
                     ${size ? `<span class="badge badge-neutral">${escapeHtml(size)}</span>` : ''}
                   </div>
                   <div class="ver-meta">
                     ${renderPackedFirmware(art)}
-                    <div class="mono" style="font-size:11px;color:var(--text-primary);">${escapeHtml(art.filename || '—')}${escapeHtml(minReq)}</div>
-                    ${standaloneDiffers ? `<div class="ver-hint">⚠ Standalone RECOMMENDED is v${escapeHtml(standalone.primaryRec.versionString)}</div>` : ''}
+                    <div style="font-size:11px;color:var(--text-primary);">${escapeHtml(art.filename || '—')}${escapeHtml(minReq)}</div>
+                    ${standaloneDiffers ? `<div class="ver-hint"><span class="badge badge-amber">⚠ Standalone RECOMMENDED is v${escapeHtml(standalone.primaryRec.versionString)}</span></div>` : ''}
                   </div>
                 </div>
               </td>`;
@@ -4782,7 +5214,7 @@
     const envBadge = (k) => k === 'prod' ? 'badge-blue' : (k === 'carrier' ? 'badge-teal' : 'badge-purple');
     const verChip = (envKey, art) => {
       if (!art) return '<span style="color:var(--text-muted);">—</span>';
-      return `<button type="button" class="btn btn-xs mono" data-bundle-art-cell="${escapeHtml(envKey)}|${escapeHtml(art.target || '')}|${escapeHtml(art.id)}" title="${escapeHtml(art.filename || '')}">v${escapeHtml(art.versionString || '—')}</button>${renderPackedFirmware(art)}`;
+      return `<button type="button" class="btn btn-xs" data-bundle-art-cell="${escapeHtml(envKey)}|${escapeHtml(art.target || '')}|${escapeHtml(art.id)}" title="${escapeHtml(art.filename || '')}">v${escapeHtml(art.versionString || '—')}</button>${renderPackedFirmware(art)}`;
     };
 
     allTbody.innerHTML = filtered.map(b => {
@@ -4804,7 +5236,7 @@
             <div style="font-size:11.5px;">${escapeHtml(b.lastUpdatedBy?.emailId || '—')}</div>
             <div style="font-size:11px;color:var(--text-muted);">${escapeHtml(ts.full)}</div>
           </td>
-          <td><button type="button" class="btn btn-xs" data-bundle-detail="${escapeHtml(b.envKey)}|${escapeHtml(b.id)}">Notes / JSON</button></td>
+          <td><button type="button" class="btn btn-xs" data-bundle-detail="${escapeHtml(b.envKey)}|${escapeHtml(b.id)}">Notes / JSON</button> ${editBundleButton(b.envKey, b)}</td>
         </tr>
       `;
     }).join('');
@@ -4896,6 +5328,7 @@
   // Modals: Artifact Details / Release Notes & Target Comparison
   // =========================================================================
   let modalReturnAction = null;
+  const popupView = { sync: true, wrap: false };
 
   function openModal(title, subtitle, bodyHtml, headerActions = '', returnAction = null) {
     modalReturnAction = returnAction;
@@ -4905,6 +5338,8 @@
     document.getElementById('modal-body').innerHTML = bodyHtml;
     document.getElementById('modal-header-actions').innerHTML = headerActions;
     document.getElementById('detail-modal').classList.remove('collapsed');
+    synchronizePopupScroll(document.getElementById('modal-body'));
+    applyPopupView();
   }
 
   function closeModal() {
@@ -4918,38 +5353,55 @@
     document.getElementById('modal-header-actions').innerHTML = '';
   }
 
-  function synchronizeNotesHorizontalScroll(container) {
-    const panels = [...container.querySelectorAll('.bundle-notes-columns .release-notes-frame')];
+  // The panels differ in size, so each follower stops at its own end.
+  function synchronizePopupScroll(container) {
+    const panels = [...container.querySelectorAll('.sync-scroll')];
     const pending = new WeakMap();
+    const clamp = (value, max) => Math.max(0, Math.min(value, max));
     panels.forEach(panel => {
       panel.addEventListener('scroll', () => {
-        const left = panel.scrollLeft;
-        if (pending.has(panel) && pending.get(panel) === left) {
-          pending.delete(panel);
-          return;
-        }
+        const { scrollLeft: left, scrollTop: top } = panel;
+        const expected = pending.get(panel);
         pending.delete(panel);
+        if (!popupView.sync || (expected && expected.left === left && expected.top === top)) return;
         for (const other of panels) {
           if (other === panel) continue;
-          const target = Math.max(0, Math.min(left, other.scrollWidth - other.clientWidth));
-          if (other.scrollLeft !== target) {
-            other.scrollLeft = target;
-            pending.set(other, other.scrollLeft);
-          }
+          const x = clamp(left, other.scrollWidth - other.clientWidth);
+          const y = clamp(top, other.scrollHeight - other.clientHeight);
+          if (other.scrollLeft === x && other.scrollTop === y) continue;
+          other.scrollLeft = x;
+          other.scrollTop = y;
+          pending.set(other, { left: other.scrollLeft, top: other.scrollTop });
         }
       });
     });
   }
 
+  function applyPopupView() {
+    const body = document.getElementById('modal-body');
+    const sync = document.getElementById('btn-modal-sync');
+    const wrap = document.getElementById('btn-modal-wrap');
+    body.classList.toggle('wrap-data', popupView.wrap);
+    sync.classList.toggle('collapsed', body.querySelectorAll('.sync-scroll').length < 2);
+    sync.setAttribute('aria-pressed', String(popupView.sync));
+    wrap.setAttribute('aria-pressed', String(popupView.wrap));
+  }
+
+  function togglePopupView(key) {
+    popupView[key] = !popupView[key];
+    writeStorage(PREF_KEYS.POPUP_VIEW, JSON.stringify(popupView));
+    applyPopupView();
+    // Line the panels up again as soon as syncing is turned on.
+    if (key === 'sync' && popupView.sync) document.querySelector('#modal-body .sync-scroll')?.dispatchEvent(new Event('scroll'));
+  }
+
   function showNotesComparison(title, subtitle, entries) {
     const columns = entries.map(({env, item, missing}) => `<section>
-      <h3>${escapeHtml(env.label)}${item ? ` - ${escapeHtml(item.versionString || item.name || item.id || 'Version unavailable')}` : ''}</h3>
-      ${renderPackedFirmware(item)}
-      <div class="release-notes-frame">${missing ? escapeHtml(missing) : sanitizeReleaseNotesHtml(item.releaseNotes)}</div>
+      <h3>${escapeHtml(env.label)}${item ? ` - ${escapeHtml(item.versionString || item.name || item.id || 'Version unavailable')}` : ''}${renderPackedFirmwareInline(item)}</h3>
+      <div class="release-notes-frame sync-scroll" tabindex="0" role="region" aria-label="${escapeHtml(env.label)} release notes">${missing ? escapeHtml(missing) : sanitizeReleaseNotesHtml(item.releaseNotes)}</div>
     </section>`).join('');
     openModal(title, subtitle, `<div class="bundle-notes-columns">${columns}</div>`);
     document.querySelector('#detail-modal .modal-panel').classList.add('bundle-notes-modal');
-    synchronizeNotesHorizontalScroll(document.getElementById('modal-body'));
   }
 
   function openRecommendedBundleNotesModal() {
@@ -5036,7 +5488,7 @@
         </div>
         <div class="claim-box">
           <div class="claim-label">Filename</div>
-          <div class="claim-value mono" style="font-size:11.5px;">${escapeHtml(artifact.filename || '—')}</div>
+          <div class="claim-value" style="font-size:11.5px;">${escapeHtml(artifact.filename || '—')}</div>
         </div>
         <div class="claim-box">
           <div class="claim-label">Size &amp; Updated</div>
@@ -5049,7 +5501,7 @@
         <div style="display:flex;flex-direction:column;gap:6px;">
           <div class="claim-label">Associated Artifacts (${assoc.length})</div>
           <div style="display:flex;flex-wrap:wrap;gap:6px;">
-            ${assoc.map(x => `<span class="badge badge-teal mono">${escapeHtml(x.target)} v${escapeHtml(x.versionString)} (${escapeHtml(x.id)})</span>`).join('')}
+            ${assoc.map(x => `<span class="badge badge-teal">${escapeHtml(x.target)} v${escapeHtml(x.versionString)} (${escapeHtml(x.id)})</span>`).join('')}
           </div>
         </div>` : ''}
 
@@ -5080,7 +5532,7 @@
       `${artifact.target} v${artifact.versionString} — ${artifact.status}`,
       `${envLabel} • Artifact ID: ${artifact.id}`,
       html,
-      '',
+      ENV_CONFIGS.some(e => e.key === envKey) ? editArtifactButton(envKey, artifact, artifact.target || target, 'Edit') : '',
       returnAction
     );
 
@@ -5134,11 +5586,11 @@
         <div class="claim-box">
           <div class="claim-label">${escapeHtml(c.label)}</div>
           <div class="claim-value" style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-            <span class="mono">v${escapeHtml(a.versionString || '—')}</span>
+            <span>v${escapeHtml(a.versionString || '—')}</span>
             <button type="button" class="btn btn-xs" data-bundle-modal-art="${escapeHtml(envKey)}|${escapeHtml(a.target || '')}|${escapeHtml(a.id)}">Details</button>
           </div>
           ${renderPackedFirmware(a)}
-          <div class="claim-sub mono">${escapeHtml(a.filename || '—')}</div>
+          <div class="claim-sub">${escapeHtml(a.filename || '—')}</div>
         </div>
       `;
     }).join('');
@@ -5189,7 +5641,7 @@
       `CCU Bundle: ${bundle.name || bundle.id} — ${bundle.status}`,
       `${envLabel} • Bundle ID: ${bundle.id}`,
       html,
-      '',
+      ENV_CONFIGS.some(e => e.key === envKey) ? editBundleButton(envKey, bundle, 'Edit') : '',
       returnAction
     );
 
@@ -5237,6 +5689,7 @@
       const results = await Promise.all(environments.map(async env => {
         const result = await fetchSingleTarget(env.key, target);
         (state.results[env.key] ||= {})[target] = result;
+        if (result.ok) saveComparison(env.key);
         return {env, result};
       }));
       renderAllDataViews();
@@ -5284,17 +5737,17 @@
             </strong>
             <span class="badge badge-neutral">${list.length} versions</span>
           </div>
-          <div style="display:flex;flex-direction:column;gap:7px;max-height:52vh;overflow-y:auto;">
+          <div class="compare-list sync-scroll" tabindex="0" role="region" aria-label="${escapeHtml(env.label)} versions">
             ${list.map(a => {
               const ts = formatTimestamp(a.lastUpdatedBy?.timestamp);
               return `
-                <div style="background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:6px;padding:8px 10px;">
+                <div class="compare-item">
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
-                    <strong class="mono">v${escapeHtml(a.versionString)}</strong>
+                    <strong>v${escapeHtml(a.versionString)}</strong>
                     <span class="badge ${statusBadge(a.status)}">${escapeHtml(a.status)}</span>
                   </div>
-                  ${renderPackedFirmware(a)}
-                  <div class="mono" style="font-size:11px;color:var(--text-secondary);margin-top:3px;">${escapeHtml(a.filename || '—')}</div>
+                  <div>${renderPackedFirmwareInline(a)}</div>
+                  <div style="font-size:11px;color:var(--text-secondary);margin-top:3px;">${escapeHtml(a.filename || '—')}</div>
                   <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">
                     ${escapeHtml(a.lastUpdatedBy?.emailId || '—')} • ${escapeHtml(ts.short)}
                   </div>
@@ -5312,9 +5765,9 @@
     openModal(
       `Target Comparison: ${target}`,
       'All versions across 75F Prod, Carrier, and Airoverse',
-      `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;">${colsHtml}</div>`,
+      `<div class="compare-columns">${colsHtml}</div>`,
       `<button type="button" class="btn btn-sm" id="btn-refresh-target-comparison" title="Refresh only ${escapeHtml(target)} across enabled environments" aria-label="Refresh ${escapeHtml(target)} comparison">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6 7a7 7 0 0 1 11.6-1L20 9M4 15l2.4 3A7 7 0 0 0 18 17"/></svg>
+          ${ICONS.refresh}
         </button>`
     );
 
@@ -5697,11 +6150,11 @@
     IDRO_CONTROL: ['IDROCORE', 'IDROCOMM']
   };
   const BUNDLE_COMPONENTS = [
-    { target: 'CCU', dto: 'ccuArtifact', field: 'ccuArtifactId', required: true },
-    { target: 'CM', dto: 'cmArtifact', field: 'cmArtifactId', required: true },
-    { target: 'BAC', dto: 'bacArtifact', field: 'bacArtifactId' },
-    { target: 'HOME', dto: 'homeArtifact', field: 'homeArtifactId' },
-    { target: 'REMOTE', dto: 'remoteArtifact', field: 'remoteArtifactId' }
+    { target: 'CCU', label: 'CCU', dto: 'ccuArtifact', field: 'ccuArtifactId', required: true },
+    { target: 'CM', label: 'CM', dto: 'cmArtifact', field: 'cmArtifactId', required: true },
+    { target: 'BAC', label: 'BACnet App', dto: 'bacArtifact', field: 'bacArtifactId' },
+    { target: 'HOME', label: 'Home App', dto: 'homeArtifact', field: 'homeArtifactId' },
+    { target: 'REMOTE', label: 'Remote App', dto: 'remoteArtifact', field: 'remoteArtifactId' }
   ];
 
   // After a write the comparison data is old until it is shared or fetched again. It stays on
@@ -5804,9 +6257,17 @@
     return (original ? stored.encoded : encodeNew) ? JSON.stringify(html) : html;
   }
 
+  // The API's documented list is out of date for some targets (MYSTAT_SPLIT really uses MYSENSE_SPLIT),
+  // so follow the newest artifact of the target when the environment has one.
+  function requiredAssociations(target) {
+    const newest = (state.results?.[testEnv().key]?.[target]?.artifacts || []).filter(a => a.associatedArtifacts?.length)
+      .sort((a, b) => (Date.parse(b.lastUpdatedBy?.timestamp || '') || 0) - (Date.parse(a.lastUpdatedBy?.timestamp || '') || 0))[0];
+    return newest && REQUIRED_ASSOCIATIONS[target] ? newest.associatedArtifacts.map(a => a.target) : REQUIRED_ASSOCIATIONS[target] || [];
+  }
+
   function associationTargets(target, existing) {
     const current = (existing?.associatedArtifacts || []).map(a => a.target);
-    return Array.from(new Set([...(REQUIRED_ASSOCIATIONS[target] || []), ...current]));
+    return Array.from(new Set([...requiredAssociations(target), ...current]));
   }
 
   function applyStatus(body, status, existing) {
@@ -5841,7 +6302,7 @@
     associationTargets(target, existing).forEach(t => {
       const id = v.associated?.[t];
       if (id) associatedArtifacts.push({ target: t, id });
-      else if ((REQUIRED_ASSOCIATIONS[target] || []).includes(t)) errors.push(`${target} needs an associated ${t} artifact.`);
+      else if (requiredAssociations(target).includes(t)) errors.push(`${target} needs an associated ${t} artifact.`);
     });
     const body = {
       version, minRequiredVersion, fileSizeMB,
@@ -5867,7 +6328,7 @@
     if (!v.releaseNotes.trim()) errors.push('Release notes are required.');
     BUNDLE_COMPONENTS.forEach(c => {
       body[c.field] = v.components[c.target] || null;
-      if (c.required && !body[c.field]) errors.push(`Choose a ${c.target} artifact.`);
+      if (c.required && !body[c.field]) errors.push(`Choose a ${c.label} version.`);
     });
     applyStatus(body, v.status, existing);
     return { body, errors };
@@ -5932,6 +6393,7 @@
   function renderStaging() {
     const s = state.staging;
     const env = testEnv();
+    renderStagingOrigin();
     stagingEl('chk-live-enabled').checked = s.liveEnabled;
     stagingEl('chk-live-enabled').disabled = !s.enabled;
     stagingEl('staging-live-envs').hidden = stagingEl('staging-live-envs').disabled = !s.liveEnabled;
@@ -6010,7 +6472,7 @@
     return new Map([...groups].sort(([a], [b]) => String(a).localeCompare(String(b))));
   }
 
-  // Target -> rows matching the filters, for the groups on screen (empty when not grouped).
+  // Target -> rows matching the filters, by group key (empty when not grouped; see artifactGroupTree).
   let stagingGroups = new Map();
 
   // Rendering replaces the table, so put its inner scroll position and the keyboard focus back.
@@ -6032,8 +6494,12 @@
       [x.target, x.name, x.description, x.versionString, x.filename, x.id, x.lastUpdatedBy?.emailId, ...(usage.get(x.id) || []).map(u => u.name),
         ...BUNDLE_COMPONENTS.map(c => x[c.dto]?.versionString)].filter(Boolean).join(' ').toLowerCase().includes(search)));
     rows.sort((a, b) => (Date.parse(b.lastUpdatedBy?.timestamp || '') || 0) - (Date.parse(a.lastUpdatedBy?.timestamp || '') || 0));
+    const families = isArtifacts ? targetFamilies(all) : new Map();
+    const colors = targetColors(families);
     const { selected, writes, expandedGroups } = state.staging;
-    stagingGroups = isArtifacts && state.staging.grouped ? groupByTarget(rows) : new Map();
+    const tree = isArtifacts && state.staging.grouped ? artifactGroupTree(rows, { env: false, target: true }, families) : [];
+    const allGroups = tree.flatMap(n => [n, ...n.children]);
+    stagingGroups = new Map(allGroups.map(n => [n.key, n.rows]));
     if (!writes) selected.clear();
     const ids = new Set(all.map(x => x.id));
     selected.forEach(id => { if (!ids.has(id)) selected.delete(id); });
@@ -6047,7 +6513,9 @@
       ${[['view', 'Details', false], ['edit', 'Edit', true], ['sync', 'Sync', true], ['delete', 'Delete', true]]
         .filter(([a]) => a !== 'sync' || flaggedEnvs(x).length)
         .map(([a, label, write]) => `<button type="button" class="btn btn-xs ${a === 'delete' ? 'btn-danger' : ''}" data-staging-action="${a}-${kind}" data-id="${escapeHtml(x.id)}" ${write ? 'data-staging-write' : ''}>${label}</button>`).join('')}</div>`;
-    const shown = stagingGroups.size ? [...stagingGroups].flatMap(([t, list]) => (expandedGroups.has(t) ? list : [])) : rows.slice(0, state.staging.limit);
+    // A part can be open under its parent and on its own, so count each row once.
+    const shown = tree.length ? [...new Set(tree.filter(n => expandedGroups.has(n.key))
+      .flatMap(n => (n.children.length ? n.children.filter(c => expandedGroups.has(c.key)).flatMap(c => c.rows) : n.rows)))] : rows.slice(0, state.staging.limit);
     const bundlesLoaded = Boolean(state.bundleResults[testEnv().key]?.ok);
     const usedByCell = x => {
       const users = usage.get(x.id) || [];
@@ -6055,35 +6523,40 @@
         (users.length > 3 ? `<button type="button" class="usage-link" data-staging-action="view-artifact" data-id="${escapeHtml(x.id)}"><strong>+${users.length - 3} more</strong></button>` : '') +
         (bundlesLoaded ? (users.length ? '' : '—') : '<div class="card-subtitle">Bundles not loaded</div>');
     };
-    const rowHtml = x => `<tr>
+    const rowHtml = x => `<tr ${isArtifacts ? targetColorStyle(colors.get(x.target)) : ''}>
         ${writes ? `<td><input type="checkbox" data-staging-select="${escapeHtml(x.id)}" aria-label="Select ${escapeHtml(stagingRecordName(kind, x))}" ${selected.has(x.id) ? 'checked' : ''}></td>` : ''}
-        ${isArtifacts ? `<td class="mono"><strong>${escapeHtml(x.target)}</strong></td><td>${escapeHtml(x.type || '—')}</td>
-          <td class="mono"><strong>v${escapeHtml(x.versionString)}</strong>${renderPackedFirmware(x)}</td>
+        ${isArtifacts ? `<td style="white-space:nowrap;">${targetDot(colors.get(x.target))}<strong>${escapeHtml(x.target)}</strong></td><td>${escapeHtml(x.type || '—')}</td>
+          <td><div class="version-cell"><strong>v${escapeHtml(x.versionString)}</strong>${renderPackedFirmware(x)}</div></td>
           <td><div style="min-width:190px;max-width:300px;">${usedByCell(x)}</div></td>
-          <td class="mono">${escapeHtml(x.minRequiredVersionString || '—')}</td><td>${escapeHtml(x.fileSizeMB)} MB</td>`
+          <td>${escapeHtml(x.minRequiredVersionString || '—')}</td><td>${escapeHtml(x.fileSizeMB)} MB</td>`
         : `<td><strong>${escapeHtml(x.name)}</strong><div class="card-subtitle">${escapeHtml(x.description || '')}</div></td>
-          ${BUNDLE_COMPONENTS.map(c => `<td class="mono">${x[c.dto] ? `v${escapeHtml(x[c.dto].versionString)}` : '—'}</td>`).join('')}`}
+          ${BUNDLE_COMPONENTS.map(c => `<td>${x[c.dto] ? `v${escapeHtml(x[c.dto].versionString)}` : '—'}</td>`).join('')}`}
         <td><span class="badge ${stagingBadge(x.status)}">${escapeHtml(x.status)}</span></td>
         <td>${escapeHtml(flaggedEnvs(x).join(', ') || '—')}</td>
         <td>${escapeHtml(x.lastUpdatedBy?.emailId || '—')}<div class="card-subtitle">${escapeHtml(formatTimestamp(x.lastUpdatedBy?.timestamp).full)}</div></td>
         <td>${actions(x)}</td></tr>`;
-    const groupHtml = (target, list) => {
-      const open = expandedGroups.has(target);
-      const recommended = list.filter(x => x.status === 'RECOMMENDED').map(x => `v${x.versionString}`).join(', ');
-      return `<tr class="staging-group">
-        ${writes ? `<td><input type="checkbox" data-staging-select-group="${escapeHtml(target)}" aria-label="Select all ${escapeHtml(target)} artifacts"></td>` : ''}
-        <td colspan="10"><button type="button" class="staging-group-toggle" data-staging-action="toggle-group" data-id="${escapeHtml(target)}" aria-expanded="${open}">
-          <span aria-hidden="true">${open ? '▼' : '▶'}</span><strong class="mono">${escapeHtml(target)}</strong>
+    const groupHtml = (node, depth) => {
+      const { key, name: target, rows: list, children } = node;
+      const open = expandedGroups.has(key);
+      const newest = list.reduce((max, x) => Math.max(max, Date.parse(x.lastUpdatedBy?.timestamp || '') || 0), 0);
+      const recommended = (children[0]?.rows || list).filter(x => x.status === 'RECOMMENDED').map(x => `v${x.versionString}`).join(', ');
+      return `<tr class="staging-group" ${targetColorStyle(colors.get(target))}>
+        ${!writes ? '' : children.length ? '<td></td>' // its parts can be shared with another target, so they are ticked on their own
+          : `<td><input type="checkbox" data-staging-select-group="${escapeHtml(key)}" aria-label="Select all ${escapeHtml(target)} artifacts"></td>`}
+        <td colspan="10"><button type="button" class="staging-group-toggle artifact-group-toggle" style="--depth:${depth}" data-staging-action="toggle-group" data-id="${escapeHtml(key)}" aria-expanded="${open}">
+          <span aria-hidden="true">${open ? '▼' : '▶'}</span><strong>${targetDot(colors.get(target))}${escapeHtml(target)}</strong>
           <span class="badge badge-neutral">${list.length}</span>
           <span>${recommended ? `<span class="badge badge-green">Recommended ${escapeHtml(recommended)}</span>` : ''}</span>
-          <span class="card-subtitle">Last updated ${escapeHtml(formatTimestamp(list[0].lastUpdatedBy?.timestamp).full)}</span></button></td></tr>${open ? list.map(rowHtml).join('') : ''}`;
+          ${depth ? '<span></span>' : targetRelations(target, families, colors)}
+          <span class="card-subtitle">Last updated ${escapeHtml(formatTimestamp(newest ? new Date(newest).toISOString() : '').full)}</span></button></td></tr>${!open ? ''
+        : children.length ? children.map(c => groupHtml(c, depth + 1)).join('') : list.map(rowHtml).join('')}`;
     };
     stagingEl('staging-content').innerHTML = `<div class="table-wrap"><table>
       <thead><tr>${writes ? '<th><input type="checkbox" id="staging-select-all" aria-label="Select all rows shown"></th>' : ''}${(isArtifacts ? ['Target', 'Type', 'Version', 'Used By', 'Min Required', 'Size'] : ['Name', 'CCU', 'CM', 'BAC', 'HOME', 'REMOTE'])
         .map(h => `<th>${h}</th>`).join('')}<th>Status</th><th>Syncs To</th><th>Last Updated</th><th>Actions</th></tr></thead>
-      <tbody>${stagingGroups.size ? [...stagingGroups].map(([t, list]) => groupHtml(t, list)).join('') : shown.map(rowHtml).join('')}</tbody></table></div>
-      <div class="pagination-bar"><span>Showing ${shown.length} of ${rows.length}${stagingGroups.size ? ` in ${stagingGroups.size} target${stagingGroups.size === 1 ? '' : 's'}` : ''}</span>
-        ${!stagingGroups.size && shown.length < rows.length ? '<button type="button" class="btn btn-xs" data-staging-action="more">Show more</button>' : ''}</div>`;
+      <tbody>${tree.length ? tree.map(n => groupHtml(n, 0)).join('') : shown.map(rowHtml).join('')}</tbody></table></div>
+      <div class="pagination-bar"><span>Showing ${shown.length} of ${rows.length}${tree.length ? ` in ${tree.length} group${tree.length === 1 ? '' : 's'}` : ''}</span>
+        ${!tree.length && shown.length < rows.length ? '<button type="button" class="btn btn-xs" data-staging-action="more">Show more</button>' : ''}</div>`;
   }
 
   const stagingRecordName = (kind, x) => (kind === 'artifact' ? `${x.target} v${x.versionString}` : x.name || x.id);
@@ -6092,7 +6565,7 @@
     const count = state.staging.selected.size;
     const boxes = [...document.querySelectorAll('#staging-content [data-staging-select]')];
     const checked = boxes.filter(b => b.checked).length;
-    const hidden = count - checked;
+    const hidden = count - new Set(boxes.filter(b => b.checked).map(b => b.dataset.stagingSelect)).size;
     stagingEl('btn-staging-bulk-delete').textContent = `Delete Selected (${count})${hidden ? ` - ${hidden} not shown` : ''}`;
     stagingEl('btn-staging-bulk-delete').classList.toggle('collapsed', !count);
     stagingEl('btn-staging-clear-selection').classList.toggle('collapsed', !count);
@@ -6119,9 +6592,10 @@
     }
     const boxes = box.id === 'staging-select-all' ? [...document.querySelectorAll('#staging-content [data-staging-select]')] : [box];
     boxes.forEach(b => {
-      b.checked = box.checked;
       state.staging.selected[box.checked ? 'add' : 'delete'](b.dataset.stagingSelect);
     });
+    // The same artifact can be on screen twice: under its parent and on its own.
+    document.querySelectorAll('#staging-content [data-staging-select]').forEach(b => { b.checked = state.staging.selected.has(b.dataset.stagingSelect); });
     renderStagingSelection();
   }
 
@@ -6154,7 +6628,7 @@
     }
     state.fullTargets.add(envKey);
     const byTarget = groupByTarget(share.artifacts);
-    const result = { ok: true, status: 200, latencyMs: share.elapsedMs, error: '', source, at };
+    const result = { ok: true, status: 200, latencyMs: share.elapsedMs, error: '', source, context: savedKey(envKey), at };
     state.results[envKey] = Object.fromEntries(state.targets.map(t => [t, { ...result, artifacts: byTarget.get(t) || [] }]));
     state.bundleResults[envKey] = { ...result, bundles: share.bundles };
     const bundle = share.bundles.find(b => b.status === 'RECOMMENDED');
@@ -6165,6 +6639,7 @@
       bundleCount: share.bundles.length,
       recommendedBundleName: bundle ? (bundle.name || bundle.id) : ''
     });
+    saveComparison(envKey);
     state.lastFetchedAt = new Date(at);
     document.getElementById('last-updated-banner').textContent =
       `${ENV_CONFIGS.find(e => e.key === envKey).label} updated from Manage Versions: ${state.lastFetchedAt.toLocaleString()}`;
@@ -6183,8 +6658,9 @@
     state.results[env.key] = { ...state.results[key] };
     state.bundleResults[env.key] = state.bundleResults[key];
     s.loaded = true;
+    s.fromSaved = parts.some(r => r.restored);
     s.error = '';
-    s.dataNote = `Using the ${env.label} data already fetched at ${new Date(Math.min(...parts.map(r => r.at))).toLocaleTimeString()}, no new requests. Load again to get the latest.`;
+    s.dataNote = `Using the ${env.label} data already fetched at ${new Date(Math.min(...parts.map(r => r.at))).toLocaleString()}, no new requests. Load again to get the latest.`;
     return true;
   }
 
@@ -6247,6 +6723,8 @@
     s.error = [['Android artifacts', android], ['Firmware artifacts', firmware], ['Bundles', bundles]]
       .filter(([, r]) => r.status === 'rejected').map(([label, r]) => `${label}: ${r.reason.message}`).join(' | ');
     s.loaded = !s.error;
+    s.fromSaved = false;
+    if (s.loaded && !env.live) saveData({ key: `managed|${envKey}`, at: Date.now(), results: state.results[envKey], bundles: state.bundleResults[envKey] });
     s.loading = false;
     s.progress = null;
     renderStaging();
@@ -6318,8 +6796,8 @@
         ${(plan.warnings || []).map(w => `<div class="alert-banner alert-error">⚠ ${escapeHtml(w)}</div>`).join('')}
         ${plan.detailsHtml || ''}
         ${body === undefined ? '' : `<pre class="raw-json-box" style="max-height:40vh;">${escapeHtml(JSON.stringify(body, null, 2))}</pre>`}
-        ${plan.typed ? `<label style="font-size:12px;">Type <strong class="mono">${escapeHtml(plan.typed)}</strong> to confirm
-          <input type="text" id="staging-typed" class="input mono" style="width:100%;" autocomplete="off"></label>` : ''}
+        ${plan.typed ? `<label style="font-size:12px;">Type <strong>${escapeHtml(plan.typed)}</strong> to confirm
+          <input type="text" id="staging-typed" class="input" style="width:100%;" autocomplete="off"></label>` : ''}
       </div>`;
     stagingEl('staging-modal-form').classList.add('collapsed');
     stagingEl('staging-modal-review').classList.remove('collapsed');
@@ -6373,13 +6851,118 @@
       `<option value="${escapeHtml(id)}" ${id === selected ? 'selected' : ''}>${escapeHtml(label)}</option>`).join('');
   }
 
-  function artifactOptions(target, selected, selectedLabel) {
-    const items = (state.results[testEnv().key]?.[target]?.artifacts || []).slice()
-      .sort((a, b) => compareVersions(b.versionString, a.versionString))
-      .map(a => [a.id, `v${a.versionString} (${a.status})`]);
+  function versionChoices(artifacts, current) {
+    const items = artifacts.slice().sort((a, b) => compareVersions(b.versionString, a.versionString))
+      .map(a => ({ id: a.id, version: a.versionString, status: a.status, disabled: a.status === 'DEPRECATED' && a.id !== current?.id }));
     // A linked artifact can be missing from the list; keep it rather than silently unlinking it.
-    if (selected && !items.some(([id]) => id === selected)) items.unshift([selected, `${selectedLabel || selected} (current)`]);
-    return stagingOptions(items, selected, `Select ${target}...`);
+    if (current?.id && !items.some(x => x.id === current.id)) items.unshift({ id: current.id, version: current.versionString || current.id, status: current.status || '', disabled: false });
+    return items;
+  }
+
+  const VERSION_STATUS_LABELS = { RECOMMENDED: 'Recommended', LATEST_BETA: 'Latest Beta', DEPRECATED: 'Deprecated' };
+  const versionText = (version, status) => `<span>${escapeHtml(version)}</span>${VERSION_STATUS_LABELS[status]
+    ? ` <span class="version-status ${status}">${VERSION_STATUS_LABELS[status]}</span>` : ''}`;
+  const pickerButtonHtml = (option, placeholder) => (option?.value ? versionText(option.textContent, option.dataset.status) : `<span class="placeholder">${escapeHtml(placeholder)}</span>`);
+
+  // A hidden select holds the value; the button opens a searchable list (see setupVersionPickers).
+  function versionPicker(label, attrs, target, current, required = false) {
+    const items = versionChoices(state.results[testEnv().key]?.[target]?.artifacts || [], current);
+    const picked = items.find(x => x.id === current?.id);
+    const placeholder = `Select ${label} Version`;
+    const id = `version-picker-${target}`;
+    return `<div class="field"><span id="${id}-label">${escapeHtml(label)} Version${required ? ' <span class="required-mark" aria-hidden="true">*</span>' : ' (optional)'}</span>
+      <div class="version-picker" data-placeholder="${escapeHtml(placeholder)}" ${required ? 'data-required' : ''}>
+        <select hidden ${attrs}><option value=""></option>${items.map(x =>
+          `<option value="${escapeHtml(x.id)}" data-status="${escapeHtml(x.status)}" ${x === picked ? 'selected' : ''} ${x.disabled ? 'disabled' : ''}>${escapeHtml(x.version)}</option>`).join('')}</select>
+        <button type="button" class="version-picker-btn" id="${id}" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="${id}-label ${id}">${picked
+          ? versionText(picked.version, picked.status) : `<span class="placeholder">${escapeHtml(placeholder)}</span>`}</button>
+      </div></div>`;
+  }
+
+  // One listener set on the form covers every picker, including those added when the target changes.
+  function setupVersionPickers(form) {
+    let open = null;
+    const close = refocus => {
+      if (!open) return;
+      const button = open.querySelector('.version-picker-btn');
+      open.querySelector('.version-picker-panel')?.remove();
+      button.setAttribute('aria-expanded', 'false');
+      open = null;
+      if (refocus) button.focus();
+    };
+    const setActive = option => {
+      open.querySelectorAll('.version-option.active').forEach(x => x.classList.remove('active'));
+      option?.classList.add('active');
+      const search = open.querySelector('input');
+      if (option) search.setAttribute('aria-activedescendant', option.id);
+      else search.removeAttribute('aria-activedescendant');
+      option?.scrollIntoView({ block: 'nearest' });
+    };
+    const renderList = () => {
+      const select = open.querySelector('select');
+      const query = open.querySelector('input').value.trim().toLowerCase().replace(/^v(?=\d)/, '');
+      const options = [...select.options].map((o, i) => ({ o, i })).filter(({ o }) => (o.value
+        ? `${o.textContent} ${VERSION_STATUS_LABELS[o.dataset.status] || ''}`.toLowerCase().includes(query)
+        : !query && !open.hasAttribute('data-required')));
+      open.querySelector('.version-picker-list').innerHTML = options.map(({ o, i }) =>
+        `<div class="version-option" role="option" id="version-option-${i}" data-index="${i}" aria-selected="${o.selected}" aria-disabled="${o.disabled}">${o.value
+          ? versionText(o.textContent, o.dataset.status) : '<span>None</span>'}</div>`).join('') || '<div class="version-picker-empty">No versions found</div>';
+      setActive(open.querySelector('.version-option[aria-selected="true"]') || open.querySelector('.version-option:not([aria-disabled="true"])'));
+    };
+    const show = box => {
+      close();
+      open = box;
+      const button = box.querySelector('.version-picker-btn');
+      button.setAttribute('aria-expanded', 'true');
+      const name = escapeHtml(box.dataset.placeholder);
+      box.insertAdjacentHTML('beforeend', `<div class="version-picker-panel" data-no-search-highlight>
+        <input type="search" class="input" placeholder="Search" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="version-picker-list" aria-label="Search: ${name}">
+        <div class="version-picker-list" id="version-picker-list" role="listbox" aria-label="${name}" tabindex="-1"></div></div>`);
+      renderList();
+      // On touch screens focusing the search box would cover the list with the keyboard.
+      box.querySelector(matchMedia('(pointer: coarse)').matches ? '.version-picker-list' : 'input').focus({ preventScroll: true });
+      box.querySelector('.version-picker-panel').scrollIntoView({ block: 'nearest' });
+    };
+    const choose = option => {
+      if (!option || option.getAttribute('aria-disabled') === 'true') return;
+      const select = open.querySelector('select');
+      select.selectedIndex = Number(option.dataset.index);
+      open.querySelector('.version-picker-btn').innerHTML = pickerButtonHtml(select.selectedOptions[0], open.dataset.placeholder);
+      close(true);
+    };
+    form.addEventListener('click', e => {
+      const button = e.target.closest('.version-picker-btn');
+      if (button) return button.parentElement === open ? close(true) : show(button.parentElement);
+      if (open?.contains(e.target)) choose(e.target.closest('.version-option'));
+    });
+    form.addEventListener('input', e => { if (open?.contains(e.target)) renderList(); });
+    form.addEventListener('keydown', e => {
+      const button = e.target.closest('.version-picker-btn');
+      if (button && !open && ['ArrowDown', 'ArrowUp'].includes(e.key)) {
+        e.preventDefault();
+        return show(button.parentElement);
+      }
+      if (!open?.contains(e.target)) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        close(true);
+      } else if (e.key === 'Enter' && !button) {
+        e.preventDefault();
+        choose(open.querySelector('.version-option.active'));
+      } else if (['ArrowDown', 'ArrowUp'].includes(e.key)) {
+        e.preventDefault();
+        const options = [...open.querySelectorAll('.version-option:not([aria-disabled="true"])')];
+        const at = options.findIndex(x => x.classList.contains('active'));
+        setActive(options[Math.max(0, Math.min(options.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1)))]);
+      }
+    });
+    document.addEventListener('pointerdown', e => {
+      if (open && !open.contains(e.target)) close();
+    });
+    form.addEventListener('focusout', () => setTimeout(() => {
+      if (open && document.hasFocus() && document.activeElement !== document.body && !open.contains(document.activeElement)) close();
+    }));
   }
 
   function statusOptions(current) {
@@ -6393,6 +6976,96 @@
     ${[['syncToCarrier', 'Sync to Carrier'], ['syncToAiroverse', 'Sync to Airoverse']].map(([n, l]) =>
       `<label class="check-inline"><input type="checkbox" name="${n}" ${x?.[n] ? 'checked' : ''}> ${l}</label>`).join('')}</div>`;
 
+  const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+  // [command, label, face]. A command starting with "panel:" opens a row of choices under the toolbar.
+  const NOTES_TOOLS = [
+    ['bold', 'Bold', '<b>B</b>'], ['italic', 'Italic', '<i>I</i>'], ['underline', 'Underline', '<u>U</u>'], ['strikeThrough', 'Strikethrough', '<s>S</s>'], null,
+    ['insertUnorderedList', 'Bulleted list', svg('M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01')],
+    ['insertOrderedList', 'Numbered list', svg('M10 6h11M10 12h11M10 18h11M4 4l1-.5V8M3.5 15.2c.4-1 2.5-1 2.5.3 0 1-2.500 2-2.500 3H6')],
+    ['outdent', 'Decrease indent', svg('M3 4h18M11 9h10M11 15h10M3 20h18M7 9l-3 3 3 3')], ['indent', 'Increase indent', svg('M3 4h18M11 9h10M11 15h10M3 20h18M4 9l3 3-3 3')], null,
+    ['panel:size', 'Text size', '<span>A<small>A</small></span>'], ['panel:color', 'Text color', '<span class="bar">A</span>'], ['panel:highlight', 'Highlight color', '<span class="bar mark">H</span>'], null,
+    ['panel:link', 'Link', svg('M10 13a5 5 0 0 0 7.500.5l3-3a5 5 0 0 0-7-7l-1.700 1.700M14 11a5 5 0 0 0-7.500-.5l-3 3a5 5 0 0 0 7 7l1.700-1.700')],
+    ['panel:table', 'Table', svg('M3 5h18v14H3zM3 10h18M3 14.500h18M9 5v14M15 5v14')], null,
+    ['removeFormat', 'Clear formatting', svg('M4 5h12M10 5l-2 14M15 14l5 5M20 14l-5 5')]
+  ];
+  const NOTES_COLORS = {
+    color: [['Black', '#222222'], ['Grey', '#666666'], ['Red', '#D0021B'], ['Orange', '#E5561A'], ['Green', '#14804A'], ['Blue', '#0071BC'], ['Purple', '#7C3AED']],
+    highlight: [['Yellow', '#FFF176'], ['Orange', '#FFD9A0'], ['Green', '#C8F0CF'], ['Blue', '#CDE7FF'], ['Pink', '#FFD1DC'], ['Grey', '#E6E6E6']]
+  };
+  const swatches = kind => `<button type="button" class="btn btn-sm" data-notes-${kind}="">${kind === 'color' ? 'Default' : 'No highlight'}</button>${NOTES_COLORS[kind].map(([name, hex]) =>
+    `<button type="button" class="notes-swatch" style="background:${hex}" title="${name}" aria-label="${name}" data-notes-${kind}="${hex}"></button>`).join('')}`;
+  const NOTES_PANELS = {
+    size: () => [['small', 2], ['medium', 3], ['large', 4], ['x-large', 5]].map(([size, n]) =>
+      `<button type="button" class="btn btn-sm" data-notes-size="${n}">${{ small: 'Small', medium: 'Medium', large: 'Large', 'x-large': 'Extra large' }[size]}</button>`).join(''),
+    color: () => swatches('color'),
+    highlight: () => swatches('highlight'),
+    link: () => `<input type="url" class="input" placeholder="https://..." aria-label="Link address"><button type="button" class="btn btn-sm" data-notes-link="apply">Apply</button><button type="button" class="btn btn-sm" data-notes-link="remove">Remove Link</button>`,
+    table: inTable => (inTable
+      ? [['addRow', 'Add Row'], ['addColumn', 'Add Column'], ['deleteRow', 'Delete Row'], ['deleteColumn', 'Delete Column'], ['deleteTable', 'Delete Table']]
+        .map(([action, label]) => `<button type="button" class="btn btn-sm" data-notes-table="${action}">${label}</button>`).join('')
+      : `<label>Rows <input type="number" class="input" data-notes-rows min="1" max="50" value="3"></label><label>Columns <input type="number" class="input" data-notes-columns min="1" max="12" value="3"></label><button type="button" class="btn btn-sm" data-notes-table="insert">Insert Table</button>`)
+  };
+
+  // Accepts web and mail links only; an address without a scheme gets https.
+  function notesLinkUrl(text) {
+    const value = String(text || '').trim();
+    if (!value || /\s/.test(value)) return '';
+    if (/^(https?:\/\/|mailto:)./i.test(value)) return value;
+    return /^[a-z][a-z0-9+.-]*:(?!\d)/i.test(value) ? '' : `https://${value}`;
+  }
+
+  function notesTableHtml(rows, columns) {
+    const clamp = (n, max) => Math.min(max, Math.max(1, Math.floor(Number(n)) || 1));
+    const cell = tag => `<${tag}>${tag === 'th' ? 'Heading' : '<br>'}</${tag}>`;
+    const row = tag => `<tr>${cell(tag).repeat(clamp(columns, 12))}</tr>`;
+    return `<table><tbody>${row('th')}${row('td').repeat(clamp(rows, 50) - 1)}</tbody></table><p><br></p>`;
+  }
+
+  // Returns the cell to put the cursor in, null when the table is gone, or false when merged cells are in the way.
+  function changeNotesTable(action, cell) {
+    const row = cell.parentElement, table = cell.closest('table'), rows = [...table.rows], at = cell.cellIndex;
+    const blank = source => {
+      const copy = cell.ownerDocument.createElement('td');
+      if (source?.getAttribute('style')) copy.setAttribute('style', source.getAttribute('style'));
+      copy.innerHTML = '<br>';
+      return copy;
+    };
+    if (action !== 'deleteTable' && rows.some(r => [...r.cells].some(c => c.colSpan > 1 || c.rowSpan > 1))) return false;
+    if (action === 'addRow') {
+      const added = cell.ownerDocument.createElement('tr');
+      added.append(...[...row.cells].map(blank));
+      if (row.parentElement.tagName === 'THEAD') (table.tBodies[0] || table.createTBody()).prepend(added);
+      else row.after(added);
+      return added.cells[at];
+    }
+    if (action === 'addColumn') {
+      rows.forEach(r => {
+        const source = r.cells[Math.min(at, r.cells.length - 1)];
+        const added = blank(source);
+        if (source?.tagName === 'TH') {
+          const heading = cell.ownerDocument.createElement('th');
+          if (added.getAttribute('style')) heading.setAttribute('style', added.getAttribute('style'));
+          heading.innerHTML = '<br>';
+          source.after(heading);
+        } else if (source) source.after(added);
+        else r.append(added);
+      });
+      return cell.nextElementSibling;
+    }
+    if (action === 'deleteRow' && rows.length > 1) {
+      const next = rows[rows.indexOf(row) + 1] || rows[rows.indexOf(row) - 1];
+      row.remove();
+      return next.cells[Math.min(at, next.cells.length - 1)] || null;
+    }
+    if (action === 'deleteColumn' && row.cells.length > 1) {
+      const next = cell.nextElementSibling || cell.previousElementSibling;
+      rows.forEach(r => r.cells[at]?.remove());
+      return next;
+    }
+    table.remove();
+    return null;
+  }
+
   const NOTES_FIELD = `<div class="field wide">Release Notes
     <div class="card-subtitle" data-notes-none hidden>Android artifacts do not have release notes.</div>
     <div class="notes-editor">
@@ -6400,6 +7073,10 @@
         <button type="button" class="active" data-notes-mode="rendered">Rendered</button>
         <button type="button" data-notes-mode="html">HTML</button>
       </div>
+      <div class="notes-tools" role="toolbar" aria-label="Release notes formatting">${NOTES_TOOLS.map(tool => (tool
+        ? `<button type="button" class="notes-tool" data-notes-command="${tool[0]}" title="${tool[1]}" aria-label="${tool[1]}" ${tool[0].startsWith('panel:') ? 'aria-expanded="false"' : tool[0] === 'removeFormat' ? '' : 'aria-pressed="false"'}>${tool[2]}</button>`
+        : '<span class="sep" aria-hidden="true"></span>')).join('')}</div>
+      <div class="notes-panel collapsed"></div>
       <iframe title="Release notes editor" sandbox="allow-same-origin"></iframe>
       <textarea class="textarea mono collapsed" aria-label="Release notes HTML" spellcheck="false"></textarea>
     </div></div>`;
@@ -6452,11 +7129,136 @@
       return html;
     };
 
+    const tools = box.querySelector('.notes-tools');
+    const panel = box.querySelector('.notes-panel');
+    let openPanel = '';
+    const closest = selector => {
+      const node = frame.contentDocument.getSelection()?.anchorNode;
+      return (node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement)?.closest(selector) || null;
+    };
+    const showPanel = name => {
+      openPanel = name;
+      panel.classList.toggle('collapsed', !name);
+      panel.innerHTML = name ? NOTES_PANELS[name](Boolean(closest('td,th'))) : '';
+      tools.querySelectorAll('[aria-expanded]').forEach(b => b.setAttribute('aria-expanded', String(b.dataset.notesCommand === `panel:${name}`)));
+      if (name === 'link') {
+        panel.querySelector('input').value = closest('a')?.getAttribute('href') || '';
+        panel.querySelector('input').focus();
+      }
+    };
+    const refreshTools = () => {
+      if (!body) return;
+      tools.querySelectorAll('[aria-pressed]').forEach(b => b.setAttribute('aria-pressed', String(frame.contentDocument.queryCommandState(b.dataset.notesCommand))));
+      if (openPanel === 'table' && Boolean(closest('td,th')) !== Boolean(panel.querySelector('[data-notes-table="addRow"]'))) showPanel('table');
+    };
+    const run = (command, value = null, css = false) => {
+      const doc = frame.contentDocument;
+      frame.contentWindow.focus();
+      body.focus();
+      doc.execCommand('styleWithCSS', false, css);
+      doc.execCommand(command, false, value);
+      if (/List$/.test(command)) {
+        // Chrome puts the list inside the paragraph, which is invalid HTML and shows as blank lines.
+        const { anchorNode, anchorOffset, focusNode, focusOffset } = doc.getSelection();
+        const wrapped = body.querySelectorAll('p:has(> ul, > ol)');
+        wrapped.forEach(p => p.replaceWith(...p.childNodes));
+        if (wrapped.length && anchorNode?.isConnected && focusNode?.isConnected) doc.getSelection().setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
+        // Turning a list off leaves bare text; put it back in a paragraph.
+        if (!closest('li,p,td,th,h1,h2,h3,h4,h5,h6,blockquote,div')) doc.execCommand('formatBlock', false, 'p');
+      }
+      refreshTools();
+    };
+    // No command removes just a color, so mark the selection with a throwaway color and strip that.
+    const setColor = (kind, hex) => {
+      const command = kind === 'color' ? 'foreColor' : 'hiliteColor';
+      if (hex || frame.contentDocument.getSelection().isCollapsed) return run(command, hex || (kind === 'color' ? '#222222' : 'transparent'), true);
+      run(command, 'rgb(1, 2, 3)', true);
+      const property = kind === 'color' ? 'color' : 'background-color';
+      body.querySelectorAll('[style]').forEach(el => {
+        if (el.style.getPropertyValue(property) !== 'rgb(1, 2, 3)') return;
+        el.style.removeProperty(property);
+        if (!el.getAttribute('style')) el.removeAttribute('style');
+      });
+    };
+    const applyLink = () => {
+      const url = notesLinkUrl(panel.querySelector('input').value);
+      if (!url) return showToast('Enter a web address that starts with https://', 'error');
+      const link = closest('a');
+      if (link) {
+        link.setAttribute('href', url);
+        body.focus();
+      } else if (frame.contentDocument.getSelection().isCollapsed || !frame.contentDocument.getSelection().rangeCount) {
+        run('insertHTML', `<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>`);
+      } else run('createLink', url);
+      showPanel('');
+    };
+    const editTable = action => {
+      if (action === 'insert') {
+        const before = new Set(body.querySelectorAll('table'));
+        run('insertHTML', notesTableHtml(panel.querySelector('[data-notes-rows]').value, panel.querySelector('[data-notes-columns]').value));
+        // Borders are saved with the table because the notes are also shown outside this tool. Chrome
+        // drops styles that match the page while inserting, so they are added afterwards.
+        body.querySelectorAll('table').forEach(table => {
+          if (before.has(table)) return;
+          table.setAttribute('style', 'border-collapse:collapse;');
+          table.querySelectorAll('th,td').forEach(cell => cell.setAttribute('style', 'border:1px solid #cccccc;padding:4px 8px;'));
+        });
+        return showPanel('');
+      }
+      const cell = closest('td,th');
+      if (!cell) return showPanel('table');
+      const next = changeNotesTable(action, cell);
+      if (next === false) return showToast('This table has merged cells. Use the HTML view to change its rows or columns.', 'error');
+      body.focus();
+      if (next) frame.contentDocument.getSelection().collapse(next, 0);
+      refreshTools();
+      if (!next) showPanel('');
+    };
+    // Keeps the text selected while a button is pressed.
+    [tools, panel].forEach(el => el.addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); }));
+    tools.addEventListener('click', e => {
+      const command = e.target.closest('[data-notes-command]')?.dataset.notesCommand;
+      if (!command || !body) return;
+      if (command.startsWith('panel:')) return showPanel(openPanel === command.slice(6) ? '' : command.slice(6));
+      run(command);
+    });
+    panel.addEventListener('click', e => {
+      const data = e.target.closest('button')?.dataset;
+      if (!data) return;
+      if (data.notesTable) return editTable(data.notesTable);
+      if (data.notesLink === 'apply') return applyLink();
+      if (data.notesLink === 'remove') {
+        const link = closest('a');
+        if (link) {
+          frame.contentDocument.getSelection().selectAllChildren(link);
+          run('unlink');
+        }
+      } else if (data.notesSize) run('fontSize', data.notesSize, true);
+      else if (data.notesColor !== undefined) setColor('color', data.notesColor);
+      else if (data.notesHighlight !== undefined) setColor('highlight', data.notesHighlight);
+      showPanel('');
+    });
+    panel.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        const name = openPanel;
+        showPanel('');
+        tools.querySelector(`[data-notes-command="panel:${name}"]`).focus();
+      } else if (e.key === 'Enter' && e.target.matches('input')) {
+        e.preventDefault();
+        panel.querySelector('[data-notes-link="apply"], [data-notes-table="insert"]').click();
+      }
+    });
+
     frame.addEventListener('load', () => {
       body = frame.contentDocument.body;
       render();
+      frame.contentDocument.execCommand('defaultParagraphSeparator', false, 'p');
+      frame.contentDocument.addEventListener('selectionchange', refreshTools);
     });
-    frame.srcdoc = `<!DOCTYPE html><style>body{margin:0;padding:12px;min-height:300px;box-sizing:border-box;background:#fff;color:#222;font:14px/1.5 Lato,"Segoe UI",sans-serif;outline:none}
+    // A frame does not share the page's fonts.
+    const fonts = [...document.styleSheets].flatMap(sheet => [...sheet.cssRules]).filter(rule => rule instanceof CSSFontFaceRule).map(rule => rule.cssText).join('');
+    frame.srcdoc = `<!DOCTYPE html><style>${fonts}body{margin:0;padding:12px;min-height:300px;box-sizing:border-box;background:#fff;color:#222;font:14px/1.5 Lato,"Segoe UI",sans-serif;outline:none}
       table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:4px 8px}img{max-width:100%}</style><body contenteditable="true" aria-label="Release notes">`;
 
     box.querySelectorAll('[data-notes-mode]').forEach(btn => btn.addEventListener('click', () => {
@@ -6465,6 +7267,8 @@
       box.querySelectorAll('[data-notes-mode]').forEach(b => b.classList.toggle('active', b === btn));
       frame.classList.toggle('collapsed', mode !== 'rendered');
       source.classList.toggle('collapsed', mode !== 'html');
+      tools.classList.toggle('collapsed', mode !== 'rendered');
+      showPanel('');
       if (mode === 'html') source.value = html;
       else render();
     }));
@@ -6490,7 +7294,7 @@
   function openArtifactForm(existing) {
     const associations = target => associationTargets(target, existing).map(t => {
       const cur = existing?.associatedArtifacts?.find(a => a.target === t);
-      return field(`Associated ${t}`, `<select class="select" data-assoc="${escapeHtml(t)}">${artifactOptions(t, cur?.id, cur && `v${cur.versionString}`)}</select>`);
+      return versionPicker(`Associated ${t}`, `data-assoc="${escapeHtml(t)}"`, t, cur, requiredAssociations(existing?.target || target).includes(t));
     }).join('');
     const bundleItems = stagingBundles().map(b => [b.id, `${b.name} (${b.status})`]);
     const bundleId = existing?.minRequiredBundleId || '';
@@ -6499,10 +7303,10 @@
     openStagingFlow({
       title: existing ? `Edit ${existing.target} v${existing.versionString}` : 'New Artifact',
       formHtml: `<div class="staging-form">
-        ${field('Target', existing ? `<input class="input mono" value="${escapeHtml(existing.target)}" disabled>`
+        ${field('Target', existing ? `<input class="input" value="${escapeHtml(existing.target)}" disabled>`
           : `<select name="target" class="select">${stagingOptions(state.targets.map(t => [t, t]), '', 'Select target...')}</select>`)}
-        ${field('Version', `<input name="version" class="input mono" placeholder="1.2 or 1.2.3" value="${escapeHtml(existing?.versionString || '')}">`)}
-        ${field('Min Required Version (optional)', `<input name="minRequiredVersion" class="input mono" value="${escapeHtml(existing?.minRequiredVersionString || '')}">`)}
+        ${field('Version', `<input name="version" class="input" placeholder="1.2 or 1.2.3" value="${escapeHtml(existing?.versionString || '')}">`)}
+        ${field('Min Required Version (optional)', `<input name="minRequiredVersion" class="input" value="${escapeHtml(existing?.minRequiredVersionString || '')}">`)}
         ${field('File Size (MB)', `<input name="fileSizeMB" type="number" step="any" min="0" class="input" value="${escapeHtml(existing?.fileSizeMB ?? '')}">`)}
         ${field('Status', `<select name="status" class="select">${statusOptions(existing?.status)}</select>`)}
         ${field('Min Required Bundle (only some targets)', `<select name="minRequiredBundleId" class="select">${stagingOptions(bundleItems, bundleId, 'None')}</select>`)}
@@ -6545,8 +7349,7 @@
         ${field('Name', `<input name="name" class="input" value="${escapeHtml(existing?.name || '')}">`)}
         ${field('Status', `<select name="status" class="select">${statusOptions(existing?.status)}</select>`)}
         ${field('Description', `<input name="description" class="input" value="${escapeHtml(existing?.description || '')}">`, 'wide')}
-        ${BUNDLE_COMPONENTS.map(c => field(`${c.target} Artifact${c.required ? '' : ' (optional)'}`,
-          `<select class="select" data-component="${c.target}">${artifactOptions(c.target, existing?.[c.dto]?.id, existing?.[c.dto] && `v${existing[c.dto].versionString}`)}</select>`)).join('')}
+        ${BUNDLE_COMPONENTS.map(c => versionPicker(c.label, `data-component="${c.target}"`, c.target, existing?.[c.dto], c.required)).join('')}
         ${NOTES_FIELD}
         ${syncFields(existing)}</div>`,
       build() {
@@ -6689,7 +7492,7 @@
           <div class="table-wrap" style="max-height:40vh;overflow:auto;"><table>
           <thead><tr><th>#</th><th>Type</th><th>Name</th><th>Status</th><th>Updated By</th><th>Notes</th><th>Result</th></tr></thead>
           <tbody>${items.map(({ kind: k, record: r }, i) => `<tr><td>${i + 1}</td><td>${k === 'bundle' ? 'Bundle' : 'Artifact'}</td>
-            <td class="mono" style="overflow-wrap:anywhere;"><strong>${escapeHtml(stagingRecordName(k, r))}</strong></td>
+            <td style="overflow-wrap:anywhere;"><strong>${escapeHtml(stagingRecordName(k, r))}</strong></td>
             <td><span class="badge ${stagingBadge(r.status)}">${escapeHtml(r.status)}</span></td><td>${escapeHtml(r.lastUpdatedBy?.emailId || '—')}</td>
             <td>${escapeHtml([notes[i].envs.length && `Syncs to ${notes[i].envs.join(', ')}`,
               notes[i].users.length && `Used by ${notes[i].users.map(u => `${u.kind === 'bundle' ? 'bundle ' : ''}${u.name}${ids.has(u.id) ? ' (deleted first)' : ''}`).join(', ')}`].filter(Boolean).join('. ') || '—')}</td>
@@ -6879,6 +7682,11 @@
     }
     if (action === 'retry-spec') { state.staging.specError = ''; return renderStaging(); }
     if (action === 'send-op') return sendStagingOperation();
+    // What still uses a record must be current before it can be deleted.
+    if (/^(bulk-)?delete/.test(action) && state.staging.fromSaved) {
+      await loadStaging();
+      if (!state.staging.loaded) throw new Error(`Load ${testEnv().label} data without errors first.`);
+    }
     if (action === 'bulk-delete') return openStagingBulkDelete();
     if (action === 'clear-selection') { state.staging.selected.clear(); return renderStaging(); }
     const [verb, kind] = action.split('-');
@@ -6900,7 +7708,7 @@
       state.results[e.key] = {};
       state.bundleResults[e.key] = null;
     });
-    Object.assign(state.staging, { loaded: false, loading: false, progress: null, error: '', dataNote: '', limit: 100 });
+    Object.assign(state.staging, { loaded: false, fromSaved: false, loading: false, progress: null, error: '', dataNote: '', limit: 100 });
   }
 
   // Refused while a record from the current environment is open or being fetched,
@@ -6912,13 +7720,120 @@
       showToast('Finish or cancel the current action before switching environment.', 'error');
       return renderStaging();
     }
+    if (state.staging.origin) stagingEl('staging-search').value = '';
     clearStagingData();
     Object.assign(state.staging, { envKey, writes: false, spec: null, specError: '', specLoading: false });
     stagingEl('staging-content').innerHTML = '';
     stagingEl('staging-token-input').value = state.envTokens[testTokenKey()];
     savePreferences();
-    reuseComparisonData();
+    if (!reuseComparisonData()) restoreManagedData();
     renderStaging();
+  }
+
+  const ORIGIN_TABS = { matrix: 'Recommended Matrix', bundles: 'CCU Bundles', artifacts: 'All Artifacts' };
+  const tabTable = tab => document.querySelector(`#tab-panel-${tab} .table-wrap`);
+
+  // An edit or add icon in the comparison tabs: sets up Manage Versions for that production
+  // environment and opens the form. Sending still needs the review and the typed environment name.
+  async function manageFromComparison({ verb, kind, envKey, id = '', target = '', name = '', fromPopup = false }) {
+    const s = state.staging;
+    const env = LIVE_ENVS.find(e => e.tokenKey === envKey);
+    if (!env) return showToast('Choose an environment in the filter first.', 'info');
+    if (stagingBusy()) return showToast('Finish or cancel the current action first.', 'error');
+    // Editing from a details popup: Back opens it again, and its Close still leads where it did.
+    const popup = fromPopup ? { returnAction: modalReturnAction } : null;
+    const origin = { verb, kind, id, target, name, popup, envKey: env.key, tab: state.activeTab, scrollY: window.scrollY, tableTop: tabTable(state.activeTab)?.scrollTop || 0 };
+    modalReturnAction = null;
+    closeModal();
+    if (!s.enabled) setManagementEnabled(true);
+    s.liveEnabled = true;
+    if (s.envKey !== env.key) switchTestEnv(env.key);
+    // Back turns writes off again unless they were already on here.
+    origin.keepWrites = s.writes;
+    s.writes = true;
+    s.view = kind === 'artifact' ? 'artifacts' : 'bundles';
+    s.selected.clear();
+    if (target) [`t:${target}`, `f:${target}`, `f:${target}/t:${target}`].forEach(key => s.expandedGroups.add(key));
+    s.origin = origin;
+    stagingEl('staging-search').value = id;
+    stagingEl('staging-status-filter').value = 'ALL';
+    switchTab('staging');
+    renderStaging();
+    stagingEl('staging-origin').scrollIntoView({ block: 'center' });
+    await openOriginEditor();
+  }
+
+  async function openOriginEditor() {
+    const s = state.staging;
+    const origin = s.origin;
+    if (!origin || stagingBusy()) return;
+    if (!s.loaded && !reuseComparisonData()) {
+      if (!getEffectiveToken(testTokenKey())) {
+        showToast(`Add a ${testEnv().label} token, then click Open Editor.`, 'error');
+        return stagingEl('staging-token-input').focus();
+      }
+      await loadStaging();
+    }
+    // The user may have gone back, or switched environment, while the data was loading.
+    if (s.origin !== origin || s.envKey !== origin.envKey || !s.loaded) return;
+    renderStaging();
+    const records = origin.kind === 'artifact' ? stagingArtifacts() : stagingBundles();
+    if (origin.id && !records.some(x => x.id === origin.id)) return showToast(`${origin.name} is no longer in ${testEnv().label}.`, 'error');
+    s.actionsRunning++;
+    try {
+      await runStagingAction(`${origin.verb}-${origin.kind}`, origin.id);
+      const select = origin.verb === 'create' && stagingEl('staging-modal-form').querySelector('[name="target"]');
+      if (select && origin.target) {
+        select.value = origin.target;
+        select.dispatchEvent(new Event('change'));
+      }
+    } catch (err) {
+      showToast(err.message || String(err), 'error');
+    } finally {
+      s.actionsRunning--;
+      applyStagingWriteState();
+    }
+  }
+
+  function renderStagingOrigin() {
+    const origin = state.staging.origin;
+    const box = stagingEl('staging-origin');
+    box.classList.toggle('collapsed', !origin);
+    const same = origin && origin.envKey === state.staging.envKey;
+    box.innerHTML = origin ? `<button type="button" class="btn btn-primary" id="btn-origin-back">← Back to ${escapeHtml(origin.popup ? `${origin.kind} details` : ORIGIN_TABS[origin.tab] || 'comparison')}</button>
+      ${same ? `<span>${origin.verb === 'edit' ? 'Editing' : 'Adding a new'} <strong>${escapeHtml(origin.name)}</strong> in <strong>${escapeHtml(testEnv().label)}</strong></span>
+        <button type="button" class="btn" id="btn-origin-open">Open Editor</button>` : ''}` : '';
+  }
+
+  // Leaving Manage Versions ends the edit. Returns false while a change is still open.
+  function endManageOrigin() {
+    const s = state.staging;
+    if (stagingBusy()) {
+      showToast('Finish or cancel the current action first.', 'error');
+      return false;
+    }
+    if (s.envKey === s.origin.envKey) s.writes = s.origin.keepWrites;
+    if (s.origin.id && stagingEl('staging-search').value === s.origin.id) stagingEl('staging-search').value = '';
+    s.origin = null;
+    renderStaging();
+    return true;
+  }
+
+  function returnToComparison() {
+    const { tab, scrollY, tableTop, verb, kind, id, target, popup, envKey } = state.staging.origin;
+    switchTab(tab);
+    if (state.staging.origin) return;
+    if (tabTable(tab)) tabTable(tab).scrollTop = tableTop;
+    window.scrollTo(0, scrollY);
+    const token = LIVE_ENVS.find(e => e.key === envKey).tokenKey;
+    // Drawn from the current data, so it shows what was just saved. A deleted record has no popup.
+    if (popup) {
+      if (kind === 'artifact') openArtifactModal(token, target, id, popup.returnAction);
+      else openBundleModal(token, id, popup.returnAction);
+    }
+    // Keyboard users continue from the icon they used.
+    [...document.querySelectorAll(`${popup ? '#modal-header-actions' : `#tab-panel-${tab}`} [data-manage="${verb}"][data-env="${token}"]`)]
+      .find(b => (id ? b.dataset.id === id : b.dataset.target === target))?.focus({ preventScroll: true });
   }
 
   // Both take the wanted value: rendering resets the checkbox that was clicked.
@@ -6941,6 +7856,7 @@
     }
     state.staging.enabled = on;
     savePreferences();
+    if (on && !state.staging.loaded) restoreManagedData();
     renderStaging();
     if (on && state.bridgeConnected) requestPortalTokensFromBridge(true);
   }
@@ -6969,6 +7885,10 @@
       }
     });
     stagingEl('btn-staging-load').addEventListener('click', loadStaging);
+    stagingEl('staging-origin').addEventListener('click', e => {
+      if (e.target.closest('#btn-origin-back')) returnToComparison();
+      else if (e.target.closest('#btn-origin-open')) openOriginEditor();
+    });
     stagingEl('staging-views').addEventListener('click', e => {
       const btn = e.target.closest('[data-staging-view]');
       if (!btn) return;
@@ -6996,6 +7916,7 @@
         applyStagingWriteState();
       }
     });
+    setupVersionPickers(stagingEl('staging-modal-form'));
     stagingEl('staging-modal-review').addEventListener('change', e => {
       if (e.target.id === 'staging-bulk-bundles' && !stagingFlow?.busy && !stagingFlow?.finished) stagingFlow?.setWithBundles?.(e.target.checked);
     });
@@ -7022,8 +7943,14 @@
     // Write mode is deliberately not saved: every page load starts read-only.
     state.staging.enabled = readStorage(PREF_KEYS.STAGING_ENABLED, 'false') === 'true';
     state.staging.grouped = readStorage(PREF_KEYS.TEST_GROUPED, 'false') === 'true';
+    try {
+      const groups = JSON.parse(readStorage(PREF_KEYS.ARTIFACT_GROUPS, '{}'));
+      ['env', 'target'].forEach(k => { state.artifactGroups[k] = groups[k] === true; });
+    } catch (e) { /* ignore */ }
     state.staging.envKey = readStorage(PREF_KEYS.TEST_ENV, 'staging');
     state.staging.envKey = testEnv().live ? TEST_ENVS[0].key : testEnv().key;
+    setEnvCardOpen(readStorage(PREF_KEYS.ENV_COLLAPSED, 'false') !== 'true');
+    try { Object.assign(popupView, JSON.parse(readStorage(PREF_KEYS.POPUP_VIEW, '{}'))); } catch (e) { /* ignore */ }
 
     // Shared-token mode was removed; drop any leftover persisted values.
     removeStorage(PREF_KEYS.TOKEN_MODE);
@@ -7069,6 +7996,7 @@
     writeStorage(PREF_KEYS.STAGING_ENABLED, String(state.staging.enabled));
     writeStorage(PREF_KEYS.TEST_ENV, state.staging.envKey);
     writeStorage(PREF_KEYS.TEST_GROUPED, String(state.staging.grouped));
+    writeStorage(PREF_KEYS.ARTIFACT_GROUPS, JSON.stringify({ env: state.artifactGroups.env, target: state.artifactGroups.target }));
 
     if (state.rememberTokens) {
       writeStorage(PREF_KEYS.ENV_TOKENS, JSON.stringify(state.envTokens));
@@ -7213,7 +8141,34 @@
   // =========================================================================
   // Event Wiring & Init
   // =========================================================================
+  function setEnvCardOpen(open) {
+    const btn = document.getElementById('btn-toggle-env-collapse');
+    document.getElementById('env-card-body').classList.toggle('collapsed', !open);
+    btn.textContent = open ? 'Collapse' : 'Expand';
+    btn.setAttribute('aria-expanded', String(open));
+  }
+
   function wireEvents() {
+    document.getElementById('btn-toggle-env-collapse').addEventListener('click', e => {
+      const open = e.currentTarget.getAttribute('aria-expanded') !== 'true';
+      setEnvCardOpen(open);
+      writeStorage(PREF_KEYS.ENV_COLLAPSED, String(!open));
+    });
+    document.getElementById('btn-modal-sync').addEventListener('click', () => togglePopupView('sync'));
+    document.getElementById('btn-modal-wrap').addEventListener('click', () => togglePopupView('wrap'));
+    document.getElementById('debug-views').addEventListener('click', e => {
+      const view = e.target.closest('[data-debug-view]')?.dataset.debugView;
+      if (!view) return;
+      document.querySelectorAll('#debug-views button').forEach(b => b.classList.toggle('active', b.dataset.debugView === view));
+      ['coverage', 'raw'].forEach(v => document.getElementById(`debug-view-${v}`).classList.toggle('collapsed', v !== view));
+    });
+    document.addEventListener('click', e => {
+      const btn = e.target.closest('[data-manage]');
+      if (!btn) return;
+      const { manage: verb, kind, env, envFilter, id, target, name } = btn.dataset;
+      manageFromComparison({ verb, kind, id, target, name: name || kind, fromPopup: Boolean(btn.closest('#detail-modal')), envKey: env || document.getElementById(envFilter).value });
+    });
+
     // Remember tokens toggle
     document.getElementById('chk-remember-tokens').addEventListener('change', (e) => {
       state.rememberTokens = e.target.checked;
@@ -7266,6 +8221,7 @@
       setBridgeGuideOpen(false);
     });
 
+    document.getElementById('btn-clear-saved').addEventListener('click', clearSavedData);
     document.getElementById('btn-toggle-advanced').addEventListener('click', () => {
       document.getElementById('advanced-settings-panel').classList.toggle('collapsed');
     });
@@ -7319,8 +8275,32 @@
       const evt = id === 'artifacts-search' ? 'input' : 'change';
       document.getElementById(id).addEventListener(evt, () => {
         state.artifactsPage = 1;
+        state.artifactGroups.closed.clear();
         renderAllArtifactsTable(getFlatArtifacts());
       });
+    });
+    ['env', 'target'].forEach(kind => document.getElementById(`chk-group-${kind}`).addEventListener('change', e => {
+      state.artifactGroups[kind] = e.target.checked;
+      state.artifactsPage = 1;
+      savePreferences();
+      renderAllArtifactsTable(getFlatArtifacts());
+    }));
+    const setAllArtifactGroups = open => {
+      const { open: opened, closed } = state.artifactGroups;
+      opened.clear();
+      closed.clear();
+      artifactGroupKeys.forEach(key => (open ? opened : closed).add(key));
+      renderAllArtifactsTable(getFlatArtifacts());
+    };
+    document.getElementById('btn-expand-artifacts').addEventListener('click', () => setAllArtifactGroups(true));
+    document.getElementById('btn-collapse-artifacts').addEventListener('click', () => setAllArtifactGroups(false));
+    document.getElementById('artifacts-tbody').addEventListener('click', e => {
+      const key = e.target.closest('.artifact-group-toggle')?.dataset.group;
+      if (!key) return;
+      const set = artifactGroupsAutoOpen ? state.artifactGroups.closed : state.artifactGroups.open;
+      if (!set.delete(key)) set.add(key);
+      renderAllArtifactsTable(getFlatArtifacts());
+      document.querySelector(`.artifact-group-toggle[data-group="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
     });
 
     document.querySelectorAll('th.sortable').forEach(th => {
@@ -7412,6 +8392,7 @@
     wireStaging();
     setupStickyTableHeaders();
     setupExtensionBridgeListener();
+    restoreSavedData();
   }
 
   init();
@@ -7426,17 +8407,48 @@ function initializeToolkitNavigation() {
   if (!more) return;
   const summary = more.querySelector('summary');
   const menu = more.querySelector('.suite-nav-menu');
+  const current = document.querySelector('.suite-nav-current');
+  let closeTimer;
+  // The menu opens right below the selected extra tool, or below the dots when there is none.
   const positionMenu = () => {
     if (!more.open) return;
     menu.style.left = '0px';
+    menu.style.top = '';
     const bounds = menu.getBoundingClientRect();
-    menu.style.left = `${Math.max(20 - bounds.left, Math.min(0, document.documentElement.clientWidth - 20 - bounds.right))}px`;
+    const width = document.documentElement.clientWidth;
+    // Matches the phone layout in toolkit_navigation.css, where a selected pinned tool sits beside the dots.
+    const phone = width <= 600;
+    const margin = phone ? 12 : 20;
+    const pinned = phone && !current && document.querySelector('.suite-nav-screens > .suite-nav-link.active');
+    let left = pinned ? pinned.getBoundingClientRect().left - bounds.left : 0;
+    if (current) {
+      const selected = current.getBoundingClientRect();
+      left = selected.left - bounds.left;
+      menu.style.top = `${selected.bottom - more.getBoundingClientRect().top}px`;
+    }
+    const limit = width - margin;
+    menu.style.left = `${Math.max(margin - bounds.left, Math.min(left, limit - bounds.right))}px`;
   };
-  more.addEventListener('pointerenter', event => {
+  const keepOpen = () => clearTimeout(closeTimer);
+  // Forgive a pointer that slips off the menu for a moment.
+  const closeSoon = () => {
+    clearTimeout(closeTimer);
+    closeTimer = setTimeout(() => {
+      if (!more.contains(document.activeElement)) more.open = false;
+    }, 300);
+  };
+  // Hovering the selected extra tool opens the menu; the dots do so only when a pinned tool is selected.
+  // Clicking, tapping or pressing Enter on the dots always works.
+  (current || more).addEventListener('pointerenter', event => {
     if (event.pointerType !== 'touch') more.open = true;
   });
-  more.addEventListener('pointerleave', () => {
-    if (!more.contains(document.activeElement)) more.open = false;
+  for (const area of current ? [current, more] : [more]) {
+    area.addEventListener('pointerenter', keepOpen);
+    area.addEventListener('pointerleave', closeSoon);
+  }
+  // When hovering the dots opened the menu, a mouse click on them must not close it again.
+  summary.addEventListener('click', event => {
+    if (!current && event.pointerType === 'mouse' && more.open) event.preventDefault();
   });
   more.addEventListener('toggle', () => {
     summary.setAttribute('aria-expanded', String(more.open));
@@ -7699,7 +8711,48 @@ function initializeToolkitUpdates(history, orderedToolTitles) {
 }
 initializeToolkitUpdates([
   {
-    "id": "toolkit-light-default-20261224",
+    "id": "toolkit-navigation-hover-20261224",
+    "timestamp": "2026-12-24T12:49:13+05:30",
+    "title": "Easier version editing, clearer navigation and new app icon",
+    "files": [
+      "ccu_logs_comparison.html",
+      "haystack_domain_models_comparison.html",
+      "haystack_domain_points_decoder.html",
+      "json_data_explorer.html",
+      "ota_logs_analyzer.html",
+      "pcn_settings_decoder.html",
+      "pi_loop_simulator.html",
+      "recommended_versions.html",
+      "remote_ccu_logs_analyzer.html",
+      "smartnode_regular_update_decoder.html",
+      "timezone_comparison.html"
+    ],
+    "changes": [
+      "Hovering a tool or the More tools dots in the navigation bar shows a light tint of the theme color, so it looks different from the selected tool.",
+      "When one of the four main tools is selected, hover the dots to open the More tools list. When a tool from the list is selected, hover that tool instead. The list always opens right below, with its titles lined up.",
+      "On phones the navigation bar shows only the selected tool. Tap the dots next to it to see all the tools.",
+      "TZ Comparison, PCN, CN & MSS Decoder, SmartNode Decoder and PI Loop Simulator fit phone screens without scrolling sideways.",
+      "On the hosted toolkit, opening a tool after an update shows the new version straight away instead of the previous one until you refresh.",
+      "The installed app has a 75F orange icon, title bar and splash screen.",
+      "On tablets the navigation bar shows the first two tools and the selected one. The dots list the others.",
+      "Recommended Versions: click the pencil next to an artifact or bundle in any comparison tab to edit it, or + to add one. Manage Versions opens ready on that environment, and Back returns you to the same place in the list or the same details window, with the latest data. Production changes still ask you to type the environment name.",
+      "Recommended Versions: comparison windows scroll all environments together. Use Sync Scroll and Wrap Text next to Close to change how they show.",
+      "Recommended Versions: collapse Production Environments & Target Query Controls when you don't need them. Target Coverage & Diagnostics and Raw JSON are now together under Debug Info.",
+      "Recommended Versions: the comparison and refresh icons have a new look, and the comparison icon is shown before each name.",
+      "Recommended Versions: Newer AVAILABLE and other warning labels are easier to read in the light theme.",
+      "All tools and guides use the 75F font, Lato, for tabs, filters, search boxes, dropdowns, names and versions. Code, JSON, tokens and web addresses keep the code font.",
+      "Recommended Versions: the last fetched data is saved in your browser, so refreshing the page shows it without calling the API again. The page shows when it was fetched. Clear Saved Data deletes it.",
+      "When a popup is open, only the popup scrolls. The page behind it stays where it is.",
+      "Recommended Versions: comparison popups show the versions packed in an artifact next to its own version, for example 106.5 [ HYPERLITE: v106.5 | CONNECT_MODULE: v6.1 ]. Tablets and phones show each one on its own line.",
+      "Recommended Versions: choose bundle versions from a searchable list. Recommended versions are marked in green, and Deprecated versions are grey and cannot be selected.",
+      "Recommended Versions: the release notes editor has a formatting toolbar with lists, indents, text size, colors, links and tables, for both artifacts and bundles.",
+      "Recommended Versions: All Artifacts can be grouped by environment, by target, or both. Targets that contain others are shown with their parts, for example HYPERSTAT_SPLIT with HYPERLITE and CONNECT_MODULE, and each part is also listed on its own. Related targets have their own colors. Group by target in Manage Versions works the same way.",
+      "Recommended Versions: release notes windows show saved text and highlight colors in the light theme.",
+      "Recommended Versions: MYSTAT_SPLIT artifacts that use MYSENSE_SPLIT can be edited without being asked for a MYSENSE artifact."
+    ]
+  },
+  {
+    "id": "toolkit-light-default-1c309dc",
     "timestamp": "2026-12-24T12:38:36+05:30",
     "title": "Light is the default theme",
     "files": [

@@ -257,14 +257,14 @@ still require a network connection.
 5. After online setup completes, switch developer tools to Offline and navigate
    between a tool and its guide. Confirm screenshots load and local analysis
    works. Test a fresh browser profile too, not only an existing cached install.
-6. After an update, reopen online and close other toolkit tabs/windows to allow
-   a waiting worker to activate. Confirm the new release notes and cache version.
+6. After an update, reopen online: the new worker takes over by itself once its
+   files are downloaded. Confirm the new release notes and cache version.
 
 | Symptom | Check |
 | --- | --- |
 | Install is greyed out | A `file://` page cannot install. Use HTTPS or `http://127.0.0.1:8000`, then check manifest/worker errors, existing installation and organization policy. |
 | Offline setup fails | Check every URL in `sw.js`; a missing screenshot, wrong MIME type, auth redirect or storage quota can prevent precaching. |
-| Old behavior after redeployment | Revalidate `sw.js`/HTML/manifests, allow the waiting worker to activate, and retest online. For diagnosis, unregister the worker and clear site storage; this removes local preferences/offline caches. |
+| Old behavior after redeployment | Revalidate `sw.js`/HTML/manifests, reload once the new worker has installed, and retest online. For diagnosis, unregister the worker and clear site storage; this removes local preferences/offline caches. |
 | Root URL breaks navigation | Use a redirect to a real nested page, not a rewrite that leaves the browser at `/`. |
 | Live API fails | Inspect API CORS preflight, token expiry, VPN/firewall/network access and mixed-content errors. |
 | Launcher appears to keep processing | The launcher finishes after readiness and opens the browser. The separate Python window remains running by design. Close it to stop serving, or re-click the launcher and choose **Y** to stop the verified Python server; choose **N** to keep it running and open the toolkit. |

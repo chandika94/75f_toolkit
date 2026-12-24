@@ -15,7 +15,7 @@
   border-bottom: 1px solid var(--border-color);
   border-radius: 0;
   box-shadow: none;
-  font: 12px/18px "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  font: 12px/18px Lato, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
   text-align: left;
   box-sizing: border-box;
 }
@@ -41,8 +41,16 @@
 }
 .suite-nav-screens { flex-wrap: wrap; gap: 8px; }
 .suite-nav-actions { margin-left: auto; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
-.suite-nav-current { display: inline-flex; align-items: center; gap: 6px; }
-.suite-nav-next { font-size: 12px; line-height: 1; }
+/* As tall as the bar, so the menu below it leaves no gap. */
+.suite-nav-current { display: inline-flex; align-items: center; min-height: 46px; margin: -8px 0; }
+.suite-nav-next {
+  width: 0;
+  height: 0;
+  margin-left: 3px;
+  border: 5px solid transparent;
+  border-right-width: 0;
+  border-left: 6px solid #2563eb;
+}
 .suite-nav-bar .suite-nav-link,
 .suite-nav-bar .suite-guide-link,
 .suite-nav-bar .suite-theme-btn,
@@ -80,11 +88,14 @@
   border-color: var(--border-color);
   background: var(--bg-card, var(--bg-secondary));
 }
-.suite-nav-bar .suite-nav-link:hover,
-.suite-nav-more > summary:hover {
+.suite-nav-bar .suite-nav-link:hover {
   color: var(--text-primary);
   background: var(--bg-tertiary, var(--bg-secondary));
   border-color: var(--border-color);
+}
+.suite-nav-bar .suite-nav-link:not(.active):hover {
+  background: rgba(37, 99, 235, .25);
+  border-color: transparent;
 }
 .suite-nav-bar .suite-nav-link.active {
   background: #2563eb;
@@ -100,8 +111,16 @@
 [data-theme="light"] .suite-nav-bar #theme-toggle::before,
 [data-theme="light"] .suite-nav-bar #themeToggle::before { content: "☀️"; }
 .suite-nav-bar :focus-visible { outline: 2px solid var(--accent-blue, #3b82f6); outline-offset: 2px; }
-.suite-nav-more { position: relative; flex: 0 0 auto; margin: 0; padding: 0; border: 0; }
-.suite-nav-more > summary { list-style: none; }
+/* The dots and arrow are one button as tall as the bar, so the menu below it leaves no gap. */
+.suite-nav-more { position: relative; flex: 0 0 auto; margin: -8px 0; padding: 0; border: 0; }
+.suite-nav-more > summary { position: relative; isolation: isolate; min-height: 46px; list-style: none; }
+/* The highlight is only as tall as the tool buttons. It stays while the menu that belongs to the dots is open. */
+.suite-nav-more > summary::before { content: ''; position: absolute; inset: 7px -1px; z-index: -1; border-radius: 6px; transition: background-color .15s; }
+.suite-nav-bar .suite-nav-more > summary:focus-visible { outline: none; }
+.suite-nav-more > summary:focus-visible::before { outline: 2px solid var(--accent-blue, #3b82f6); outline-offset: 1px; }
+.suite-nav-more > summary:hover { color: var(--text-primary); }
+.suite-nav-more > summary:hover::before { background: rgba(37, 99, 235, .25); }
+.suite-nav-more[open]:not(:has(+ .suite-nav-current)) > summary::before { background: rgba(37, 99, 235, .25); }
 .suite-nav-more > summary::-webkit-details-marker { display: none; }
 .suite-nav-more .suite-nav-menu {
   position: absolute;
@@ -110,26 +129,61 @@
   z-index: 100;
   display: flex;
   flex-direction: column;
-  gap: 4px;
   width: max-content;
-  min-width: 220px;
+  min-width: 160px;
   max-width: calc(100vw - 40px);
-  padding: 6px;
+  max-height: calc(100vh - 63px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 0;
   border: 1px solid var(--border-color);
-  border-radius: 6px;
+  border-top: 0;
+  border-radius: 0 0 6px 6px;
   background: var(--bg-card, var(--bg-secondary));
-  box-shadow: 0 8px 24px #0004;
+  box-shadow: 0 8px 16px #0003;
   text-align: left;
 }
 .suite-nav-menu .suite-nav-link {
   display: flex;
+  flex: 0 0 auto;
   width: 100%;
+  min-height: 34px;
+  padding: 7px 16px 7px 9px;
+  border-radius: 0;
   font-weight: 400;
   text-align: left;
   white-space: normal;
 }
+.suite-nav-menu .suite-nav-pinned { display: none; }
 @media (max-width: 1250px) {
   .suite-nav-screens { flex: 1 1 calc(100% - 110px); }
+}
+/* Tablets: two pinned tools, plus the selected one. The menu lists the rest. */
+@media (max-width: 1024px) {
+  .suite-nav-screens { flex: 0 1 auto; }
+  .suite-nav-screens > .suite-nav-wide:not(.active) { display: none; }
+  .suite-nav-menu .suite-nav-wide { display: flex; }
+  .suite-nav-menu .suite-nav-link { min-height: 40px; }
+}
+/* Phones: the selected tool, the dots and Theme on one row, the other buttons below. The menu lists every tool. */
+@media (max-width: 600px) {
+  .suite-nav-bar { gap: 3px 6px; padding: 8px 12px; }
+  .suite-nav-bar::after { content: ''; order: 4; flex: 0 0 100%; }
+  .suite-nav-bar:has([aria-current]) .suite-nav-label { display: none; }
+  .suite-nav-screens, .suite-nav-actions { display: contents; }
+  .suite-nav-screens > .suite-nav-link:not(.active) { display: none; }
+  .suite-nav-screens > .suite-nav-link, .suite-nav-current { order: 1; }
+  .suite-nav-more { order: 2; }
+  .suite-nav-next { display: none; }
+  .suite-nav-bar .suite-theme-btn { order: 3; margin-left: auto; }
+  .suite-nav-actions > * { order: 5; }
+  .suite-nav-bar .suite-nav-actions > * { flex: 1 1 auto; justify-content: center; padding: 5px 6px; }
+  .suite-nav-bar .suite-nav-actions > .suite-theme-btn { flex: 0 0 auto; padding: 5px 10px; }
+  .suite-nav-menu .suite-nav-link, .suite-nav-menu .suite-nav-pinned { display: flex; min-height: 40px; }
+}
+@media (max-width: 360px) {
+  .suite-nav-bar { column-gap: 3px; }
+  .suite-nav-bar .suite-nav-more > summary, .suite-nav-bar .suite-nav-actions > .suite-theme-btn { padding: 5px 6px; }
 }
 @media print {
   .suite-nav-bar { display: none; }

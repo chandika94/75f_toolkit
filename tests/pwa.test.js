@@ -23,15 +23,17 @@ test('all tools and guides share one installable manifest and valid local assets
       assert.equal(new URL(manifest.start_url, url).href, 'https://example.org/toolkit/tools/haystack_domain_points_decoder.html');
       assert.equal(new URL(manifest.scope, url).pathname, '/toolkit/');
       assert.equal(manifest.display, 'standalone');
+      assert.deepEqual([manifest.theme_color, manifest.background_color], ['#E5561A', '#E5561A']);
       assert.ok(manifest.name.length);
       identities.add(url.href);
-      assert.match(html, /<meta name="theme-color" content="#164b7e">/);
+      assert.match(html, /<meta name="theme-color" content="#E5561A">/);
       assert.match(html, /rel="apple-touch-icon"/);
       for (const size of [192, 512]) {
         const icon = manifest.icons.find(icon => icon.sizes === `${size}x${size}`);
         const data = fs.readFileSync(path.resolve(path.dirname(manifestFile), icon.src));
         assert.equal(data.readUInt32BE(16), size);
         assert.equal(data.readUInt32BE(20), size);
+        assert.match(icon.src, /^app-icon-/);
         assert.equal(icon.type, 'image/png');
         assert.match(icon.purpose, /\bmaskable\b/);
       }
@@ -162,14 +164,22 @@ test('install prompt failures are reported', async () => {
 
 test('worker precaches the deployed suite, serves offline pages and never intercepts logs or APIs', async () => {
   const listeners = new Map(), entries = new Map(), deleted = [], added = [];
-  let offline = false, claimed = false;
+  let offline = false, claimed = false, skipped = false;
+  const fetched = [];
   const cache = {
-    async addAll(urls) { added.push(...urls); for (const url of urls) entries.set(url, `offline:${url}`); },
+    async addAll(requests) {
+      for (const { url, cache: mode } of requests) {
+        assert.equal(mode, 'no-cache', 'an update never stores files from the browser cache');
+        added.push(url);
+        entries.set(url, `offline:${url}`);
+      }
+    },
     async put(request, response) { entries.set(request.url, response); },
     async match(request) { return entries.get(request.url); }
   };
   vm.runInNewContext(read('sw.js'), {
-    URL, self: {
+    URL, Request: function (url, options) { return { url, ...options }; }, self: {
+      async skipWaiting() { skipped = true; },
       registration: { scope: 'https://example.org/subpath/' },
       addEventListener: (name, fn) => listeners.set(name, fn),
       clients: { async claim() { claimed = true; } }
@@ -179,7 +189,8 @@ test('worker precaches the deployed suite, serves offline pages and never interc
       async keys() { return ['75f-toolkit-old', 'unrelated-app']; },
       async delete(key) { deleted.push(key); }
     },
-    async fetch() {
+    async fetch(request, options) {
+      fetched.push([request.url, options?.cache]);
       if (offline) throw new Error('Offline');
       return { ok: true, clone: () => 'updated' };
     }
@@ -197,6 +208,13 @@ test('worker precaches the deployed suite, serves offline pages and never interc
   await pending;
   assert.deepEqual(deleted, ['75f-toolkit-old']);
   assert.equal(claimed, true);
+  assert.equal(skipped, true, 'an update takes over without closing every tab');
+  for (const [destination, mode] of [['document', 'no-cache'], ['script', 'no-cache'], ['image', undefined]]) {
+    listeners.get('fetch')({ request: { method: 'GET', url: added[0], destination }, respondWith(value) { pending = value; } });
+    assert.equal((await pending).ok, true);
+    assert.deepEqual(fetched.pop(), [added[0], mode], `${destination}: pages are checked with the server`);
+  }
+  entries.set(added[0], `offline:${added[0]}`);
   offline = true;
   listeners.get('fetch')({
     request: { method: 'GET', url: added[0] },

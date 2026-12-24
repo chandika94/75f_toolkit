@@ -4,14 +4,14 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { test } = require('node:test');
 const html = fs.readFileSync(path.join(__dirname, '..', 'tools', 'recommended_versions.html'), 'utf8');
-const start = html.indexOf('  function synchronizeNotesHorizontalScroll(');
+const start = html.indexOf('  // The panels differ in size');
 const end = html.indexOf('\n  function openArtifactModal(', start);
 assert.ok(start > 0 && end > start);
 
 function render(results, invoke = 'openRecommendedBundleNotesModal()', summaries = {}) {
   const calls = [];
   let modal;
-  const associatedHelper = html.slice(html.indexOf('  function renderPackedFirmware('), html.indexOf('  function renderMatrixTable('));
+  const associatedHelper = html.slice(html.indexOf('  function packedFirmwareLabels('), html.indexOf('  function renderMatrixTable('));
   vm.runInNewContext(associatedHelper + html.slice(start, end) + `\n${invoke};`, {
     state: { bundleResults: results },
     ENV_CONFIGS: [{ key: 'prod', label: '75F Prod' }, { key: 'carrier', label: 'Carrier' },
@@ -35,7 +35,7 @@ function render(results, invoke = 'openRecommendedBundleNotesModal()', summaries
 }
 
 test('packed firmware uses associated artifact versions rather than standalone recommendations', () => {
-  const start=html.indexOf('  function renderPackedFirmware(');
+  const start=html.indexOf('  function packedFirmwareLabels(');
   const end=html.indexOf('  function renderMatrixTable(',start);
   const context=vm.createContext({escapeHtml:value=>String(value).replace(/</g,'&lt;').replace(/>/g,'&gt;')});
   vm.runInContext(html.slice(start,end),context);
@@ -53,7 +53,11 @@ test('packed firmware uses associated artifact versions rather than standalone r
   assert.match(html,/\$\{renderPackedFirmware\(a\)\}/);
   assert.match(html,/\$\{renderPackedFirmware\(rec\)\}/);
   assert.match(html,/\$\{renderPackedFirmware\(art\)\}/);
-  assert.match(html,/\$\{renderPackedFirmware\(item\)\}/);
+  assert.match(html,/\$\{renderPackedFirmwareInline\(item\)\}<\/h3>/);
+  assert.equal(context.renderPackedFirmwareInline(artifact).replace(/<[^>]+>/g,''),' [ HYPERLITE: v106.4 | CONNECT_MODULE: v6.1 ]');
+  assert.match(html,/@media \(max-width: 1024px\) \{\s*\.packed-inline, \.packed-inline span \{ display: block;/);
+  assert.equal(context.renderPackedFirmwareInline({target:'CCU'}),'');
+  assert.equal(context.renderPackedFirmwareInline(null),'');
   assert.match(context.renderPackedFirmware({target:'MYSTATLITE',associatedArtifacts:[
     {target:'MYSTAT',versionString:'2.0'},{target:'CONNECT_MODULE',versionString:'6.2'}
   ]}),/MYSTAT: v2.0<\/div><div>CONNECT_MODULE: v6.2/);
@@ -71,7 +75,7 @@ test('Target Comparison refresh only fetches the open component in enabled envir
     state,ENV_CONFIGS:[{key:'prod',label:'Prod'},{key:'carrier',label:'Carrier'},{key:'airoverse',label:'Airoverse'}],
     getEffectiveToken:()=> 'token',
     fetchSingleTarget:async (...args)=>{calls.push(args);return {ok:true,artifacts:[{id:args[0]}]};},
-    renderAllDataViews(){renders++;},finishSharing(){assert.equal(state.fetching,false);},
+    renderAllDataViews(){renders++;},saveComparison(){},finishSharing(){assert.equal(state.fetching,false);},
     openTargetCompareModal(target){assert.equal(target,'CCU');reopens++;},
     document:{getElementById:()=>button},
     showToast:(...args)=>toasts.push(args)
@@ -101,7 +105,7 @@ test('Target Comparison refresh only fetches the open component in enabled envir
 });
 
 test('Target Comparison refresh appears beside Close and clears for other modals', () => {
-  assert.match(html,/id="modal-header-actions"[^>]*><\/span>\s*<button[^>]*id="btn-close-modal"/);
+  assert.match(html,/id="modal-header-actions"[^>]*><\/span>\s*<button[^>]*id="btn-modal-sync"[^>]*>[^<]*<\/button>\s*<button[^>]*id="btn-modal-wrap"[^>]*>[^<]*<\/button>\s*<button[^>]*id="btn-close-modal"/);
   assert.match(html,/function openModal\(title, subtitle, bodyHtml, headerActions = '', returnAction = null\)/);
   assert.match(html,/getElementById\('modal-header-actions'\)\.innerHTML = headerActions/);
   const source=html.slice(html.indexOf('  function openTargetCompareModal('),html.indexOf('// Exports (CSV'));
@@ -110,11 +114,11 @@ test('Target Comparison refresh appears beside Close and clears for other modals
 
 test('closing artifact notes returns to the parent Target Comparison before dismissing the modal', () => {
   const start=html.indexOf('  let modalReturnAction = null;');
-  const end=html.indexOf('  function synchronizeNotesHorizontalScroll(',start);
+  const end=html.indexOf('  // The panels differ in size',start);
   const elements=Object.fromEntries(['modal-title','modal-subtitle','modal-body','modal-header-actions','detail-modal'].map(id=>[id,{
     innerHTML:'',classList:{add(){this.hidden=true;},remove(){this.hidden=false;}}
   }]));
-  const context=vm.createContext({document:{
+  const context=vm.createContext({synchronizePopupScroll(){},applyPopupView(){},document:{
     getElementById:id=>elements[id],
     querySelector:()=>({classList:{remove(){}}})
   }});
@@ -137,11 +141,11 @@ test('closing artifact notes returns to the parent Target Comparison before dism
   assert.match(html,/openArtifactModal\(ek, tgt, aid, \(\) => \{\s*openBundleModal\(envKey, bundleId, returnAction\);/);
 });
 
-test('comparison icons are next to row labels, not bundle versions', () => {
-  assert.match(html, /<strong>Bundle Name &amp; Status<\/strong>\s*<button[^>]+data-open-bundle-notes="RECOMMENDED"/);
+test('comparison icons come before the row labels, not next to bundle versions', () => {
+  assert.match(html, /data-open-bundle-notes="RECOMMENDED"[^>]*>\$\{ICONS\.compare\}<\/button>\s*<strong>Bundle Name &amp; Status<\/strong>/);
   assert.doesNotMatch(html, /<strong>\$\{escapeHtml\(rec.name \|\| rec.id\)\}<\/strong>\s*<button[^>]+data-open-bundle-notes/);
-  assert.match(html, /<strong>\$\{escapeHtml\(comp.label\)\}<\/strong>\s*<button[^>]+data-bundle-artifact-notes/);
-  assert.match(html, /<strong class="mono"[^>]*>\$\{escapeHtml\(row.target\)\}<\/strong>\s*<button[^>]+data-compare-artifact-notes/);
+  assert.match(html, /data-bundle-artifact-notes=[^>]*>\$\{ICONS\.compare\}<\/button>\s*<strong>\$\{escapeHtml\(comp.label\)\}<\/strong>/);
+  assert.match(html, /data-compare-artifact-notes=[^>]*>\$\{ICONS\.compare\}<\/button>\s*<strong[^>]*>\$\{escapeHtml\(row.target\)\}<\/strong>/);
   assert.match(html, /openBundleArtifactNotesComparison\(/);
   assert.match(html, /openArtifactNotesComparison\(btn.getAttribute/);
   assert.match(html, /btn.addEventListener\('click', openRecommendedBundleNotesModal\)/);
@@ -157,31 +161,42 @@ test('comparison icons are next to row labels, not bundle versions', () => {
   assert.match(html, /classList.remove\('bundle-notes-modal'\)/);
 });
 
-test('horizontal scrolling follows the source position, clamping narrower panels without feedback', () => {
+test('popup scrolling moves all panels in both directions, clamps shorter ones, and can be turned off', () => {
   const context = vm.createContext({});
-  vm.runInContext(html.slice(start, html.indexOf('  function showNotesComparison(', start)), context);
+  vm.runInContext('const popupView = { sync: true, wrap: false };' + html.slice(html.indexOf('  function synchronizePopupScroll('), html.indexOf('  function applyPopupView(')) + ';this.view = popupView;', context);
   const panels = [300, 100, 0].map(max => {
-    let left = 0;
+    const at = { left: 0, top: 0 };
+    const clamp = value => Math.max(0, Math.min(max, value));
     return {
-      scrollWidth: 200 + max, clientWidth: 200,
-      get scrollLeft() { return left; },
-      set scrollLeft(value) { left = Math.max(0, Math.min(max, value)); },
+      scrollWidth: 200 + max, clientWidth: 200, scrollHeight: 400 + max, clientHeight: 400,
+      get scrollLeft() { return at.left; }, set scrollLeft(value) { at.left = clamp(value); },
+      get scrollTop() { return at.top; }, set scrollTop(value) { at.top = clamp(value); },
       addEventListener(type, handler) { assert.equal(type, 'scroll'); this.onScroll = handler; }
     };
   });
-  context.synchronizeNotesHorizontalScroll({ querySelectorAll: () => panels });
-  panels[0].scrollLeft = 180;
+  const at = () => panels.map(panel => [panel.scrollLeft, panel.scrollTop]);
+  context.synchronizePopupScroll({ querySelectorAll: () => panels });
+  Object.assign(panels[0], { scrollLeft: 180, scrollTop: 250 });
   panels[0].onScroll();
-  assert.deepEqual(panels.map(panel => panel.scrollLeft), [180, 100, 0]);
+  assert.deepEqual(at(), [[180, 250], [100, 100], [0, 0]]);
   panels[1].onScroll();
-  assert.deepEqual(panels.map(panel => panel.scrollLeft), [180, 100, 0], 'clamped follower does not pull source backwards');
-  panels[1].scrollLeft = 30;
+  assert.deepEqual(at(), [[180, 250], [100, 100], [0, 0]], 'a clamped follower does not pull the source back');
+  Object.assign(panels[1], { scrollLeft: 30, scrollTop: 40 });
   panels[1].onScroll();
-  assert.deepEqual(panels.map(panel => panel.scrollLeft), [30, 30, 0]);
+  assert.deepEqual(at(), [[30, 40], [30, 40], [0, 0]]);
   panels[0].onScroll();
-  panels[0].scrollLeft = 0;
+  context.view.sync = false;
+  panels[0].scrollTop = 90;
   panels[0].onScroll();
-  assert.deepEqual(panels.map(panel => panel.scrollLeft), [0, 0, 0]);
+  assert.deepEqual(at(), [[30, 90], [30, 40], [0, 0]], 'sync off leaves the others alone');
+});
+
+test('diagnostics and raw data share one Debug Info tab, and the environments card can collapse', () => {
+  assert.deepEqual([...html.matchAll(/class="tab-btn[^"]*" data-tab="(\w+)"/g)].map(m => m[1]), ['matrix', 'bundles', 'artifacts', 'staging', 'debug']);
+  const debug = html.slice(html.indexOf('id="tab-panel-debug"'), html.indexOf('id="tab-panel-staging"'));
+  for (const id of ['debug-view-coverage', 'coverage-tbody', 'debug-view-raw', 'raw-json-output']) assert.ok(debug.includes(`id="${id}"`), id);
+  assert.match(html, /id="btn-toggle-env-collapse" aria-expanded="true" aria-controls="env-card-body"/);
+  assert.ok(html.indexOf('id="global-fetch-status"') < html.indexOf('id="env-card-body"'), 'status stays visible when collapsed');
 });
 
 test('bundled artifact popup compares components from recommended bundles, not standalone artifacts', () => {

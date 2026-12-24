@@ -103,7 +103,7 @@ test('artifact and bundle validation catches the documented 400 cases', () => {
   assert.match(context.buildArtifactBody({ ...values, version: '1.10', minRequiredVersion: '1.10' }, firmware).errors.join(), /lower than/);
   assert.deepEqual(plain(context.buildArtifactBody({ ...values, version: '1.10', minRequiredVersion: '1.9' }, firmware).errors), []);
   const bundle = context.buildBundleBody({ name: ' B ', description: '', status: 'LATEST_BETA', releaseNotes: 'n', components: { CCU: 'c' } });
-  assert.match(bundle.errors.join(), /CM artifact/);
+  assert.match(bundle.errors.join(), /CM version/);
   assert.equal(bundle.body.name, 'B');
   assert.equal(bundle.body.latestBeta, true);
   assert.equal(bundle.body.bacArtifactId, null);
@@ -194,7 +194,7 @@ test('environment cannot change while a record is open or loading; switching tur
   const run = (flow, actionsRunning) => {
     const staging = { envKey: 'staging', writes: true, actionsRunning, spec: {} };
     const context = vm.createContext({ state: { staging, envTokens: { qa: 'q' } }, stagingFlow: flow, stagingEl: () => ({}),
-      clearStagingData() {}, savePreferences() {}, renderStaging() {}, reuseComparisonData() {}, showToast() {} });
+      clearStagingData() {}, savePreferences() {}, renderStaging() {}, reuseComparisonData() {}, restoreManagedData() {}, showToast() {} });
     context.testTokenKey = () => staging.envKey;
     vm.runInContext(slice('  const stagingBusy', '  function wireStaging('), context);
     context.switchTestEnv('qa');
@@ -221,6 +221,86 @@ test('notes keep their stored format, and unedited notes are returned unchanged'
   assert.equal(context.encodeNotes('<p>n</p>', undefined, false), '<p>n</p>');
   assert.equal(context.encodeNotes(' ', encoded, true), '');
   assert.equal(context.decodeNotes('"<p a=\\"1\\">\nraw</p>"').html, '<p a="1">\nraw</p>', 'invalid JSON quoting still opens');
+});
+
+test('version lists sort newest first and block deprecated versions, except one already linked', () => {
+  const context = vm.createContext({ compareVersions: (a, b) => a.localeCompare(b, undefined, { numeric: true }) });
+  vm.runInContext(slice('  function versionChoices(', '  const VERSION_STATUS_LABELS'), context);
+  const list = [{ id: 'a', versionString: '5.2.0', status: 'DEPRECATED' }, { id: 'b', versionString: '5.10.0', status: 'RECOMMENDED' }, { id: 'c', versionString: '5.1.0', status: 'DEPRECATED' }];
+  const pick = current => plain(context.versionChoices(list, current)).map(x => [x.id, x.disabled]);
+  assert.deepEqual(pick(undefined), [['b', false], ['a', true], ['c', true]]);
+  assert.deepEqual(pick({ id: 'c', versionString: '5.1.0' }), [['b', false], ['a', true], ['c', false]]);
+  assert.deepEqual(plain(context.versionChoices(list, { id: 'z', versionString: '4.0.0' }))[0], { id: 'z', version: '4.0.0', status: '', disabled: false });
+});
+
+test('associated targets follow the newest artifact, and the documented list when there is none', () => {
+  const { context } = load();
+  assert.deepEqual(plain(context.requiredAssociations('MYSTAT_SPLIT')), ['MYSENSE', 'CONNECT_MODULE']);
+  const parts = list => list.map(target => ({ target, id: target }));
+  context.state.results = { staging: { MYSTAT_SPLIT: { artifacts: [
+    { associatedArtifacts: parts(['MYSENSE', 'CONNECT_MODULE']), lastUpdatedBy: { timestamp: '2025-01-01T00:00:00Z' } },
+    { associatedArtifacts: parts(['MYSENSE_SPLIT', 'CONNECT_MODULE']), lastUpdatedBy: { timestamp: '2026-01-01T00:00:00Z' } }
+  ] }, CM: { artifacts: [{ associatedArtifacts: parts(['X']) }] } } };
+  assert.deepEqual(plain(context.requiredAssociations('MYSTAT_SPLIT')), ['MYSENSE_SPLIT', 'CONNECT_MODULE']);
+  assert.deepEqual(plain(context.requiredAssociations('CM')), [], 'optional links stay optional');
+});
+
+test('All Artifacts groups list a target with its parts and each part on its own', () => {
+  const context = vm.createContext({ ENV_CONFIGS: [{ key: 'prod', label: '75F Prod' }, { key: 'carrier', label: 'Carrier' }],
+    REQUIRED_ASSOCIATIONS: { IDRO_CONTROL: ['IDROCORE', 'IDROCOMM'], MYSTAT_SPLIT: ['MYSENSE'] } });
+  vm.runInContext(slice('  function targetFamilies(', '  let artifactGroupKeys') + slice('  function groupByTarget(', '  // Target -> rows matching'), context);
+  const a = (envKey, target, versionString, parts = [], status = 'AVAILABLE') => ({ envKey, target, versionString, status, associatedArtifacts: parts.map(t => ({ target: t })) });
+  const rows = [a('prod', 'CONNECT_MODULE', '6.1'), a('prod', 'MYSTAT_SPLIT', '1.2', ['MYSENSE_SPLIT', 'CONNECT_MODULE'], 'RECOMMENDED'), a('prod', 'CM', '1.0'),
+    a('carrier', 'HYPERSTAT_SPLIT', '2.0', ['HYPERLITE', 'CONNECT_MODULE'], 'RECOMMENDED'), a('carrier', 'HYPERLITE', '3.0'), a('carrier', 'CONNECT_MODULE', '6.0'), a('prod', 'MYSENSE_SPLIT', '1.2')];
+  const families = context.targetFamilies(rows);
+  assert.deepEqual(plain([...families]), [['HYPERSTAT_SPLIT', ['CONNECT_MODULE', 'HYPERLITE']], ['MYSTAT_SPLIT', ['CONNECT_MODULE', 'MYSENSE_SPLIT']]]);
+  const idro = ['IDRO_CONTROL', 'IDROCORE', 'IDROCOMM'];
+  assert.deepEqual(plain([...context.targetFamilies([a('prod', 'IDRO_CONTROL', '1.0', ['IDROCORE', 'IDROCOMM'])])]), [['IDRO_CONTROL', ['IDROCOMM', 'IDROCORE']]]);
+  assert.deepEqual(plain([...context.targetFamilies(idro.map(t => a('prod', t, '1.0')))]), [['IDRO_CONTROL', ['IDROCOMM', 'IDROCORE']]], 'also when no version lists its parts');
+  assert.equal(context.targetFamilies([a('prod', 'IDROCORE', '1.0')]).size, 0);
+  const names = nodes => plain(nodes.map(n => (n.children.length ? [n.name, n.children.map(c => c.name)] : n.name)));
+  assert.deepEqual(names(context.artifactGroupTree(rows, { env: false, target: true }, families)), [
+    ['HYPERSTAT_SPLIT', ['HYPERSTAT_SPLIT', 'CONNECT_MODULE', 'HYPERLITE']], ['MYSTAT_SPLIT', ['MYSTAT_SPLIT', 'CONNECT_MODULE', 'MYSENSE_SPLIT']],
+    'CM', 'CONNECT_MODULE', 'HYPERLITE', 'MYSENSE_SPLIT']);
+  const byEnv = context.artifactGroupTree(rows, { env: true, target: true }, families);
+  assert.deepEqual(names(byEnv[1].children), [['HYPERSTAT_SPLIT', ['HYPERSTAT_SPLIT', 'CONNECT_MODULE', 'HYPERLITE']], 'CONNECT_MODULE', 'HYPERLITE']);
+  assert.deepEqual(names(context.artifactGroupTree(rows, { env: true, target: false }, families)), ['75F Prod', 'Carrier']);
+  const keys = n => [n.key, ...n.children.flatMap(keys)], all = byEnv.flatMap(keys);
+  assert.equal(new Set(all).size, all.length, 'every group opens on its own');
+  const colors = context.targetColors(families);
+  assert.equal(new Set(colors.values()).size, 5);
+  assert.equal(colors.has('CM'), false);
+  const rec = (envKey, v) => a(envKey, 'X', v, [], 'RECOMMENDED');
+  assert.equal(context.recommendedSummary([rec('prod', '1.2'), rec('carrier', '1.2')]), 'Recommended v1.2');
+  assert.equal(context.recommendedSummary([rec('prod', '1.2'), rec('carrier', '1.1')]), 'Recommended 75F Prod v1.2, Carrier v1.1');
+  assert.equal(context.recommendedSummary([rec('prod', '1.2'), a('carrier', 'X', '1.1')]), 'Recommended 75F Prod v1.2');
+});
+
+test('release notes keep readable colors and drop the rest', () => {
+  const context = vm.createContext({});
+  vm.runInContext(slice('  function readableNoteColors(', '  function sanitizeReleaseNotesHtml('), context);
+  const pick = (c, b) => plain(Object.values(context.readableNoteColors(c, b)));
+  assert.deepEqual(pick('rgb(208, 2, 27)', 'rgb(255, 241, 118)'), ['rgb(208, 2, 27)', 'rgb(255, 241, 118)']);
+  assert.deepEqual(pick('red', ''), ['red', '']);
+  assert.deepEqual(pick('white', ''), ['', '']);
+  assert.deepEqual(pick('rgb(255, 255, 255)', 'rgb(20, 20, 20)'), ['rgb(255, 255, 255)', 'rgb(20, 20, 20)']);
+  assert.deepEqual(pick('', 'rgb(20, 20, 20)'), ['', '']);
+  assert.deepEqual(pick('rgb(30, 30, 30)', 'rgb(20, 20, 20)'), ['', '']);
+  assert.deepEqual(pick('inherit', 'transparent'), ['', '']);
+});
+
+test('the notes toolbar only makes web or mail links and sensible tables', () => {
+  const context = vm.createContext({});
+  vm.runInContext(slice('  function notesLinkUrl(', '  // Returns the cell to put the cursor in'), context);
+  const link = context.notesLinkUrl;
+  assert.equal(link(' https://75f.io/a '), 'https://75f.io/a');
+  assert.equal(link('75f.io/a'), 'https://75f.io/a');
+  assert.equal(link('localhost:8000/a'), 'https://localhost:8000/a');
+  assert.equal(link('mailto:a@example.com'), 'mailto:a@example.com');
+  for (const bad of ['', 'javascript:alert(1)', 'JaVaScRiPt:alert(1)', 'data:text/html,x', 'java\nscript:x', 'a b']) assert.equal(link(bad), '', bad);
+  const count = (rows, columns, tag) => context.notesTableHtml(rows, columns).split(`<${tag}>`).length - 1;
+  assert.deepEqual([count(3, 2, 'tr'), count(3, 2, 'th'), count(3, 2, 'td')], [3, 2, 4]);
+  assert.deepEqual([count('', -4, 'tr'), count(999, 999, 'tr'), count(1, 999, 'th')], [1, 50, 12]);
 });
 
 test('the notes editor frame can never run scripts', () => {
@@ -432,7 +512,7 @@ test('turning production or management off leaves production completely, unless 
     const box = {};
     const context = vm.createContext({ state: { staging, envTokens: {} }, stagingFlow: null, stagingEl: () => ({}),
       TEST_ENVS: [{ key: 'staging' }], testEnv: () => ({ key: staging.envKey, live: staging.envKey.endsWith('-live') }), testTokenKey: () => 'x',
-      clearStagingData() {}, savePreferences() {}, showToast() {}, reuseComparisonData() {}, renderStaging() { box.live = staging.liveEnabled; box.enabled = staging.enabled; } });
+      clearStagingData() {}, savePreferences() {}, showToast() {}, reuseComparisonData() {}, restoreManagedData() {}, renderStaging() { box.live = staging.liveEnabled; box.enabled = staging.enabled; } });
     vm.runInContext(slice('  const stagingBusy', '  function wireStaging('), context);
     context[action](false);
     assert.deepEqual(box, { live: staging.liveEnabled, enabled: staging.enabled }, 'the checkboxes show the real state');
@@ -468,6 +548,7 @@ function sharing({ region = '', base, fetching = false, respond } = {}) {
       return { ok: true, status: 200, json: async () => data, text: async () => JSON.stringify(data) };
     } });
   vm.runInContext(slice('  const ENV_CONFIGS', '  const LS_EXTRACT_SNIPPET') + slice('  function comparisonSource(', '  async function runPool(') +
+    slice('  const savedData', '  async function startFetch(') + slice('  function createEmptyEnvStatus(', '  // =====') +
     slice('  const ANDROID_TARGETS', '  // Staging: UI') + 'let stagingLoadId = 0;' + slice('  function groupByTarget(', '  // Target -> rows') +
     slice('  const lastShared', '  async function fetchFreshStagingRecord('), context);
   const compare = async (targets = state.targets) => {
@@ -475,7 +556,7 @@ function sharing({ region = '', base, fetching = false, respond } = {}) {
     await context.fetchBundlesForEnv('carrier');
   };
   const shown = () => Object.values(state.results.carrier).flatMap(r => Array.from(r.artifacts, a => a.id)).sort().join();
-  return { context, state, urls, db, compare, shown };
+  return { context, state, urls, db, compare, shown, els };
 }
 
 test('a production load also fills the comparison tabs, without extra requests', async () => {
@@ -623,4 +704,169 @@ test('a single-target fetch still sends one target request', async () => {
   await context.fetchEnvironment('prod', ['CM'], false);
   assert.deepEqual(calls, ['CM']);
   assert.equal(state.results.prod.CCU.artifacts.length, 1, 'other targets stay');
+});
+
+// A page refresh: a new page that reads what the previous one saved.
+function savedPages() {
+  const disk = new Map();
+  const store = { put: e => disk.set(e.key, structuredClone(e)), clear: () => disk.clear(), getAll: () => [...disk.values()].map(e => structuredClone(e)) };
+  return { disk, open(options) {
+    const page = sharing(options);
+    page.context.testStore = async (mode, work) => work(store);
+    vm.runInContext('useSavedStore = testStore', page.context);
+    return page;
+  } };
+}
+
+test('a page refresh shows the last fetched versions without any request, and Manage Versions reuses them', async () => {
+  const { disk, open } = savedPages();
+  const first = open();
+  await first.compare();
+  first.state.envStatus.carrier = { phase: 'done', totalArtifacts: 2, recommendedCount: 1 };
+  first.context.saveComparison('carrier');
+  assert.equal(disk.size, 1);
+  assert.doesNotMatch(JSON.stringify([...disk]), /jwt|Bearer/, 'tokens are not saved');
+  const next = open();
+  next.state.targets = ['OTHER'];
+  next.state.fullTargets.clear();
+  await next.context.restoreSavedData();
+  assert.equal(next.shown(), '1,2');
+  assert.deepEqual([...next.state.targets], ['BAC', 'CCU', 'CM']);
+  assert.equal(next.state.envStatus.carrier.totalArtifacts, 2);
+  assert.match(next.els['global-fetch-status'].textContent, /^Showing saved data from /);
+  assert.equal(next.context.reuseComparisonData(), true);
+  assert.equal(next.state.staging.fromSaved, true, 'a delete reloads first');
+  assert.deepEqual(next.urls, []);
+});
+
+test('saved data is kept when a fetch fails, and never mixed between settings', async () => {
+  const { disk, open } = savedPages();
+  const page = open();
+  await page.compare();
+  for (const phase of ['error', 'aborted', 'fetching']) {
+    page.state.envStatus.carrier.phase = phase;
+    page.context.saveComparison('carrier');
+  }
+  assert.equal(disk.size, 0);
+  page.state.envStatus.carrier.phase = 'done';
+  page.els['input-region-id'].value = '7';
+  page.context.saveComparison('carrier');
+  assert.equal(disk.size, 0, 'region-filtered data is not saved');
+  page.els['input-region-id'].value = '';
+  page.context.saveComparison('carrier');
+  const other = open({ base: 'https://custom.example' });
+  await other.context.restoreSavedData();
+  assert.equal(other.shown(), '', 'another endpoint does not show it');
+  const unticked = open();
+  unticked.state.envEnabled.carrier = false;
+  await unticked.context.restoreSavedData();
+  assert.equal(unticked.shown(), '');
+});
+
+test('a production load in Manage Versions replaces the saved copy, and staging data is saved too', async () => {
+  const { disk, open } = savedPages();
+  const page = open();
+  await page.context.loadStaging();
+  assert.equal(disk.size, 1);
+  page.db.artifacts[0].status = 'AVAILABLE';
+  await page.context.loadStaging();
+  assert.equal([...disk.values()][0].results.CCU.artifacts[0].status, 'AVAILABLE');
+  const staging = open();
+  staging.state.staging.envKey = 'staging';
+  staging.state.envBaseUrls.staging = '';
+  await staging.context.loadStaging();
+  assert.ok(disk.has('managed|staging'));
+  const next = open();
+  next.state.staging.envKey = 'staging';
+  await next.context.restoreSavedData();
+  assert.deepEqual([next.state.staging.loaded, next.state.staging.fromSaved, next.urls.length], [true, true, 0]);
+  assert.match(next.state.staging.dataNote, /^Showing saved Staging data from /);
+});
+
+test('deleting reloads saved data first', async () => {
+  const log = [];
+  const context = vm.createContext({ state: { staging: { fromSaved: true, loaded: true, expandedGroups: new Set() } }, testEnv: () => ({ label: 'QA' }),
+    loadStaging: async () => { log.push('load'); context.state.staging.fromSaved = false; }, stagingArtifacts: () => [{ id: '1' }], stagingBundles: () => [],
+    fetchFreshStagingRecord: async (kind, r) => r, openStagingDelete: () => log.push('delete'), openStagingBulkDelete: () => log.push('bulk'), openArtifactForm: () => log.push('edit') });
+  vm.runInContext(slice('  async function runStagingAction(', '  function clearStagingData('), context);
+  await context.runStagingAction('delete-artifact', '1');
+  await context.runStagingAction('bulk-delete');
+  context.state.staging.fromSaved = true;
+  await context.runStagingAction('edit-artifact', '1');
+  assert.deepEqual(log, ['load', 'delete', 'bulk', 'edit']);
+});
+
+// The real edit-from-comparison code, with rendering, loading and the form replaced.
+function comparisonEdit({ token = 'jwt', reuse = true, staging = {} } = {}) {
+  const log = [];
+  const els = {};
+  const el = id => (els[id] ||= { value: '', classList: { toggle() {} }, scrollIntoView() {}, focus() { log.push('focus ' + id); }, querySelector: () => null });
+  const state = { activeTab: 'artifacts', envTokens: {}, staging: { envKey: 'staging', enabled: false, liveEnabled: false, writes: false, loaded: false, actionsRunning: 0,
+    selected: new Set(), expandedGroups: new Set(), origin: null, ...staging } };
+  const context = vm.createContext({ state, stagingEl: el, stagingFlow: null, modalReturnAction: null, Event: class {}, escapeHtml: String,
+    window: { scrollY: 420, scrollTo: (x, y) => log.push(`scroll ${y}`) }, document: { querySelector: () => null, querySelectorAll: () => [], getElementById: el },
+    closeModal() {}, openArtifactModal: (...a) => log.push(['artifact popup', ...a]), openBundleModal: (...a) => log.push(['bundle popup', ...a]), showToast: m => log.push(m), savePreferences() {}, clearStagingData() { state.staging.loaded = false; }, applyStagingWriteState() {},
+    getEffectiveToken: () => token, reuseComparisonData: () => (state.staging.loaded = reuse), restoreManagedData: () => false, loadStaging: async () => { log.push('load'); state.staging.loaded = true; },
+    stagingArtifacts: () => [{ id: 'a1' }], stagingBundles: () => [{ id: 'b1' }],
+    renderStaging() {}, renderStagingTokenBadge() {}, runStagingAction: async (action, id) => { log.push(`${action} ${id} writes=${state.staging.writes} env=${state.staging.envKey}`); } });
+  vm.runInContext(slice('  const ENV_CONFIGS', '  const LS_EXTRACT_SNIPPET') + slice('  function switchTab(', '  function renderKpis(') + slice('  const stagingBusy', '  function wireStaging('), context);
+  return { context, state, log, els };
+}
+
+test('an edit icon opens that record in production with writes on, and Back restores the previous state', async () => {
+  const { context, state, log, els } = comparisonEdit();
+  await context.manageFromComparison({ verb: 'edit', kind: 'artifact', envKey: 'carrier', id: 'a1', target: 'CCU', name: 'CCU v1' });
+  assert.deepEqual(log, ['edit-artifact a1 writes=true env=carrier-live'], 'already fetched data is reused');
+  assert.deepEqual([state.activeTab, state.staging.enabled, state.staging.liveEnabled, state.staging.view, els['staging-search'].value], ['staging', true, true, 'artifacts', 'a1']);
+  context.returnToComparison();
+  assert.deepEqual([state.activeTab, state.staging.writes, state.staging.origin, els['staging-search'].value], ['artifacts', false, null, '']);
+  assert.equal(log.at(-1), 'scroll 420');
+});
+
+test('an edit started in a details popup returns to that popup, and an edit from a list does not open one', async () => {
+  const back = () => {};
+  for (const [kind, id, popup] of [['artifact', 'a1', ['artifact popup', 'prod', 'BAC', 'a1', back]], ['bundle', 'b1', ['bundle popup', 'prod', 'b1', back]]]) {
+    const { context, state, log, els } = comparisonEdit();
+    context.modalReturnAction = back;
+    await context.manageFromComparison({ verb: 'edit', kind, envKey: 'prod', id, target: 'BAC', name: 'BAC v6.1.0', fromPopup: true });
+    context.renderStagingOrigin();
+    assert.match(els['staging-origin'].innerHTML, new RegExp(`← Back to ${kind} details`));
+    context.returnToComparison();
+    assert.deepEqual(log.at(-1), popup);
+    assert.deepEqual([state.activeTab, state.staging.writes], ['artifacts', false]);
+  }
+  const { context, log } = comparisonEdit();
+  await context.manageFromComparison({ verb: 'edit', kind: 'artifact', envKey: 'prod', id: 'a1', target: 'BAC', name: 'BAC v6.1.0' });
+  context.returnToComparison();
+  assert.ok(!log.some(Array.isArray));
+});
+
+test('an edit from the comparison loads missing data, asks for a missing token, and never opens a vanished record', async () => {
+  const bundle = { verb: 'edit', kind: 'bundle', envKey: 'prod', id: 'b1', name: 'bundle B' };
+  let run = comparisonEdit({ reuse: false });
+  await run.context.manageFromComparison(bundle);
+  assert.deepEqual(run.log, ['load', 'edit-bundle b1 writes=true env=prod-live']);
+  run = comparisonEdit({ reuse: false, token: '' });
+  await run.context.manageFromComparison(bundle);
+  assert.match(run.log[0], /Add a 75F Prod token/);
+  assert.equal(run.log[1], 'focus staging-token-input');
+  run = comparisonEdit();
+  await run.context.manageFromComparison({ ...bundle, id: 'gone' });
+  assert.deepEqual(run.log, ['bundle B is no longer in 75F Prod.']);
+  run = comparisonEdit();
+  await run.context.manageFromComparison({ verb: 'create', kind: 'artifact', envKey: 'ALL' });
+  assert.match(run.log[0], /Choose an environment/);
+  assert.equal(run.state.staging.enabled, false, 'nothing is turned on without an environment');
+});
+
+test('leaving Manage Versions during an edit is refused while a change is open, and turns writes off otherwise', async () => {
+  const { context, state, log } = comparisonEdit();
+  await context.manageFromComparison({ verb: 'edit', kind: 'bundle', envKey: 'airoverse', id: 'b1', name: 'bundle B' });
+  state.staging.actionsRunning = 1;
+  context.switchTab('matrix');
+  assert.equal(state.activeTab, 'staging');
+  assert.match(log.at(-1), /Finish or cancel/);
+  state.staging.actionsRunning = 0;
+  context.switchTab('matrix');
+  assert.deepEqual([state.activeTab, state.staging.writes, state.staging.origin], ['matrix', false, null]);
 });

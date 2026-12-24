@@ -35,18 +35,25 @@
   color-scheme: light;
 }
 
+/* The 75F font, as in the tools. */
+@font-face { font-family: "Lato"; font-style: normal; font-weight: 400; font-display: swap; src: url("../scripts/fonts/lato-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Lato"; font-style: normal; font-weight: 700; font-display: swap; src: url("../scripts/fonts/lato-latin-700-normal.woff2") format("woff2"); }
+
 * { box-sizing: border-box; }
 
 html { scroll-behavior: smooth; scroll-padding-top: calc(var(--guide-nav-height) + 1rem); }
 
 body {
   margin: 0;
-  font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  font-family: "Lato", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
   font-size: 16px;
   line-height: 1.6;
   color: var(--text-primary);
   background: var(--bg-primary);
 }
+
+/* Only an open popup scrolls, not the page behind it. */
+html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
 
 a { color: var(--accent-blue); }
 a:focus-visible, button:focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 3px; }

@@ -57,10 +57,11 @@ Click a screenshot to zoom to its original size without leaving the guide;
 the pointer becomes a zoom-out icon, and clicking the image again returns to the
 guide. The close button, Escape, and clicking outside the image also dismiss it.
 Tools and guides share the same sticky navigation size and styling. Points Decoder,
-Models Comparison, PCN, CN & MSS Decoder, and Recommended Versions always appear
-first. Hover over **•••** (or click/tap or use the keyboard) for the other screens;
-the selected extra screen appears after **••• ▶️** and remains highlighted in the
-complete, original-order menu. Menu entries are left-aligned.
+Models Comparison, CCU Logs Analyzer, and Recommended Versions appear first. Tablets
+(up to 1024px) show the first two, and phones (up to 600px) show only the selected
+screen; the **•••** menu lists the rest. Hover over **•••** to open it, or over the
+selected screen when it comes from the menu. Click, tap and keyboard always work on
+**•••**.
 The right-aligned controls are **User Guide / Release Notes / Theme** in tools and
 **75F Tools / Release Notes / Theme** in guides. The contents sidebar stays below
 the navigation while scrolling.
@@ -109,7 +110,9 @@ tool apps remain separate; uninstall them and install the shared toolkit app.
 
 The shared service worker caches all tool pages, guides and local screenshot
 assets after the first successful online setup. Local analysis then works offline;
-live artifact/portal APIs still require connectivity. Uploaded logs, bearer tokens
+live artifact/portal APIs still require connectivity. While online, the worker
+checks each page with the server, so an update shows on the next visit even on
+hosts that let browsers reuse pages for a while, such as GitHub Pages. Uploaded logs, bearer tokens
 and API responses are never cached by the service worker. The extension popup
 remains an extension UI, not a separate installable web app.
 

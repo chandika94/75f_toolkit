@@ -22,6 +22,7 @@
 :is(:root, body)[data-theme] {
   --kit-primary: #E5561A;
   --kit-primary-hover: #E24301;
+  --kit-primary-25: rgba(229, 86, 26, 0.25);
   --kit-on-primary: #FFFFFF;
   --kit-alert-blue: #0071BC;
   --kit-alert-yellow: #FBB03B;
@@ -171,17 +172,28 @@
 :root[data-theme] body, body[data-theme] { font-family: var(--kit-font); background-color: var(--kit-surface); color: var(--kit-text); }
 :where(html, body)[data-theme] :where(a:not([class])) { color: var(--kit-primary); }
 :is(:root, body)[data-theme] :is(input[type="checkbox"], input[type="radio"], input[type="range"]) { accent-color: var(--kit-primary); }
+/* Browsers give form controls their own font. Code, JSON, hex, tokens and URLs keep the code font (.mono). */
+:is(:root, body)[data-theme] :is(button, input, select, optgroup, .badge, .kpi-value, .bacnet-kpi-val, .col-idx) { font-family: var(--kit-font); }
 :is(:root, body)[data-theme] :is(code, kbd, samp, pre, textarea.mono, .mono) { font-family: var(--kit-mono); }
 :is(:root, body)[data-theme] ::selection { background-color: var(--kit-primary-10); }
 
 /* ---------- Shared navigation bar ---------- */
 :is(:root, body)[data-theme] .suite-nav-bar { font-family: var(--kit-font); background: var(--kit-surface); border-bottom-color: var(--kit-divider); }
 :is(:root, body)[data-theme] .suite-nav-bar .suite-nav-link.active { background: var(--kit-primary); border-color: var(--kit-primary); color: var(--kit-on-primary); font-weight: 700; }
+:is(:root, body)[data-theme] .suite-nav-bar .suite-nav-link:not(.active):hover { background: var(--kit-primary-25); border-color: transparent; color: var(--text-primary); }
 :is(:root, body)[data-theme] .suite-nav-bar :is(.suite-guide-link, .suite-theme-btn, .suite-install-btn, #toolkit-updates-trigger) { border-color: var(--kit-border); border-radius: var(--kit-radius); }
-:is(:root, body)[data-theme] .suite-nav-bar :is(.suite-nav-link, .suite-nav-more > summary) { border-radius: var(--kit-radius); }
+:is(:root, body)[data-theme] .suite-nav-bar .suite-nav-screens > :is(.suite-nav-link, .suite-nav-current) { border-radius: var(--kit-radius); }
+:is(:root, body)[data-theme] .suite-nav-bar .suite-nav-current .suite-nav-link { border-radius: var(--kit-radius); }
+:is(:root, body)[data-theme] .suite-nav-more > summary::before { border-radius: var(--kit-radius); }
+:is(:root, body)[data-theme] .suite-nav-more > summary:hover::before { background: var(--kit-primary-25); }
+:is(:root, body)[data-theme] .suite-nav-more[open]:not(:has(+ .suite-nav-current)) > summary::before { background: var(--kit-primary-25); }
+:is(:root, body)[data-theme] .suite-nav-bar .suite-nav-next { border-left-color: var(--kit-primary); }
 :is(:root, body)[data-theme] .suite-nav-bar :is(.suite-guide-link, .suite-theme-btn, .suite-install-btn, #toolkit-updates-trigger):hover { border-color: var(--kit-primary); }
-:is(:root, body)[data-theme] .suite-nav-bar :focus-visible { outline-color: var(--kit-focus); }
-:is(:root, body)[data-theme] .suite-nav-more .suite-nav-menu { border-radius: var(--kit-radius); box-shadow: var(--kit-shadow-pop); }
+:is(:root, body)[data-theme] .suite-nav-bar :focus-visible, :is(:root, body)[data-theme] .suite-nav-more > summary:focus-visible::before { outline-color: var(--kit-focus); }
+:is(:root, body)[data-theme] .suite-nav-more .suite-nav-menu { border-radius: 0 0 var(--kit-radius) var(--kit-radius); background: var(--kit-surface); }
+
+/* ---------- Popups: only the popup scrolls, the page behind it stays where it is ---------- */
+html:has(dialog[open], .modal-overlay:is(.open, .active), .modal-backdrop.open, .modal-backdrop[role="dialog"]:not(.collapsed), .cfg-modal.open, .tz-modal-overlay:not(.collapsed)) { overflow: hidden; scrollbar-gutter: stable; }
 
 /* ---------- Header and cards ---------- */
 :is(:root, body)[data-theme] :is(header, .app-header, .card, .panel) { border-radius: var(--kit-radius); box-shadow: none; }

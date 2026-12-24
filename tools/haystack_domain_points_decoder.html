@@ -1282,7 +1282,7 @@
   border-bottom: 1px solid var(--border-color);
   border-radius: 0;
   box-shadow: none;
-  font: 12px/18px "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  font: 12px/18px Lato, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
   text-align: left;
   box-sizing: border-box;
 }
@@ -1308,8 +1308,16 @@
 }
 .suite-nav-screens { flex-wrap: wrap; gap: 8px; }
 .suite-nav-actions { margin-left: auto; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
-.suite-nav-current { display: inline-flex; align-items: center; gap: 6px; }
-.suite-nav-next { font-size: 12px; line-height: 1; }
+/* As tall as the bar, so the menu below it leaves no gap. */
+.suite-nav-current { display: inline-flex; align-items: center; min-height: 46px; margin: -8px 0; }
+.suite-nav-next {
+  width: 0;
+  height: 0;
+  margin-left: 3px;
+  border: 5px solid transparent;
+  border-right-width: 0;
+  border-left: 6px solid #2563eb;
+}
 .suite-nav-bar .suite-nav-link,
 .suite-nav-bar .suite-guide-link,
 .suite-nav-bar .suite-theme-btn,
@@ -1347,11 +1355,14 @@
   border-color: var(--border-color);
   background: var(--bg-card, var(--bg-secondary));
 }
-.suite-nav-bar .suite-nav-link:hover,
-.suite-nav-more > summary:hover {
+.suite-nav-bar .suite-nav-link:hover {
   color: var(--text-primary);
   background: var(--bg-tertiary, var(--bg-secondary));
   border-color: var(--border-color);
+}
+.suite-nav-bar .suite-nav-link:not(.active):hover {
+  background: rgba(37, 99, 235, .25);
+  border-color: transparent;
 }
 .suite-nav-bar .suite-nav-link.active {
   background: #2563eb;
@@ -1367,8 +1378,16 @@
 [data-theme="light"] .suite-nav-bar #theme-toggle::before,
 [data-theme="light"] .suite-nav-bar #themeToggle::before { content: "☀️"; }
 .suite-nav-bar :focus-visible { outline: 2px solid var(--accent-blue, #3b82f6); outline-offset: 2px; }
-.suite-nav-more { position: relative; flex: 0 0 auto; margin: 0; padding: 0; border: 0; }
-.suite-nav-more > summary { list-style: none; }
+/* The dots and arrow are one button as tall as the bar, so the menu below it leaves no gap. */
+.suite-nav-more { position: relative; flex: 0 0 auto; margin: -8px 0; padding: 0; border: 0; }
+.suite-nav-more > summary { position: relative; isolation: isolate; min-height: 46px; list-style: none; }
+/* The highlight is only as tall as the tool buttons. It stays while the menu that belongs to the dots is open. */
+.suite-nav-more > summary::before { content: ''; position: absolute; inset: 7px -1px; z-index: -1; border-radius: 6px; transition: background-color .15s; }
+.suite-nav-bar .suite-nav-more > summary:focus-visible { outline: none; }
+.suite-nav-more > summary:focus-visible::before { outline: 2px solid var(--accent-blue, #3b82f6); outline-offset: 1px; }
+.suite-nav-more > summary:hover { color: var(--text-primary); }
+.suite-nav-more > summary:hover::before { background: rgba(37, 99, 235, .25); }
+.suite-nav-more[open]:not(:has(+ .suite-nav-current)) > summary::before { background: rgba(37, 99, 235, .25); }
 .suite-nav-more > summary::-webkit-details-marker { display: none; }
 .suite-nav-more .suite-nav-menu {
   position: absolute;
@@ -1377,26 +1396,61 @@
   z-index: 100;
   display: flex;
   flex-direction: column;
-  gap: 4px;
   width: max-content;
-  min-width: 220px;
+  min-width: 160px;
   max-width: calc(100vw - 40px);
-  padding: 6px;
+  max-height: calc(100vh - 63px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 0;
   border: 1px solid var(--border-color);
-  border-radius: 6px;
+  border-top: 0;
+  border-radius: 0 0 6px 6px;
   background: var(--bg-card, var(--bg-secondary));
-  box-shadow: 0 8px 24px #0004;
+  box-shadow: 0 8px 16px #0003;
   text-align: left;
 }
 .suite-nav-menu .suite-nav-link {
   display: flex;
+  flex: 0 0 auto;
   width: 100%;
+  min-height: 34px;
+  padding: 7px 16px 7px 9px;
+  border-radius: 0;
   font-weight: 400;
   text-align: left;
   white-space: normal;
 }
+.suite-nav-menu .suite-nav-pinned { display: none; }
 @media (max-width: 1250px) {
   .suite-nav-screens { flex: 1 1 calc(100% - 110px); }
+}
+/* Tablets: two pinned tools, plus the selected one. The menu lists the rest. */
+@media (max-width: 1024px) {
+  .suite-nav-screens { flex: 0 1 auto; }
+  .suite-nav-screens > .suite-nav-wide:not(.active) { display: none; }
+  .suite-nav-menu .suite-nav-wide { display: flex; }
+  .suite-nav-menu .suite-nav-link { min-height: 40px; }
+}
+/* Phones: the selected tool, the dots and Theme on one row, the other buttons below. The menu lists every tool. */
+@media (max-width: 600px) {
+  .suite-nav-bar { gap: 3px 6px; padding: 8px 12px; }
+  .suite-nav-bar::after { content: ''; order: 4; flex: 0 0 100%; }
+  .suite-nav-bar:has([aria-current]) .suite-nav-label { display: none; }
+  .suite-nav-screens, .suite-nav-actions { display: contents; }
+  .suite-nav-screens > .suite-nav-link:not(.active) { display: none; }
+  .suite-nav-screens > .suite-nav-link, .suite-nav-current { order: 1; }
+  .suite-nav-more { order: 2; }
+  .suite-nav-next { display: none; }
+  .suite-nav-bar .suite-theme-btn { order: 3; margin-left: auto; }
+  .suite-nav-actions > * { order: 5; }
+  .suite-nav-bar .suite-nav-actions > * { flex: 1 1 auto; justify-content: center; padding: 5px 6px; }
+  .suite-nav-bar .suite-nav-actions > .suite-theme-btn { flex: 0 0 auto; padding: 5px 10px; }
+  .suite-nav-menu .suite-nav-link, .suite-nav-menu .suite-nav-pinned { display: flex; min-height: 40px; }
+}
+@media (max-width: 360px) {
+  .suite-nav-bar { column-gap: 3px; }
+  .suite-nav-bar .suite-nav-more > summary, .suite-nav-bar .suite-nav-actions > .suite-theme-btn { padding: 5px 6px; }
 }
 @media print {
   .suite-nav-bar { display: none; }
@@ -1429,6 +1483,7 @@
 :is(:root, body)[data-theme] {
   --kit-primary: #E5561A;
   --kit-primary-hover: #E24301;
+  --kit-primary-25: rgba(229, 86, 26, 0.25);
   --kit-on-primary: #FFFFFF;
   --kit-alert-blue: #0071BC;
   --kit-alert-yellow: #FBB03B;
@@ -1578,17 +1633,28 @@
 :root[data-theme] body, body[data-theme] { font-family: var(--kit-font); background-color: var(--kit-surface); color: var(--kit-text); }
 :where(html, body)[data-theme] :where(a:not([class])) { color: var(--kit-primary); }
 :is(:root, body)[data-theme] :is(input[type="checkbox"], input[type="radio"], input[type="range"]) { accent-color: var(--kit-primary); }
+/* Browsers give form controls their own font. Code, JSON, hex, tokens and URLs keep the code font (.mono). */
+:is(:root, body)[data-theme] :is(button, input, select, optgroup, .badge, .kpi-value, .bacnet-kpi-val, .col-idx) { font-family: var(--kit-font); }
 :is(:root, body)[data-theme] :is(code, kbd, samp, pre, textarea.mono, .mono) { font-family: var(--kit-mono); }
 :is(:root, body)[data-theme] ::selection { background-color: var(--kit-primary-10); }
 
 /* ---------- Shared navigation bar ---------- */
 :is(:root, body)[data-theme] .suite-nav-bar { font-family: var(--kit-font); background: var(--kit-surface); border-bottom-color: var(--kit-divider); }
 :is(:root, body)[data-theme] .suite-nav-bar .suite-nav-link.active { background: var(--kit-primary); border-color: var(--kit-primary); color: var(--kit-on-primary); font-weight: 700; }
+:is(:root, body)[data-theme] .suite-nav-bar .suite-nav-link:not(.active):hover { background: var(--kit-primary-25); border-color: transparent; color: var(--text-primary); }
 :is(:root, body)[data-theme] .suite-nav-bar :is(.suite-guide-link, .suite-theme-btn, .suite-install-btn, #toolkit-updates-trigger) { border-color: var(--kit-border); border-radius: var(--kit-radius); }
-:is(:root, body)[data-theme] .suite-nav-bar :is(.suite-nav-link, .suite-nav-more > summary) { border-radius: var(--kit-radius); }
+:is(:root, body)[data-theme] .suite-nav-bar .suite-nav-screens > :is(.suite-nav-link, .suite-nav-current) { border-radius: var(--kit-radius); }
+:is(:root, body)[data-theme] .suite-nav-bar .suite-nav-current .suite-nav-link { border-radius: var(--kit-radius); }
+:is(:root, body)[data-theme] .suite-nav-more > summary::before { border-radius: var(--kit-radius); }
+:is(:root, body)[data-theme] .suite-nav-more > summary:hover::before { background: var(--kit-primary-25); }
+:is(:root, body)[data-theme] .suite-nav-more[open]:not(:has(+ .suite-nav-current)) > summary::before { background: var(--kit-primary-25); }
+:is(:root, body)[data-theme] .suite-nav-bar .suite-nav-next { border-left-color: var(--kit-primary); }
 :is(:root, body)[data-theme] .suite-nav-bar :is(.suite-guide-link, .suite-theme-btn, .suite-install-btn, #toolkit-updates-trigger):hover { border-color: var(--kit-primary); }
-:is(:root, body)[data-theme] .suite-nav-bar :focus-visible { outline-color: var(--kit-focus); }
-:is(:root, body)[data-theme] .suite-nav-more .suite-nav-menu { border-radius: var(--kit-radius); box-shadow: var(--kit-shadow-pop); }
+:is(:root, body)[data-theme] .suite-nav-bar :focus-visible, :is(:root, body)[data-theme] .suite-nav-more > summary:focus-visible::before { outline-color: var(--kit-focus); }
+:is(:root, body)[data-theme] .suite-nav-more .suite-nav-menu { border-radius: 0 0 var(--kit-radius) var(--kit-radius); background: var(--kit-surface); }
+
+/* ---------- Popups: only the popup scrolls, the page behind it stays where it is ---------- */
+html:has(dialog[open], .modal-overlay:is(.open, .active), .modal-backdrop.open, .modal-backdrop[role="dialog"]:not(.collapsed), .cfg-modal.open, .tz-modal-overlay:not(.collapsed)) { overflow: hidden; scrollbar-gutter: stable; }
 
 /* ---------- Header and cards ---------- */
 :is(:root, body)[data-theme] :is(header, .app-header, .card, .panel) { border-radius: var(--kit-radius); box-shadow: none; }
@@ -1694,8 +1760,8 @@
 </style>
 <!-- TOOLKIT PWA: generated by scripts/build_pwa.js -->
 <link rel="manifest" href="../pwa/toolkit.webmanifest">
-<meta name="theme-color" content="#164b7e">
-<link rel="apple-touch-icon" href="../pwa/icon-192.png">
+<meta name="theme-color" content="#E5561A">
+<link rel="apple-touch-icon" href="../pwa/app-icon-192.png">
 <script id="toolkit-pwa-script">
 (function initializeToolkitPwa() {
   if (typeof navigator === 'undefined' || typeof window === 'undefined' || typeof document === 'undefined') return;
@@ -1801,11 +1867,15 @@
     <div class="suite-nav-screens">
       <a href="./haystack_domain_points_decoder.html" class="suite-nav-link active" aria-current="page"><span aria-hidden="true">📍</span> Points Decoder</a>
       <a href="./haystack_domain_models_comparison.html" class="suite-nav-link"><span aria-hidden="true">📊</span> Models Comparison</a>
-      <a href="./remote_ccu_logs_analyzer.html" class="suite-nav-link"><span aria-hidden="true">🧠</span> CCU Logs Analyzer</a>
-      <a href="./recommended_versions.html" class="suite-nav-link"><span aria-hidden="true">🚀</span> Recommended Versions</a>
+      <a href="./remote_ccu_logs_analyzer.html" class="suite-nav-link suite-nav-wide"><span aria-hidden="true">🧠</span> CCU Logs Analyzer</a>
+      <a href="./recommended_versions.html" class="suite-nav-link suite-nav-wide"><span aria-hidden="true">🚀</span> Recommended Versions</a>
       <details class="suite-nav-more">
         <summary aria-label="More tools" aria-expanded="false" title="More tools">•••</summary>
         <div class="suite-nav-menu">
+          <a href="./haystack_domain_points_decoder.html" class="suite-nav-link suite-nav-pinned active" aria-current="page"><span aria-hidden="true">📍</span> Points Decoder</a>
+          <a href="./haystack_domain_models_comparison.html" class="suite-nav-link suite-nav-pinned"><span aria-hidden="true">📊</span> Models Comparison</a>
+          <a href="./remote_ccu_logs_analyzer.html" class="suite-nav-link suite-nav-pinned suite-nav-wide"><span aria-hidden="true">🧠</span> CCU Logs Analyzer</a>
+          <a href="./recommended_versions.html" class="suite-nav-link suite-nav-pinned suite-nav-wide"><span aria-hidden="true">🚀</span> Recommended Versions</a>
           <a href="./ccu_logs_comparison.html" class="suite-nav-link"><span aria-hidden="true">🔀</span> CCU Logs Comparison</a>
           <a href="./pcn_settings_decoder.html" class="suite-nav-link"><span aria-hidden="true">🔌</span> PCN, CN &amp; MSS Decoder</a>
           <a href="./smartnode_regular_update_decoder.html" class="suite-nav-link"><span aria-hidden="true">🔄</span> SmartNode Decoder</a>
@@ -1913,8 +1983,8 @@
         <div class="card-title">
           <span>🏷️</span> <span id="meta-title-text">Domain Model Overview</span>
           <span class="badge badge-purple" id="meta-model-type">PROFILE</span>
-          <span class="badge badge-blue mono" id="meta-version-badge">v0.0.0</span>
-          <span class="badge badge-teal mono" id="meta-namespace-badge">bms75f</span>
+          <span class="badge badge-blue" id="meta-version-badge">v0.0.0</span>
+          <span class="badge badge-teal" id="meta-namespace-badge">bms75f</span>
         </div>
         <div class="header-actions">
           <button class="btn btn-sm btn-success" id="btn-export-xlsx" title="Export decoded points and related sheets; includes all model points when multiple models are loaded">📥 Export Excel (.xlsx)</button>
@@ -5241,17 +5311,48 @@ function initializeToolkitNavigation() {
   if (!more) return;
   const summary = more.querySelector('summary');
   const menu = more.querySelector('.suite-nav-menu');
+  const current = document.querySelector('.suite-nav-current');
+  let closeTimer;
+  // The menu opens right below the selected extra tool, or below the dots when there is none.
   const positionMenu = () => {
     if (!more.open) return;
     menu.style.left = '0px';
+    menu.style.top = '';
     const bounds = menu.getBoundingClientRect();
-    menu.style.left = `${Math.max(20 - bounds.left, Math.min(0, document.documentElement.clientWidth - 20 - bounds.right))}px`;
+    const width = document.documentElement.clientWidth;
+    // Matches the phone layout in toolkit_navigation.css, where a selected pinned tool sits beside the dots.
+    const phone = width <= 600;
+    const margin = phone ? 12 : 20;
+    const pinned = phone && !current && document.querySelector('.suite-nav-screens > .suite-nav-link.active');
+    let left = pinned ? pinned.getBoundingClientRect().left - bounds.left : 0;
+    if (current) {
+      const selected = current.getBoundingClientRect();
+      left = selected.left - bounds.left;
+      menu.style.top = `${selected.bottom - more.getBoundingClientRect().top}px`;
+    }
+    const limit = width - margin;
+    menu.style.left = `${Math.max(margin - bounds.left, Math.min(left, limit - bounds.right))}px`;
   };
-  more.addEventListener('pointerenter', event => {
+  const keepOpen = () => clearTimeout(closeTimer);
+  // Forgive a pointer that slips off the menu for a moment.
+  const closeSoon = () => {
+    clearTimeout(closeTimer);
+    closeTimer = setTimeout(() => {
+      if (!more.contains(document.activeElement)) more.open = false;
+    }, 300);
+  };
+  // Hovering the selected extra tool opens the menu; the dots do so only when a pinned tool is selected.
+  // Clicking, tapping or pressing Enter on the dots always works.
+  (current || more).addEventListener('pointerenter', event => {
     if (event.pointerType !== 'touch') more.open = true;
   });
-  more.addEventListener('pointerleave', () => {
-    if (!more.contains(document.activeElement)) more.open = false;
+  for (const area of current ? [current, more] : [more]) {
+    area.addEventListener('pointerenter', keepOpen);
+    area.addEventListener('pointerleave', closeSoon);
+  }
+  // When hovering the dots opened the menu, a mouse click on them must not close it again.
+  summary.addEventListener('click', event => {
+    if (!current && event.pointerType === 'mouse' && more.open) event.preventDefault();
   });
   more.addEventListener('toggle', () => {
     summary.setAttribute('aria-expanded', String(more.open));
@@ -5514,7 +5615,48 @@ function initializeToolkitUpdates(history, orderedToolTitles) {
 }
 initializeToolkitUpdates([
   {
-    "id": "toolkit-light-default-20261224",
+    "id": "toolkit-navigation-hover-20261224",
+    "timestamp": "2026-12-24T12:49:13+05:30",
+    "title": "Easier version editing, clearer navigation and new app icon",
+    "files": [
+      "ccu_logs_comparison.html",
+      "haystack_domain_models_comparison.html",
+      "haystack_domain_points_decoder.html",
+      "json_data_explorer.html",
+      "ota_logs_analyzer.html",
+      "pcn_settings_decoder.html",
+      "pi_loop_simulator.html",
+      "recommended_versions.html",
+      "remote_ccu_logs_analyzer.html",
+      "smartnode_regular_update_decoder.html",
+      "timezone_comparison.html"
+    ],
+    "changes": [
+      "Hovering a tool or the More tools dots in the navigation bar shows a light tint of the theme color, so it looks different from the selected tool.",
+      "When one of the four main tools is selected, hover the dots to open the More tools list. When a tool from the list is selected, hover that tool instead. The list always opens right below, with its titles lined up.",
+      "On phones the navigation bar shows only the selected tool. Tap the dots next to it to see all the tools.",
+      "TZ Comparison, PCN, CN & MSS Decoder, SmartNode Decoder and PI Loop Simulator fit phone screens without scrolling sideways.",
+      "On the hosted toolkit, opening a tool after an update shows the new version straight away instead of the previous one until you refresh.",
+      "The installed app has a 75F orange icon, title bar and splash screen.",
+      "On tablets the navigation bar shows the first two tools and the selected one. The dots list the others.",
+      "Recommended Versions: click the pencil next to an artifact or bundle in any comparison tab to edit it, or + to add one. Manage Versions opens ready on that environment, and Back returns you to the same place in the list or the same details window, with the latest data. Production changes still ask you to type the environment name.",
+      "Recommended Versions: comparison windows scroll all environments together. Use Sync Scroll and Wrap Text next to Close to change how they show.",
+      "Recommended Versions: collapse Production Environments & Target Query Controls when you don't need them. Target Coverage & Diagnostics and Raw JSON are now together under Debug Info.",
+      "Recommended Versions: the comparison and refresh icons have a new look, and the comparison icon is shown before each name.",
+      "Recommended Versions: Newer AVAILABLE and other warning labels are easier to read in the light theme.",
+      "All tools and guides use the 75F font, Lato, for tabs, filters, search boxes, dropdowns, names and versions. Code, JSON, tokens and web addresses keep the code font.",
+      "Recommended Versions: the last fetched data is saved in your browser, so refreshing the page shows it without calling the API again. The page shows when it was fetched. Clear Saved Data deletes it.",
+      "When a popup is open, only the popup scrolls. The page behind it stays where it is.",
+      "Recommended Versions: comparison popups show the versions packed in an artifact next to its own version, for example 106.5 [ HYPERLITE: v106.5 | CONNECT_MODULE: v6.1 ]. Tablets and phones show each one on its own line.",
+      "Recommended Versions: choose bundle versions from a searchable list. Recommended versions are marked in green, and Deprecated versions are grey and cannot be selected.",
+      "Recommended Versions: the release notes editor has a formatting toolbar with lists, indents, text size, colors, links and tables, for both artifacts and bundles.",
+      "Recommended Versions: All Artifacts can be grouped by environment, by target, or both. Targets that contain others are shown with their parts, for example HYPERSTAT_SPLIT with HYPERLITE and CONNECT_MODULE, and each part is also listed on its own. Related targets have their own colors. Group by target in Manage Versions works the same way.",
+      "Recommended Versions: release notes windows show saved text and highlight colors in the light theme.",
+      "Recommended Versions: MYSTAT_SPLIT artifacts that use MYSENSE_SPLIT can be edited without being asked for a MYSENSE artifact."
+    ]
+  },
+  {
+    "id": "toolkit-light-default-1c309dc",
     "timestamp": "2026-12-24T12:38:36+05:30",
     "title": "Light is the default theme",
     "files": [

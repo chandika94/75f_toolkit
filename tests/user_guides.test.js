@@ -181,7 +181,7 @@ test('guides use shared assets, valid anchors and correctly sized local screensh
     }
     if (page !== 'index.html') {
       const current = tags(nav, 'a').filter(tag => attr(tag, 'aria-current') === 'page');
-      assert.equal(current.length, nav.includes('class="suite-nav-current"') ? 2 : 1,
+      assert.equal(current.length, 2,
         `${page}: current guide highlighted in each navigation location`);
       for (const link of current) assert.equal(attr(link, 'href'), `./${page}`, page);
     }

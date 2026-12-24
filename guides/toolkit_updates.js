@@ -5,17 +5,48 @@ function initializeToolkitNavigation() {
   if (!more) return;
   const summary = more.querySelector('summary');
   const menu = more.querySelector('.suite-nav-menu');
+  const current = document.querySelector('.suite-nav-current');
+  let closeTimer;
+  // The menu opens right below the selected extra tool, or below the dots when there is none.
   const positionMenu = () => {
     if (!more.open) return;
     menu.style.left = '0px';
+    menu.style.top = '';
     const bounds = menu.getBoundingClientRect();
-    menu.style.left = `${Math.max(20 - bounds.left, Math.min(0, document.documentElement.clientWidth - 20 - bounds.right))}px`;
+    const width = document.documentElement.clientWidth;
+    // Matches the phone layout in toolkit_navigation.css, where a selected pinned tool sits beside the dots.
+    const phone = width <= 600;
+    const margin = phone ? 12 : 20;
+    const pinned = phone && !current && document.querySelector('.suite-nav-screens > .suite-nav-link.active');
+    let left = pinned ? pinned.getBoundingClientRect().left - bounds.left : 0;
+    if (current) {
+      const selected = current.getBoundingClientRect();
+      left = selected.left - bounds.left;
+      menu.style.top = `${selected.bottom - more.getBoundingClientRect().top}px`;
+    }
+    const limit = width - margin;
+    menu.style.left = `${Math.max(margin - bounds.left, Math.min(left, limit - bounds.right))}px`;
   };
-  more.addEventListener('pointerenter', event => {
+  const keepOpen = () => clearTimeout(closeTimer);
+  // Forgive a pointer that slips off the menu for a moment.
+  const closeSoon = () => {
+    clearTimeout(closeTimer);
+    closeTimer = setTimeout(() => {
+      if (!more.contains(document.activeElement)) more.open = false;
+    }, 300);
+  };
+  // Hovering the selected extra tool opens the menu; the dots do so only when a pinned tool is selected.
+  // Clicking, tapping or pressing Enter on the dots always works.
+  (current || more).addEventListener('pointerenter', event => {
     if (event.pointerType !== 'touch') more.open = true;
   });
-  more.addEventListener('pointerleave', () => {
-    if (!more.contains(document.activeElement)) more.open = false;
+  for (const area of current ? [current, more] : [more]) {
+    area.addEventListener('pointerenter', keepOpen);
+    area.addEventListener('pointerleave', closeSoon);
+  }
+  // When hovering the dots opened the menu, a mouse click on them must not close it again.
+  summary.addEventListener('click', event => {
+    if (!current && event.pointerType === 'mouse' && more.open) event.preventDefault();
   });
   more.addEventListener('toggle', () => {
     summary.setAttribute('aria-expanded', String(more.open));
@@ -278,7 +309,48 @@ function initializeToolkitUpdates(history, orderedToolTitles) {
 }
 initializeToolkitUpdates([
   {
-    "id": "toolkit-light-default-20261224",
+    "id": "toolkit-navigation-hover-20261224",
+    "timestamp": "2026-12-24T12:49:13+05:30",
+    "title": "Easier version editing, clearer navigation and new app icon",
+    "files": [
+      "ccu_logs_comparison.html",
+      "haystack_domain_models_comparison.html",
+      "haystack_domain_points_decoder.html",
+      "json_data_explorer.html",
+      "ota_logs_analyzer.html",
+      "pcn_settings_decoder.html",
+      "pi_loop_simulator.html",
+      "recommended_versions.html",
+      "remote_ccu_logs_analyzer.html",
+      "smartnode_regular_update_decoder.html",
+      "timezone_comparison.html"
+    ],
+    "changes": [
+      "Hovering a tool or the More tools dots in the navigation bar shows a light tint of the theme color, so it looks different from the selected tool.",
+      "When one of the four main tools is selected, hover the dots to open the More tools list. When a tool from the list is selected, hover that tool instead. The list always opens right below, with its titles lined up.",
+      "On phones the navigation bar shows only the selected tool. Tap the dots next to it to see all the tools.",
+      "TZ Comparison, PCN, CN & MSS Decoder, SmartNode Decoder and PI Loop Simulator fit phone screens without scrolling sideways.",
+      "On the hosted toolkit, opening a tool after an update shows the new version straight away instead of the previous one until you refresh.",
+      "The installed app has a 75F orange icon, title bar and splash screen.",
+      "On tablets the navigation bar shows the first two tools and the selected one. The dots list the others.",
+      "Recommended Versions: click the pencil next to an artifact or bundle in any comparison tab to edit it, or + to add one. Manage Versions opens ready on that environment, and Back returns you to the same place in the list or the same details window, with the latest data. Production changes still ask you to type the environment name.",
+      "Recommended Versions: comparison windows scroll all environments together. Use Sync Scroll and Wrap Text next to Close to change how they show.",
+      "Recommended Versions: collapse Production Environments & Target Query Controls when you don't need them. Target Coverage & Diagnostics and Raw JSON are now together under Debug Info.",
+      "Recommended Versions: the comparison and refresh icons have a new look, and the comparison icon is shown before each name.",
+      "Recommended Versions: Newer AVAILABLE and other warning labels are easier to read in the light theme.",
+      "All tools and guides use the 75F font, Lato, for tabs, filters, search boxes, dropdowns, names and versions. Code, JSON, tokens and web addresses keep the code font.",
+      "Recommended Versions: the last fetched data is saved in your browser, so refreshing the page shows it without calling the API again. The page shows when it was fetched. Clear Saved Data deletes it.",
+      "When a popup is open, only the popup scrolls. The page behind it stays where it is.",
+      "Recommended Versions: comparison popups show the versions packed in an artifact next to its own version, for example 106.5 [ HYPERLITE: v106.5 | CONNECT_MODULE: v6.1 ]. Tablets and phones show each one on its own line.",
+      "Recommended Versions: choose bundle versions from a searchable list. Recommended versions are marked in green, and Deprecated versions are grey and cannot be selected.",
+      "Recommended Versions: the release notes editor has a formatting toolbar with lists, indents, text size, colors, links and tables, for both artifacts and bundles.",
+      "Recommended Versions: All Artifacts can be grouped by environment, by target, or both. Targets that contain others are shown with their parts, for example HYPERSTAT_SPLIT with HYPERLITE and CONNECT_MODULE, and each part is also listed on its own. Related targets have their own colors. Group by target in Manage Versions works the same way.",
+      "Recommended Versions: release notes windows show saved text and highlight colors in the light theme.",
+      "Recommended Versions: MYSTAT_SPLIT artifacts that use MYSENSE_SPLIT can be edited without being asked for a MYSENSE artifact."
+    ]
+  },
+  {
+    "id": "toolkit-light-default-1c309dc",
     "timestamp": "2026-12-24T12:38:36+05:30",
     "title": "Light is the default theme",
     "files": [
