@@ -30,7 +30,9 @@ copied/exported data are unchanged. The shared implementation lives in
 
 ## 75F Theme
 
-All tools use the 75F palette in both light and dark mode. Neutrals come from
+All tools and guides open in light mode until you pick another with **Theme**;
+the choice is saved in the browser and shared by all of them. Both modes use the
+75F palette. Neutrals come from
 the "Light/Dark Mode" Figma file (Color Pallet), and the primary orange, alert
 and semantic colors from the 75F Component Kit 2024. Type is Lato, bundled in
 `scripts/fonts/` under the SIL Open Font License so the tools stay offline.

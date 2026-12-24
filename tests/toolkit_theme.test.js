@@ -61,11 +61,14 @@ test('updateTheme inserts once and replaces in place', () => {
   assert.equal(updateTheme(once, '<style id="toolkit-theme-style">x</style>').match(/toolkit-theme-style/g).length, 1);
 });
 
-test('every tool exposes its mode as data-theme for the shared theme', () => {
+test('every tool starts in light mode and exposes its mode as data-theme', () => {
   for (const [file] of tools) {
     const html = read(file);
-    assert.match(html, /<(html|body)\b[^>]*data-theme="dark"/, `${file}: dark default before scripts run`);
+    assert.match(html, /<(html|body)\b[^>]*data-theme="light"/, `${file}: light default before scripts run`);
+    // A missing, unreadable or cleared preference means light; only a saved 'dark' gives dark.
+    assert.doesNotMatch(html, /\|\| 'dark'|return 'dark'|PREF_KEYS\.THEME, 'dark'|newValue === 'light'/, `${file}: no dark fallback`);
+    assert.doesNotMatch(html, /id="theme-?icon">🌙/i, `${file}: icon matches the default`);
   }
   assert.match(read('remote_ccu_logs_analyzer.html'), /document\.documentElement\.dataset\.theme = isLight \? 'light' : 'dark';/);
-  assert.match(read('json_data_explorer.html'), /document\.documentElement\.dataset\.theme = savedTheme === 'light' \? 'light' : 'dark';/);
+  assert.match(read('json_data_explorer.html'), /document\.documentElement\.dataset\.theme = savedTheme === 'dark' \? 'dark' : 'light';/);
 });

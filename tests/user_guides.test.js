@@ -86,9 +86,12 @@ test('guide theme follows saved preference, toggle and cross-tab changes includi
   guide.saved.set('75f_theme', 'light');
   guide.events.get('storage')({ key: '75f_theme' });
   assert.equal(guide.image.src, 'light.webp');
+  guide.saved.set('75f_theme', 'dark');
+  guide.events.get('storage')({ key: '75f_theme' });
+  assert.equal(guide.image.src, 'dark.webp');
   guide.saved.clear();
   guide.events.get('storage')({ key: null });
-  assert.equal(guide.image.src, 'dark.webp');
+  assert.equal(guide.image.src, 'light.webp', 'light is the default');
 });
 
 test('image zoom stays in-page at original size, follows the theme and restores focus on dismissal', () => {

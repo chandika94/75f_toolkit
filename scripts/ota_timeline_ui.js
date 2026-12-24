@@ -142,7 +142,7 @@
   window.addEventListener('pagehide', event => {
     if (!event.persisted && timelineIndex) timelineIndex.close().catch(error => console.error('Timeline index cleanup failed:', error));
   });
-  try { document.documentElement.dataset.theme = localStorage.getItem('75f_theme') || 'dark'; }
+  try { document.documentElement.dataset.theme = localStorage.getItem('75f_theme') || 'light'; }
   catch (error) { console.warn('Theme preference unavailable:', error); }
   $('themeToggle').addEventListener('click', () => {
     const theme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
@@ -150,7 +150,7 @@
     try { localStorage.setItem('75f_theme', theme); } catch (error) { console.warn('Theme preference could not be saved:', error); }
   });
   window.addEventListener('storage', event => {
-    if (event.key === '75f_theme') document.documentElement.dataset.theme = event.newValue === 'light' ? 'light' : 'dark';
+    if (event.key === '75f_theme') document.documentElement.dataset.theme = event.newValue === 'dark' ? 'dark' : 'light';
   });
 
   // ---------- raw log line index ----------

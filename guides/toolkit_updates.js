@@ -278,7 +278,28 @@ function initializeToolkitUpdates(history, orderedToolTitles) {
 }
 initializeToolkitUpdates([
   {
-    "id": "recommended-versions-staging-writes-20261224",
+    "id": "toolkit-light-default-20261224",
+    "timestamp": "2026-12-24T12:38:36+05:30",
+    "title": "Light is the default theme",
+    "files": [
+      "ccu_logs_comparison.html",
+      "haystack_domain_models_comparison.html",
+      "haystack_domain_points_decoder.html",
+      "json_data_explorer.html",
+      "ota_logs_analyzer.html",
+      "pcn_settings_decoder.html",
+      "pi_loop_simulator.html",
+      "recommended_versions.html",
+      "remote_ccu_logs_analyzer.html",
+      "smartnode_regular_update_decoder.html",
+      "timezone_comparison.html"
+    ],
+    "changes": [
+      "Every tool and guide now opens in light mode. If you already picked a theme with the Theme button, your choice is kept."
+    ]
+  },
+  {
+    "id": "recommended-versions-manage-ef346a5",
     "timestamp": "2026-12-24T12:00:00+05:30",
     "title": "Recommended Versions: manage artifacts and bundles on staging, QA and production",
     "files": [
@@ -304,7 +325,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "ccu-logs-analyzer-configuration-20261223",
+    "id": "ccu-logs-analyzer-configuration-ef346a5",
     "timestamp": "2026-12-23T10:50:00+05:30",
     "title": "CCU Logs Analyzer: Configuration view of every config point",
     "files": [
@@ -320,7 +341,7 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "toolkit-75f-theme-20261223",
+    "id": "toolkit-75f-theme-ef346a5",
     "timestamp": "2026-12-23T10:40:00+05:30",
     "title": "75F light and dark theme across all tools",
     "files": [
@@ -343,7 +364,22 @@ initializeToolkitUpdates([
     ]
   },
   {
-    "id": "ota-logs-analyzer-20261218",
+    "id": "ccu-logs-preferences-b4bd661",
+    "timestamp": "2026-12-22T23:16:59+05:30",
+    "title": "CCU Logs Analyzer and Comparison: Last Time Token, location link and schedule IDs",
+    "files": [
+      "remote_ccu_logs_analyzer.html",
+      "ccu_logs_comparison.html"
+    ],
+    "changes": [
+      "Last Time Token shows the epoch milliseconds with the time in the site's timezone (UTC when the site timezone is unknown), ignores App Restrictions text appended to it, and marks invalid values.",
+      "CCU Logs Analyzer links Facility Location to Google Maps.",
+      "CCU Preferences opens first when the log contains it. CCU Logs Comparison also resets the selected component when you clear an archive.",
+      "Copying the ID of a schedule entity also includes scheduleRef in the query."
+    ]
+  },
+  {
+    "id": "ota-logs-analyzer-b4bd661",
     "timestamp": "2026-12-18T10:32:34+05:30",
     "title": "OTA Logs Analyzer: OTA outcomes, reboots and progress over time",
     "files": [

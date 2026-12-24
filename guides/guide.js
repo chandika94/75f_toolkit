@@ -4,7 +4,7 @@
   let zoomImage;
   let zoomSource;
   const read = () => {
-    try { return localStorage.getItem(key) === 'light' ? 'light' : 'dark'; } catch { return 'dark'; }
+    try { return localStorage.getItem(key) === 'dark' ? 'dark' : 'light'; } catch { return 'light'; }
   };
   const apply = theme => {
     root.setAttribute('data-theme', theme);

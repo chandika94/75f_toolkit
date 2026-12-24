@@ -39,7 +39,7 @@ test('release notes accurately describe analyzer screen coverage without claimin
   const match = analyzerHtml.match(/const SECTION_CONFIG = (\{[\s\S]*?\n\});/);
   const config = vm.runInNewContext(`(${match[1]})`);
   assert.equal(supported.length, 14);
-  assert.equal(Object.keys(config).length, 25);
+  assert.equal(Object.keys(config).length, 28);
   assert.ok(supported.every(key => key in config));
   const release = JSON.parse(fs.readFileSync(path.join(root, 'toolkit_updates.json'), 'utf8'))
     .find(entry => entry.id === 'ccu-logs-comparison-235442b');
