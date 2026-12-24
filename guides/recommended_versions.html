@@ -73,6 +73,7 @@
         <li><a href="#all-artifacts">All Artifacts</a></li>
         <li><a href="#coverage">Target Coverage &amp; Diagnostics</a></li>
         <li><a href="#raw-json">Raw JSON</a></li>
+        <li><a href="#staging">Manage versions</a></li>
         <li><a href="#exports">Exporting results</a></li>
         <li><a href="#tips">Tips &amp; troubleshooting</a></li>
       </ol>
@@ -245,7 +246,7 @@
             <ul>
               <li><strong>75F-Application Header</strong>: INTERNAL (default), CCU or FACILISIGHT.</li>
               <li><strong>Optional regionId</strong>: query parameter for Android targets.</li>
-              <li><strong>Parallel Requests Per Env</strong>: 4, 6 (recommended) or 10.</li>
+              <li><strong>Parallel Requests Per Env (fallback)</strong>: 4, 6 (recommended) or 10. Used only when targets are fetched one by one.</li>
               <li><strong>Specific Target Override</strong>: fetch only one target.</li>
               <li>Base URL for each environment, and <strong>Reset Default Endpoints</strong> to undo changes.</li>
             </ul>
@@ -253,6 +254,7 @@
           <li class="guide-step">
             <h3>Start the fetch</h3>
             <p>Click <strong>🚀 Fetch All Targets &amp; Bundles</strong>. Each environment card shows a progress bar and a status such as <strong>Fetching x/y</strong>. Click <strong>⏹ Cancel Fetch</strong> to stop. When it finishes, each card shows a summary (recommended, artifact and bundle counts, plus the time taken). If an environment fails, its first error appears in red.</p>
+            <p>Each environment needs only three requests: Android artifacts, firmware artifacts and bundles. If an artifact request fails, only its targets are fetched again one by one, and the card says so. HTTP 401 and 403 are not retried, because the token has to be fixed first.</p>
             <figure>
               <button type="button" class="guide-image-trigger" aria-label="Zoom screenshot to original size">
                 <img data-dark-src="./images/recommended_versions/04-fetch-results.webp" data-light-src="./images/recommended_versions/04-fetch-results-light.webp" data-dark-width="1416" data-dark-height="582" data-light-width="1416" data-light-height="582" src="./images/recommended_versions/04-fetch-results.webp" width="1416" height="582" loading="lazy"
@@ -359,7 +361,7 @@
 
       <section id="coverage" aria-labelledby="coverage-title">
         <h2 id="coverage-title">Target Coverage &amp; Diagnostics</h2>
-        <p>The <strong>📡 Target Coverage &amp; Diagnostics</strong> tab shows the result of every target request in every environment.</p>
+        <p>The <strong>📡 Target Coverage &amp; Diagnostics</strong> tab shows the result for every target in every environment. <strong>batch</strong> next to the time means the target came with its whole group in one request.</p>
         <ul>
           <li><strong>200 OK • N items</strong>: the call worked. The ★ version and response time are also shown.</li>
           <li><strong>HTTP 4xx/5xx</strong> (in red): the call failed. Hover over it to see the error text.</li>
@@ -386,6 +388,29 @@
               </button>
           <figcaption>Raw JSON for one environment. Demo data only.</figcaption>
         </figure>
+      </section>
+
+      <section id="staging" aria-labelledby="staging-title">
+        <h2 id="staging-title">Manage versions: staging, QA and production</h2>
+        <p>The <strong>🛠️ Manage Versions</strong> tab can create, change and delete artifacts and CCU bundles on staging, QA and, when you turn it on, production. The comparison tabs show the three production environments side by side and are read-only; this tab works on one environment at a time.</p>
+        <ol>
+          <li>Open <strong>🛠️ Manage Versions</strong>, turn on <strong>Enable version management</strong> and choose <strong>Staging</strong> or <strong>QA</strong>. Turn it off again to disable the whole feature.</li>
+          <li>Paste that environment's token from <a href="https://internal-staging.75f.io/" target="_blank" rel="noopener">internal-staging.75f.io</a> or <a href="https://internal-qa.75f.io/" target="_blank" rel="noopener">internal-qa.75f.io</a>, or let Token Bridge 1.0.10 or later fill it. Then click <strong>Load Staging Data</strong> or <strong>Load QA Data</strong>. A progress bar shows the percentage of requests finished, the data received and the elapsed time.</li>
+          <li>Turn on <strong>Allow write operations</strong> when you want to make a change. It is off each time the page loads or you switch environment.</li>
+          <li>Use <strong>+ New Artifact</strong>, <strong>+ New Bundle</strong>, <strong>Edit</strong>, <strong>Delete</strong> or <strong>Sync</strong>. Check the exact request, then send it.</li>
+        </ol>
+        <ul>
+          <li>Turn on <strong>Group by target</strong> to see artifacts under their target, newest first. Click a target to open it, or use <strong>Expand All</strong> and <strong>Collapse All</strong>.</li>
+          <li><strong>Used By</strong> shows which bundles and artifacts still use an artifact. Click a name to open it, or search for a bundle name to list its artifacts. An artifact in use cannot be deleted.</li>
+          <li>To delete several records, tick their rows or the box in the table header, then click <strong>Delete Selected</strong>. Check the list, type the confirmation and follow the progress. <strong>Stop</strong> ends the run after the current record. Bundles must go before the artifacts they use: tick <strong>Also delete the bundles using these artifacts</strong> to do both in one run.</li>
+          <li>Edit release notes as they appear, or switch to <strong>HTML</strong> for the source. You can paste formatted text and use <kbd>Ctrl</kbd>+<kbd>B</kbd> and <kbd>Ctrl</kbd>+<kbd>I</kbd>.</li>
+          <li><strong>API Console</strong> lists every active endpoint. A <code>PUT</code> there replaces the whole record, so fill in every field.</li>
+          <li><strong>Change Log</strong> shows the writes sent since you opened the page. It is not saved.</li>
+          <li>HTTP 403 means the token's user is not an admin on that environment.</li>
+        </ul>
+        <div class="guide-note"><p><strong>Production:</strong> turn on <strong>Enable production</strong> to choose <strong>75F Prod</strong>, <strong>Carrier</strong> or <strong>Airoverse</strong>. It is off again after every page load. Changes affect live data and cannot be undone, so every write asks you to type the environment name. Try the change on staging first.</p></div>
+        <div class="guide-tip"><p><strong>Fewer requests:</strong> production data is shared. Loading or changing an environment here also updates the comparison tabs and exports, and a full <strong>Fetch</strong> there is reused here. Nothing is shared while a region filter or a custom endpoint is set.</p></div>
+        <div class="guide-note"><p><strong>Note:</strong> Records flagged to sync to Carrier or Airoverse are also deleted there when you delete them, and written there when you click <strong>Sync</strong>.</p></div>
       </section>
 
       <section id="exports" aria-labelledby="exports-title">

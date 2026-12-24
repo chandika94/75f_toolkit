@@ -84,6 +84,22 @@ function updateHtml(html, block) {
   return html.replace(/<\/body>/i, `${block}\n</body>`);
 }
 
+function buildThemeStyle(css, fontsDir) {
+  const inlined = css.replace(/url\("fonts\/([a-z0-9-]+\.woff2)"\)/g, (match, file) =>
+    `url(data:font/woff2;base64,${fs.readFileSync(path.join(fontsDir, file)).toString('base64')})`);
+  return `<style id="toolkit-theme-style">\n${inlined}</style>`;
+}
+
+function updateTheme(html, themeStyle) {
+  if (html.includes('<style id="toolkit-theme-style">')) {
+    return html.replace(/<style id="toolkit-theme-style">[\s\S]*?<\/style>/, () => themeStyle);
+  }
+  const navEnd = html.search(/<style id="toolkit-navigation-style">[\s\S]*?<\/style>/);
+  if (navEnd === -1) return html.replace(/<\/head>/i, () => `${themeStyle}\n</head>`);
+  const close = html.indexOf('</style>', navEnd) + '</style>'.length;
+  return `${html.slice(0, close)}\n${themeStyle}${html.slice(close)}`;
+}
+
 function main() {
   const args = process.argv.slice(2);
   if (args.some(arg => arg !== '--check')) throw new Error('Usage: node scripts\\build_toolkit_updates.js [--check]');
@@ -95,6 +111,7 @@ function main() {
   const block = buildUpdatesBlock(history, runtime, titles);
   const navCss = fs.readFileSync(path.join(__dirname, 'toolkit_navigation.css'), 'utf8');
   const navStyle = `<style id="toolkit-navigation-style">\n${navCss}\n.suite-nav-bar { margin: -1rem -1.25rem 0; }\n</style>`;
+  const themeStyle = buildThemeStyle(fs.readFileSync(path.join(__dirname, 'toolkit_theme.css'), 'utf8'), path.join(__dirname, 'fonts'));
   const stale = [];
   for (const file of files) {
     const filename = path.join(toolsDir, file);
@@ -108,6 +125,7 @@ function main() {
     updated = updated.includes('<style id="toolkit-navigation-style">')
       ? updated.replace(/<style id="toolkit-navigation-style">[\s\S]*?<\/style>/, navStyle)
       : updated.replace(/<\/head>/i, `${navStyle}\n</head>`);
+    updated = updateTheme(updated, themeStyle);
     if (updated === html) continue;
     stale.push(file);
     if (!args.includes('--check')) fs.writeFileSync(filename, updated);
@@ -144,8 +162,8 @@ function main() {
     if (!args.includes('--check')) fs.writeFileSync(guideRuntimeFile, guideRuntime);
   }
   if (args.includes('--check') && stale.length) throw new Error(`Regenerate toolkit updates in: ${stale.join(', ')}`);
-  console.log(args.includes('--check') ? 'Toolkit navigation and Release Notes bundles are current.'
-    : `Updated ${stale.length} toolkit navigation and Release Notes files.`);
+  console.log(args.includes('--check') ? 'Toolkit navigation, theme and Release Notes bundles are current.'
+    : `Updated ${stale.length} toolkit navigation, theme and Release Notes files.`);
 }
 
 if (require.main === module) {
@@ -153,4 +171,4 @@ if (require.main === module) {
   catch (error) { console.error(error.message); process.exitCode = 1; }
 }
 
-module.exports = { validateUpdates, extractHtmlTitle, buildUpdatesBlock, updateHtml, updateNavigation };
+module.exports = { validateUpdates, extractHtmlTitle, buildUpdatesBlock, updateHtml, updateNavigation, buildThemeStyle, updateTheme };

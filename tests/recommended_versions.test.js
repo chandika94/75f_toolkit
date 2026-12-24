@@ -71,7 +71,7 @@ test('Target Comparison refresh only fetches the open component in enabled envir
     state,ENV_CONFIGS:[{key:'prod',label:'Prod'},{key:'carrier',label:'Carrier'},{key:'airoverse',label:'Airoverse'}],
     getEffectiveToken:()=> 'token',
     fetchSingleTarget:async (...args)=>{calls.push(args);return {ok:true,artifacts:[{id:args[0]}]};},
-    renderAllDataViews(){renders++;},
+    renderAllDataViews(){renders++;},finishSharing(){assert.equal(state.fetching,false);},
     openTargetCompareModal(target){assert.equal(target,'CCU');reopens++;},
     document:{getElementById:()=>button},
     showToast:(...args)=>toasts.push(args)
@@ -134,6 +134,7 @@ test('closing artifact notes returns to the parent Target Comparison before dism
   context.closeModal();
   assert.equal(elements['detail-modal'].classList.hidden,true);
   assert.match(html,/openArtifactModal\(envKey, t, id, \(\) => openTargetCompareModal\(target\)\)/);
+  assert.match(html,/openArtifactModal\(ek, tgt, aid, \(\) => \{\s*openBundleModal\(envKey, bundleId, returnAction\);/);
 });
 
 test('comparison icons are next to row labels, not bundle versions', () => {

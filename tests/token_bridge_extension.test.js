@@ -60,7 +60,7 @@ function createContext(overrides = {}) {
     email: 'test@example.invalid'
   })).toString('base64url')}.signature`;
   const chrome = {
-    runtime: { lastError: undefined },
+    runtime: { lastError: undefined, getManifest: () => ({ version: '9.8.7' }) },
     tabs: {
       query(options, callback) {
         assert.equal(typeof callback, 'function');
@@ -87,11 +87,13 @@ function createContext(overrides = {}) {
 test('callback-only APIs return all portals with JWT metadata', async () => {
   const context = createContext();
   const result = await vm.runInContext('extractAllPortalTokens()', context);
-  assert.equal(Object.keys(result.byEnv).length, 3);
+  assert.equal(Object.keys(result.byEnv).length, 5);
   assert.equal(result.byEnv.prod.status, 'ok');
   assert.equal(result.byEnv.prod.email, 'test@example.invalid');
   assert.equal(result.byEnv.carrier.status, 'tab_not_open');
   assert.equal(result.byEnv.airoverse.status, 'tab_not_open');
+  assert.equal(result.byEnv.staging.origin, 'https://internal-staging.75f.io');
+  assert.equal(result.byEnv.qa.origin, 'https://internal-qa.75f.io');
 });
 
 test('expired JWTs are not marked valid', async () => {
@@ -143,9 +145,9 @@ test('push reports acknowledged deliveries and individual tab failures', async (
   assert.match(result.pushErrors[0], /Receiving end does not exist/);
 });
 
-test('popup shows three cards before a stalled query and displays the timeout', async () => {
+test('popup shows five cards before a stalled query and displays the timeout', async () => {
   let expire;
-  const elements = Object.fromEntries(['env-list', 'status-line', 'btn-refresh', 'btn-push'].map(id => [id, {
+  const elements = Object.fromEntries(['ext-version', 'env-list', 'status-line', 'btn-refresh', 'btn-push'].map(id => [id, {
     innerHTML: '', textContent: '', disabled: false,
     addEventListener() {},
     querySelectorAll() { return []; }
@@ -157,12 +159,14 @@ test('popup shows three cards before a stalled query and displays the timeout', 
   });
   context.chrome.tabs.query = () => {};
   vm.runInContext(popup, context);
-  assert.equal((elements['env-list'].innerHTML.match(/class="env-item"/g) || []).length, 3);
+  assert.equal((elements['env-list'].innerHTML.match(/class="env-item"/g) || []).length, 5);
   assert.equal(elements['status-line'].textContent, 'Querying browser tabs...');
+  assert.equal(elements['ext-version'].textContent, 'v9.8.7');
+  assert.match(fs.readFileSync(path.join(EXTENSION_DIR, 'popup.html'), 'utf8'), /id="ext-version"/);
   expire();
   await new Promise(resolve => setImmediate(resolve));
   assert.match(elements['status-line'].textContent, /Query browser tabs timed out/);
-  assert.equal((elements['env-list'].innerHTML.match(/Read Error/g) || []).length, 3);
+  assert.equal((elements['env-list'].innerHTML.match(/Read Error/g) || []).length, 5);
   assert.equal(elements['btn-refresh'].disabled, false);
 });
 

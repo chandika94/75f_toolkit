@@ -12,7 +12,7 @@ Tool pages live in [tools/](tools/). Each tool has a README in [info/](info/) th
 4. **[SmartNode Regular Update Decoder](tools/smartnode_regular_update_decoder.html)** - Interactive little-endian hex parser for `CmToCcuOverUsbSnRegularUpdateMessage_t` and `SnToCmOverAirSnRegularUpdateMessage_t` payloads. ([details](info/smartnode_regular_update_decoder.md))
 5. **[PCN, CN & MSS Decoder](tools/pcn_settings_decoder.html)** - CCU log & payload decoder for Protocol Converter Node (PCN), Connect Node (CN) and MyStat Split (MSS). Supports shared PCN/MSS settings (`71→109`), Regular Update (`110`/`122`/`112`), Write Registers (`114`/`123`/`116`), and Diagnostics (`72→118`), plus all 13 Connect Node Modbus operations: sensor bus, universal inputs, relay/analog outputs, mapping configurations, diagnostics, sequence reads/writes, test, reboot and sequence error lines. Separates PCN and MSS message counts using logged device identities and explicit MyStat Split address markers, including late evidence; unidentified shared-format messages are listed separately. The standalone HTML accepts plain logs and browser-local streaming ZIP or `.7z` uploads without a server or additional files, including multiple nested logs, integrity checks and member-level source tracking. The uploaded filename remains visible after parsing. Keeps PCN-connected Modbus slaves separate from Connect Node traffic even when slave IDs overlap; logged `CONNECTNODE` records establish Connect Node addresses, while PCN server lists alone do not establish device type. Shows observed equipment models and source model versions, with association evidence and unlinked records kept explicit. Tracks sequence/firmware OTA, errors, reboots, app uptime and equipment deletion/re-pairing, with independent sequence-versus-diagnostic polling coverage. Includes request/response correlation, CRC-16 checks, register maps, charts, lifecycle filters and exports. ([details](info/pcn_settings_decoder.md))
 6. **[Timezone Comparison & UTC Offset Analyzer](tools/timezone_comparison.html)** - Compare Baseline vs. Target timezone lists, resolve global city/state/country timezones, browse supported runtime IANA & regional catalogs, and inspect standard/DST UTC offsets, transition schedules, live local clocks, `time.now` references, and Excel/CSV exports. ([details](info/timezone_comparison.md))
-7. **[Recommended Versions & Artifact Explorer](tools/recommended_versions.html)** - Decode bearer JWT claims and live expiry countdowns in local timezone, query `GET /artifact` (all 37 OpenAPI targets) and `GET /bundle` (CCU bundles with hydrated `ccuArtifact`, `cmArtifact`, `bacArtifact`, `homeArtifact`, and `remoteArtifact`) across **75F Prod**, **Carrier**, and **Airoverse**, compare `RECOMMENDED` / `AVAILABLE` / `LATEST_BETA` versions side-by-side, inspect sanitized release notes, export CSV/Excel/JSON reports, and optionally auto-extract portal `bearer_token` values via [token_bridge_extension/](token_bridge_extension/README.md) (download: [token_bridge_extension.zip](token_bridge_extension.zip)). ([details](info/recommended_versions.md))
+7. **[Recommended Versions & Artifact Explorer](tools/recommended_versions.html)** - Decode bearer JWT claims and live expiry countdowns in local timezone, query `GET /artifact` (all 37 OpenAPI targets) and `GET /bundle` (CCU bundles with hydrated `ccuArtifact`, `cmArtifact`, `bacArtifact`, `homeArtifact`, and `remoteArtifact`) across **75F Prod**, **Carrier**, and **Airoverse**, compare `RECOMMENDED` / `AVAILABLE` / `LATEST_BETA` versions side-by-side, inspect sanitized release notes, export CSV/Excel/JSON reports, create, edit, delete and sync artifacts and bundles on **staging** and **QA** behind an off-by-default write switch, and optionally auto-extract portal `bearer_token` values via [token_bridge_extension/](token_bridge_extension/README.md) (download: [token_bridge_extension.zip](token_bridge_extension.zip)). ([details](info/recommended_versions.md))
 8. **[PI Loop Simulator](tools/pi_loop_simulator.html)** - Interactive simulator and cross-repository parity analyzer for 75F PI control loops across **CCU** (`GenericPIController`, `ControlLoop`, `SystemPILoopController`), **CM4** (`picontrol_loop.c`), and **SmartNode / Commonv1** (`sn_profile_generic_pi.c`, `sn_profile_vav.c`, `sn_profile_dynamic_airflow_balancing.c`, `sn_profile_lighting_control.c`), featuring closed-loop plant simulation, open-loop waveforms, interactive stepping, CCU/node log replay, relay hysteresis, and side-by-side comparison. ([details](info/pi_loop_simulator.md))
 9. **[JSON Data Explorer](tools/json_data_explorer.html)** - Browse large JSON datasets as paginated tables with nested-object columns, global and per-column filtering, sorting, and filtered Excel/CSV exports. ([details](info/json_data_explorer.md))
 10. **[CCU Logs Comparison](tools/ccu_logs_comparison.html)** - Compare BACnet configuration and exposed objects across two remote CCU ZIP logs locally. ([details](info/ccu_logs_comparison.md))
@@ -27,6 +27,18 @@ details and disappear when the query is cleared. Existing filter semantics and
 copied/exported data are unchanged. The shared implementation lives in
 `scripts/toolkit_search_highlights.js` and is embedded in standalone tools by
 `scripts/build_toolkit_updates.js`.
+
+## 75F Theme
+
+All tools use the 75F palette in both light and dark mode. Neutrals come from
+the "Light/Dark Mode" Figma file (Color Pallet), and the primary orange, alert
+and semantic colors from the 75F Component Kit 2024. Type is Lato, bundled in
+`scripts/fonts/` under the SIL Open Font License so the tools stay offline.
+The theme lives in `scripts/toolkit_theme.css`: it maps every tool's own color
+tokens onto the kit palette and restyles shared components (navigation, buttons,
+badges, inputs, tables). `scripts/build_toolkit_updates.js` embeds it, with the
+fonts inlined, in every `tools/` page after the page's own styles. Tools expose
+their mode as `data-theme="light|dark"` on `<html>` or `<body>`.
 
 ## User Guides
 
@@ -62,16 +74,20 @@ are sibling folders. Previously bookmarked root HTML URLs must be updated to
 On Windows, double-click **[start_toolkit.bat](start_toolkit.bat)** to start
 Python 3 on `http://127.0.0.1:8000` and open CCU Logs Comparison. The launcher
 finishes after startup; keep the separate Python server window open while using
-the toolkit. To stop it, close that window or double-click the launcher again
-and confirm the stop prompt. Choose no to keep the existing server running and
-open the toolkit. The launcher reports port conflicts or missing Python 3 explicitly.
-It works regardless of the directory it is launched from.
+the toolkit, and close it to stop. It works regardless of the directory it is
+launched from.
 
-If a server on port 8000 closes connections or does not respond, close its server
-window and retry if it is safe to do so. To identify the listener, run
-`Get-NetTCPConnection -LocalPort 8000 -State Listen | Select-Object LocalAddress, OwningProcess`
-in PowerShell, then inspect the reported PID with `Get-Process -Id <PID>`.
-The launcher will not stop an unverified server automatically.
+If servers are already running, the launcher lists every Python web server on
+the computer, plus anything else on ports 8000-8020, with its port, content, PID
+and start time. It asks whether to stop each Python server; the default is to keep
+it. Other programs are listed but never stopped. Then:
+
+- If you kept a running toolkit server, it is opened instead of starting another.
+- Otherwise the toolkit starts on the first free port from 8000 to 8020. If you
+  stopped a toolkit server, the launcher first asks whether to start it again.
+
+Browsers store settings, remembered tokens and the installed app per port, so
+those saved on port 8000 do not appear when the toolkit runs on another port.
 
 For production hosting, follow the **[Static Web Apps deployment guide](guides/deployment.md)**,
 including the dependency checklist, build order and Azure workflow example.
@@ -133,6 +149,7 @@ seen updates do not reappear as new.
 After editing release notes, an HTML page's title,
 [the shared window](scripts/toolkit_updates.js), or the shared navigation
 ([layout](scripts/toolkit_navigation.js) / [styles](scripts/toolkit_navigation.css)),
+or [the shared theme](scripts/toolkit_theme.css),
 regenerate the embedded copies
 and include the updated HTML files:
 

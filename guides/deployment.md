@@ -268,7 +268,7 @@ still require a network connection.
 | Root URL breaks navigation | Use a redirect to a real nested page, not a rewrite that leaves the browser at `/`. |
 | Live API fails | Inspect API CORS preflight, token expiry, VPN/firewall/network access and mixed-content errors. |
 | Launcher appears to keep processing | The launcher finishes after readiness and opens the browser. The separate Python window remains running by design. Close it to stop serving, or re-click the launcher and choose **Y** to stop the verified Python server; choose **N** to keep it running and open the toolkit. |
-| Python missing or port occupied | Install Python 3 with `py.exe`; the launcher reports startup errors and unrelated port-8000 servers rather than silently opening the wrong site. |
+| Python missing or port occupied | Install Python 3 with `py.exe`; the launcher lists running servers, lets you stop or keep each Python one, and starts on the first free port from 8000 to 8020. |
 
 The launcher probes localhost directly without corporate/system HTTP proxies.
 Each request has a three-second timeout; transient timeouts during startup are

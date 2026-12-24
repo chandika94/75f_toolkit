@@ -1,0 +1,286 @@
+/* =====================================================================
+   75F theme — shared by every standalone tool (embedded at build time by
+   scripts/build_toolkit_updates.js as the toolkit-theme-style block).
+
+   Neutrals: "Light/Dark Mode" Figma file, Color Pallet (Light Mode and
+   Dark Mode). Primary orange, alert and semantic colours: 75F Component
+   Kit 2024 (the same in both modes).
+   Type: Lato (fonts/, SIL OFL 1.1) — Titles 16/18 bold, Body 14/16,
+         Caption & Labels 12/14, Table header 12/14 bold,
+         Buttons 12/14 caps (small 10/12).
+   Controls: 4px radius, outlined inputs, no card shadows.
+
+   Tools set the theme on <html> or <body> as data-theme="light|dark".
+   :is(:root, body)[data-theme] matches as strongly as the tools' own
+   :root[data-theme] token blocks, and this block comes after them, so
+   these tokens always win.
+   ===================================================================== */
+
+@font-face { font-family: "Lato"; font-style: normal; font-weight: 400; font-display: swap; src: url("fonts/lato-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Lato"; font-style: normal; font-weight: 700; font-display: swap; src: url("fonts/lato-latin-700-normal.woff2") format("woff2"); }
+
+:is(:root, body)[data-theme] {
+  --kit-primary: #E5561A;
+  --kit-primary-hover: #E24301;
+  --kit-on-primary: #FFFFFF;
+  --kit-alert-blue: #0071BC;
+  --kit-alert-yellow: #FBB03B;
+  --kit-alert-red: #ED1C24;
+  --kit-success: #18A762;
+  --kit-overlay: rgba(0, 0, 0, 0.8);
+  --kit-radius: 4px;
+  --kit-font: "Lato", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --kit-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+/* ---------- Light Mode ---------- */
+:is(:root, body)[data-theme="light"] {
+  color-scheme: light;
+  --kit-primary-10: rgba(229, 86, 26, 0.1);
+  --kit-surface: #FFFFFF;          /* White: background, dialogs, light table rows */
+  --kit-text: #333333;             /* Black 02: primary text */
+  --kit-text-2: #666666;           /* Grey 01: secondary text */
+  --kit-text-3: #999999;           /* Grey 02: disabled / non-emphasised text */
+  --kit-border: #CCCCCC;           /* Grey 04: dark border (controls) */
+  --kit-divider: #DDDDDD;          /* Grey 05: light border, dividers */
+  --kit-focus: #333333;
+  --kit-table-head: #EBECED;
+  --kit-row-alt: #F9F9F9;          /* Grey 08: data table dark row */
+  --kit-row-hover: #EBECED;        /* Grey 06: hover on menu items, lists */
+  --kit-input-bg: #FFFFFF;
+  --kit-disabled-bg: #B6B6B6;      /* Grey 03: disabled state background */
+  --kit-disabled-text: #999999;
+  --kit-disabled-field: #EBECED;
+  --kit-tint-green: #D7EED9;
+  --kit-tint-amber: #FEF2D8;
+  --kit-tint-red: #FEDCDB;
+  --kit-tint-blue: #DDF7FF;
+  --kit-tint-info: #EFF3FF;
+  --kit-tint-purple: #EBDCFF;
+  --kit-tint-teal: #D8F5E9;
+  --kit-tint-neutral: #EBECED;
+  --kit-tint-mismatch: #FFFBF1;
+  --kit-green: #18A762;
+  --kit-red: #ED1C24;
+  --kit-amber: #FBB03B;
+  --kit-purple: #7C3AED;
+  --kit-teal: #0D9488;
+  --kit-cyan: #0891B2;
+  --kit-shadow-md: 0 2px 6px rgba(0, 0, 0, 0.12);
+  --kit-shadow-pop: 0 4px 16px rgba(0, 0, 0, 0.16);
+}
+
+/* ---------- Dark Mode ---------- */
+:is(:root, body)[data-theme="dark"] {
+  color-scheme: dark;
+  --kit-primary-10: rgba(229, 86, 26, 0.18);
+  --kit-surface: #232323;          /* Black Background: background, dialogs */
+  --kit-text: #F9F9F9;             /* White 02: primary text */
+  --kit-text-2: #CCCCCC;           /* Grey 01: secondary text */
+  --kit-text-3: #999999;           /* Grey 02: disabled / non-emphasised text */
+  --kit-border: #474747;           /* Grey 04: borders, dividers */
+  --kit-divider: #474747;
+  --kit-focus: #F9F9F9;
+  --kit-table-head: #3C3C3C;       /* Grey 05: data table header */
+  --kit-row-alt: #282828;          /* Grey 08: data table dark row */
+  --kit-row-hover: #2B2B2B;        /* Grey 06: hover on menu items, lists */
+  --kit-input-bg: #232323;
+  --kit-disabled-bg: #666666;
+  --kit-disabled-text: #999999;
+  --kit-disabled-field: #2B2B2B;
+  --kit-tint-green: rgba(24, 167, 98, 0.24);
+  --kit-tint-amber: rgba(251, 176, 59, 0.22);
+  --kit-tint-red: rgba(237, 28, 36, 0.24);
+  --kit-tint-blue: rgba(97, 175, 230, 0.22);
+  --kit-tint-info: rgba(0, 113, 188, 0.24);
+  --kit-tint-purple: rgba(167, 139, 250, 0.24);
+  --kit-tint-teal: rgba(45, 212, 191, 0.2);
+  --kit-tint-neutral: #3C3C3C;
+  --kit-tint-mismatch: rgba(251, 176, 59, 0.06);
+  --kit-green: #21C073;
+  --kit-red: #FF5A5F;
+  --kit-amber: #FBB03B;
+  --kit-purple: #A78BFA;
+  --kit-teal: #2DD4BF;
+  --kit-cyan: #22D3EE;
+  --kit-shadow-md: 0 2px 6px rgba(0, 0, 0, 0.4);
+  --kit-shadow-pop: 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+
+/* ---------- Tool tokens, mapped onto the kit ---------- */
+/* body.light-theme: CCU Logs Analyzer re-declares its light tokens on <body>, so map them there too. */
+:is(:root, body)[data-theme], body.light-theme {
+  /* Shared token family (most tools) */
+  --bg-primary: var(--kit-surface);
+  --bg-secondary: var(--kit-row-alt);
+  --bg-tertiary: var(--kit-tint-neutral);
+  --bg-card: var(--kit-surface);
+  --bg-hover: var(--kit-row-hover);
+  --border-color: var(--kit-divider);
+  --border-focus: var(--kit-focus);
+  --text-primary: var(--kit-text);
+  --text-secondary: var(--kit-text-2);
+  --text-muted: var(--kit-text-3);
+  --accent-blue: var(--kit-primary);
+  --accent-blue-hover: var(--kit-primary-hover);
+  --accent-blue-bg: var(--kit-primary-10);
+  --accent-green: var(--kit-green);
+  --accent-green-hover: var(--kit-success);
+  --accent-green-bg: var(--kit-tint-green);
+  --accent-amber: var(--kit-amber);
+  --accent-amber-hover: var(--kit-amber);
+  --accent-amber-bg: var(--kit-tint-amber);
+  --accent-red: var(--kit-red);
+  --accent-red-hover: var(--kit-alert-red);
+  --accent-red-bg: var(--kit-tint-red);
+  --accent-purple: var(--kit-purple);
+  --accent-purple-bg: var(--kit-tint-purple);
+  --accent-teal: var(--kit-teal);
+  --accent-teal-bg: var(--kit-tint-teal);
+  --accent-cyan: var(--kit-cyan);
+  --accent-cyan-bg: var(--kit-tint-blue);
+  --code-bg: var(--kit-row-alt);
+  --shadow-sm: none;
+  --shadow-md: var(--kit-shadow-md);
+  --shadow-lg: var(--kit-shadow-pop);
+  /* Log analyzer family (CCU Logs Analyzer, OTA Logs Analyzer) */
+  --bg-input: var(--kit-input-bg);
+  --bg-card-hover: var(--kit-row-hover);
+  --accent-primary: var(--kit-primary);
+  --accent-primary-hover: var(--kit-primary-hover);
+  --accent-orange: var(--kit-amber);
+  --accent-teal-dark: var(--kit-teal);
+  --radius-sm: var(--kit-radius);
+  --radius-md: var(--kit-radius);
+  --radius-lg: var(--kit-radius);
+  --font-sans: var(--kit-font);
+  /* JSON Data Explorer family */
+  --bg: var(--kit-surface);
+  --panel: var(--kit-surface);
+  --panel-soft: var(--kit-row-alt);
+  --border: var(--kit-divider);
+  --text: var(--kit-text);
+  --muted: var(--kit-text-2);
+  --blue: var(--kit-primary);
+  --green: var(--kit-green);
+  --red: var(--kit-red);
+  --input: var(--kit-input-bg);
+}
+
+/* ---------- Base ---------- */
+:root[data-theme] body, body[data-theme] { font-family: var(--kit-font); background-color: var(--kit-surface); color: var(--kit-text); }
+:where(html, body)[data-theme] :where(a:not([class])) { color: var(--kit-primary); }
+:is(:root, body)[data-theme] :is(input[type="checkbox"], input[type="radio"], input[type="range"]) { accent-color: var(--kit-primary); }
+:is(:root, body)[data-theme] :is(code, kbd, samp, pre, textarea.mono, .mono) { font-family: var(--kit-mono); }
+:is(:root, body)[data-theme] ::selection { background-color: var(--kit-primary-10); }
+
+/* ---------- Shared navigation bar ---------- */
+:is(:root, body)[data-theme] .suite-nav-bar { font-family: var(--kit-font); background: var(--kit-surface); border-bottom-color: var(--kit-divider); }
+:is(:root, body)[data-theme] .suite-nav-bar .suite-nav-link.active { background: var(--kit-primary); border-color: var(--kit-primary); color: var(--kit-on-primary); font-weight: 700; }
+:is(:root, body)[data-theme] .suite-nav-bar :is(.suite-guide-link, .suite-theme-btn, .suite-install-btn, #toolkit-updates-trigger) { border-color: var(--kit-border); border-radius: var(--kit-radius); }
+:is(:root, body)[data-theme] .suite-nav-bar :is(.suite-nav-link, .suite-nav-more > summary) { border-radius: var(--kit-radius); }
+:is(:root, body)[data-theme] .suite-nav-bar :is(.suite-guide-link, .suite-theme-btn, .suite-install-btn, #toolkit-updates-trigger):hover { border-color: var(--kit-primary); }
+:is(:root, body)[data-theme] .suite-nav-bar :focus-visible { outline-color: var(--kit-focus); }
+:is(:root, body)[data-theme] .suite-nav-more .suite-nav-menu { border-radius: var(--kit-radius); box-shadow: var(--kit-shadow-pop); }
+
+/* ---------- Header and cards ---------- */
+:is(:root, body)[data-theme] :is(header, .app-header, .card, .panel) { border-radius: var(--kit-radius); box-shadow: none; }
+:is(:root, body)[data-theme] .card-header { background-color: var(--kit-surface); }
+:is(:root, body)[data-theme] .brand-logo { background: var(--kit-primary); color: var(--kit-on-primary); border-radius: var(--kit-radius); box-shadow: none; }
+:is(:root, body)[data-theme] .brand-text h1 { font-size: 16px; line-height: 18px; font-weight: 700; color: var(--kit-text); }
+:is(:root, body)[data-theme] .brand-text p { font-size: 12px; line-height: 14px; color: var(--kit-text-2); }
+
+/* ---------- Buttons: Contained / Outlined, Regular 30px, Small 24px ---------- */
+:is(:root, body)[data-theme] .btn {
+  min-height: 30px;
+  border: 1px solid var(--kit-primary);
+  border-radius: var(--kit-radius);
+  background: transparent;
+  color: var(--kit-primary);
+  font-family: var(--kit-font);
+  font-size: 12px;
+  line-height: 14px;
+  font-weight: 400;
+  text-transform: uppercase;
+  box-shadow: none;
+}
+:is(:root, body)[data-theme] .btn:hover:not(:disabled) { background: var(--kit-primary-10); border-color: var(--kit-primary); color: var(--kit-primary); }
+:is(:root, body)[data-theme] :is(.btn.active, .btn[aria-pressed="true"]) { background: var(--kit-primary-10); border-color: var(--kit-primary); color: var(--kit-primary); font-weight: 700; }
+:is(:root, body)[data-theme] button.primary { background: var(--kit-primary); border-color: var(--kit-primary); color: var(--kit-on-primary); }
+:is(:root, body)[data-theme] button.primary:hover:not(:disabled) { background: var(--kit-primary-hover); border-color: var(--kit-primary-hover); }
+:is(:root, body)[data-theme] button.success { background: var(--kit-success); border-color: var(--kit-success); color: #FFFFFF; }
+:is(:root, body)[data-theme] .btn-primary { background: var(--kit-primary); border-color: var(--kit-primary); color: var(--kit-on-primary); }
+:is(:root, body)[data-theme] .btn-primary:hover:not(:disabled) { background: var(--kit-primary-hover); border-color: var(--kit-primary-hover); color: var(--kit-on-primary); }
+:is(:root, body)[data-theme] .btn-secondary { border-color: var(--kit-border); color: var(--kit-text); }
+:is(:root, body)[data-theme] .btn-secondary:hover:not(:disabled) { background: var(--kit-row-hover); border-color: var(--kit-border); color: var(--kit-text); }
+:is(:root, body)[data-theme] :is(.btn-success, .btn-green, .btn-excel) { background: var(--kit-success); border-color: var(--kit-success); color: #FFFFFF; }
+:is(:root, body)[data-theme] :is(.btn-success, .btn-green, .btn-excel):hover:not(:disabled) { background: #148A51; border-color: #148A51; color: #FFFFFF; }
+:is(:root, body)[data-theme] :is(.btn-danger, .btn-danger-outline) { background: transparent; border-color: var(--kit-red); color: var(--kit-red); }
+:is(:root, body)[data-theme] :is(.btn-danger, .btn-danger-outline):hover:not(:disabled) { background: var(--kit-tint-red); border-color: var(--kit-red); color: var(--kit-red); }
+:is(:root, body)[data-theme] .btn-amber { background: transparent; border-color: var(--kit-amber); color: var(--kit-text); }
+:is(:root, body)[data-theme] .btn-amber:hover:not(:disabled) { background: var(--kit-tint-amber); }
+:is(:root, body)[data-theme] .btn:disabled { opacity: 1; cursor: not-allowed; background: transparent; border-color: var(--kit-disabled-bg); color: var(--kit-disabled-text); }
+:is(:root, body)[data-theme] :is(.btn-primary, .btn-success, .btn-green, .btn-excel):disabled { background: var(--kit-disabled-bg); border-color: var(--kit-disabled-bg); color: #FFFFFF; }
+:is(:root, body)[data-theme] :is(.btn-sm, .btn-xs) { min-height: 24px; font-size: 10px; line-height: 12px; }
+
+/* ---------- Badges: 4px radius, semantic tints with kit text ---------- */
+:is(:root, body)[data-theme] .badge { border-radius: var(--kit-radius); border-color: transparent; letter-spacing: 0; text-transform: none; font-weight: 400; color: var(--kit-text); background: var(--kit-tint-neutral); }
+:is(:root, body)[data-theme] :is(.badge-success, .badge-green) { background: var(--kit-tint-green); color: var(--kit-text); border-color: transparent; }
+:is(:root, body)[data-theme] :is(.badge-warning, .badge-amber, .badge-alert) { background: var(--kit-tint-amber); color: var(--kit-text); border-color: transparent; }
+:is(:root, body)[data-theme] :is(.badge-danger, .badge-red) { background: var(--kit-tint-red); color: var(--kit-text); border-color: transparent; }
+:is(:root, body)[data-theme] :is(.badge-info, .badge-blue) { background: var(--kit-tint-info); color: var(--kit-text); border-color: transparent; }
+:is(:root, body)[data-theme] :is(.badge-cyan, .badge-file-b) { background: var(--kit-tint-blue); color: var(--kit-text); border-color: transparent; }
+:is(:root, body)[data-theme] .badge-purple { background: var(--kit-tint-purple); color: var(--kit-text); border-color: transparent; }
+:is(:root, body)[data-theme] .badge-teal { background: var(--kit-tint-teal); color: var(--kit-text); border-color: transparent; }
+:is(:root, body)[data-theme] :is(.badge-orange, .badge-file-a) { background: var(--kit-primary-10); color: var(--kit-text); border-color: transparent; }
+:is(:root, body)[data-theme] :is(.badge-neutral, .badge-muted, .badge-secondary, .badge-default) { background: var(--kit-tint-neutral); color: var(--kit-text); border-color: transparent; }
+
+/* ---------- Outlined inputs ---------- */
+:is(:root, body)[data-theme] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"]), select, textarea) {
+  border-color: var(--kit-border);
+  border-radius: var(--kit-radius);
+  background-color: var(--kit-input-bg);
+  color: var(--kit-text);
+  box-shadow: none;
+}
+:is(:root, body)[data-theme] :is(input, textarea)::placeholder { color: var(--kit-text-3); }
+:is(:root, body)[data-theme] :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea):focus { border-color: var(--kit-focus); box-shadow: none; outline: none; }
+:is(:root, body)[data-theme] :is(input, select, textarea):disabled { background-color: var(--kit-disabled-field); color: var(--kit-disabled-text); }
+:is(:root, body)[data-theme] input[type="file"]::file-selector-button { border: 1px solid var(--kit-primary); border-radius: var(--kit-radius); background: transparent; color: var(--kit-primary); font: 12px/14px var(--kit-font); text-transform: uppercase; padding: 6px 12px; cursor: pointer; }
+
+/* ---------- Data tables: kit header, alternating rows, dividers ---------- */
+:is(:root, body)[data-theme] th { background-color: var(--kit-table-head); color: var(--kit-text); font-weight: 700; text-transform: none; letter-spacing: 0; border-bottom-color: var(--kit-divider); }
+:is(:root, body)[data-theme] td { border-bottom-color: var(--kit-divider); }
+:is(:root, body)[data-theme] tbody tr:nth-child(even) { background-color: var(--kit-row-alt); }
+:is(:root, body)[data-theme] tbody tr:hover { background-color: var(--kit-row-hover); }
+
+/* ---------- Overlays ---------- */
+:is(:root, body)[data-theme] :is(.modal-overlay, .modal-backdrop) { background-color: var(--kit-overlay); backdrop-filter: none; }
+:is(:root, body)[data-theme] .toast { border-radius: var(--kit-radius); }
+:is(:root, body)[data-theme] .toast { background-color: var(--kit-overlay); border-color: transparent; color: #FFFFFF; box-shadow: none; }
+
+/* ---------- Release Notes ---------- */
+:is(:root, body)[data-theme] :is(#toolkit-updates-trigger, #toolkit-updates-dialog) .tku-new { background: var(--kit-primary); color: var(--kit-on-primary); }
+
+/* ---------- Tool accents that were hard-coded blue: selection, active and hover states ---------- */
+:is(:root, body)[data-theme] :is(.kpi:hover, .kpi[aria-pressed="true"], .kpi-card.active, .packet-card.active, .device-pill.active, .revision-row.active, .preset-card.active) { border-color: var(--kit-primary); box-shadow: 0 0 0 1px var(--kit-primary); }
+:is(:root, body)[data-theme] .preset-card.active { background-color: var(--kit-primary-10); }
+:is(:root, body)[data-theme] :is(.view-tab-btn.active, .model-tab-btn.active, .mode-tab-btn.active) { background-color: var(--kit-primary); border-color: var(--kit-primary); color: var(--kit-on-primary); box-shadow: none; }
+:is(:root, body)[data-theme] .section-tab-btn.active { background: var(--kit-primary-10); border-color: var(--kit-primary); color: var(--kit-primary); }
+:is(:root, body)[data-theme] .section-tab-btn:hover { border-color: var(--kit-primary); }
+:is(:root, body)[data-theme] .card:hover { border-color: var(--kit-border); }
+:is(:root, body)[data-theme] table.decoded-table tbody tr.row-highlight { background-color: var(--kit-primary-10) !important; outline-color: var(--kit-primary); }
+:is(:root, body)[data-theme] tr.active-row td { background-color: var(--kit-primary-10); }
+:is(:root, body)[data-theme] .data-table tr:hover td { background-color: var(--kit-row-hover); }
+:is(:root, body)[data-theme] .dropzone-container { background-color: var(--kit-row-alt); }
+:is(:root, body)[data-theme] :is(.dropzone-container.dragover, .file-input-pane.dragover) { border-color: var(--kit-primary); background-color: var(--kit-primary-10); box-shadow: none; }
+:is(:root, body)[data-theme] .column-filter-input.active { border-color: var(--kit-primary); background-color: var(--kit-primary-10); }
+:is(:root, body)[data-theme] :is(.copy-id-btn, .copy-mini, .connect-msgtype-action, .tz-ref-link):hover { border-color: var(--kit-primary); background-color: var(--kit-primary-10); color: var(--kit-primary); }
+:is(:root, body)[data-theme] .connect-msgtype-trigger.is-filtered { border-color: var(--kit-primary); background: var(--kit-primary-10); }
+:is(:root, body)[data-theme] .connect-msgtype-trigger.is-filtered .connect-msgtype-pill { background: var(--kit-primary); color: var(--kit-on-primary); }
+:is(:root, body)[data-theme] #connect-transaction-filters[open] > .connect-msgtype-trigger { border-color: var(--kit-primary); box-shadow: none; }
+:is(:root, body)[data-theme] .connect-msgtype-row.is-selected { background: var(--kit-primary-10); border-color: var(--kit-primary); }
+:is(:root, body)[data-theme] .connect-active-filter-chip { color: var(--kit-primary); }
+:is(:root, body)[data-theme] .connect-active-filter-chip:hover { border-color: var(--kit-primary); background: var(--kit-primary-10); }
+:is(:root, body)[data-theme] .brand-text .version-tag { background-color: var(--kit-primary-10); color: var(--kit-primary); border-radius: var(--kit-radius); }
+:is(:root, body)[data-theme] .tooltip-box { background: var(--kit-surface); color: var(--kit-text); border-color: var(--kit-border); border-radius: var(--kit-radius); box-shadow: var(--kit-shadow-pop); }

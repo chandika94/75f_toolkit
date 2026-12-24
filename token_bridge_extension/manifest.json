@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "75F Toolkit - Portal Token Bridge",
-  "version": "1.0.8",
+  "version": "1.0.11",
   "minimum_chrome_version": "102",
-  "description": "Reads localStorage['bearer_token'] from open 75F Prod, Carrier, and Airoverse portal tabs and sends them to recommended_versions.html.",
+  "description": "Reads localStorage['bearer_token'] from open 75F Prod, Carrier, Airoverse, Staging, and QA portal tabs and sends them to recommended_versions.html.",
   "permissions": [
     "tabs",
     "scripting"
@@ -11,7 +11,9 @@
   "host_permissions": [
     "https://altius.75f.io/*",
     "https://supportui.carrierclimavision.com/*",
-    "https://portal.airoverse.com/*"
+    "https://portal.airoverse.com/*",
+    "https://internal-staging.75f.io/*",
+    "https://internal-qa.75f.io/*"
   ],
   "icons": {
     "16": "icons/icon16.png",

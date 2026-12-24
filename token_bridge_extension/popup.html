@@ -23,7 +23,7 @@
     }
     .title { font-weight: 700; font-size: 13.5px; }
     .sub { font-size: 11px; color: #94a3b8; }
-    .env-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+    .env-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; max-height: 380px; overflow-y: auto; }
     .env-item {
       background: #1e293b;
       border: 1px solid #334155;
@@ -65,7 +65,7 @@
 <body>
   <div class="header">
     <div>
-      <div class="title">75F Portal Token Bridge</div>
+      <div class="title">75F Portal Token Bridge <span class="badge muted" id="ext-version"></span></div>
       <div class="sub">Reads <code>localStorage['bearer_token']</code></div>
     </div>
     <button type="button" id="btn-refresh">Refresh</button>

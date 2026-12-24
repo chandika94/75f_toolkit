@@ -71,6 +71,7 @@
         <li><a href="#reboot-cycles">Reboot Cycles</a></li>
         <li><a href="#predefined-alerts">Predefined Alerts</a></li>
         <li><a href="#crashes-anr">Crash Dumps &amp; ANR Watchdogs</a></li>
+        <li><a href="#configuration">Configuration</a></li>
         <li><a href="#other-sections">Other sections</a></li>
         <li><a href="#tips">Tips &amp; troubleshooting</a></li>
       </ol>
@@ -338,6 +339,37 @@
           <li class="guide-step">
             <h3>Explore other threads</h3>
             <p>In <strong>Thread Dump Explorer</strong>, filter by name or method, or click <strong>Blocked</strong>, <strong>Runnable</strong> or <strong>Waiting</strong>. Expand a thread to see its frames. Blocked threads are the usual suspects for a deadlock.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section id="configuration" aria-labelledby="configuration-title">
+        <h2 id="configuration-title">Configuration</h2>
+        <p>The <strong>🧩 Configuration</strong> tab appears when the log contains a <code>Renatus_Entity_Writable</code> file with points tagged <code>config</code>. It shows each config point's current value, taken from the highest-priority level that is set in the point's writable array.</p>
+        <ol class="guide-steps">
+          <li>
+            <h3>Read the summary</h3>
+            <p>The cards count config points, the equips and devices that own them, values <strong>changed from default</strong> (set at a level above 17), enum points and points with <strong>no writable value</strong>.</p>
+          </li>
+          <li>
+            <h3>Open the hierarchy</h3>
+            <p>Points are grouped <strong>CCU → Floor → Room → Equip → Device</strong> using each point's <code>ccuRef</code>, <code>floorRef</code>, <code>roomRef</code>, <code>equipRef</code> and <code>deviceRef</code>. When a point has no <code>ccuRef</code>, the CCU comes from <code>gatewayRef</code> or from the AHU's CCU via <code>ahuRef</code>. System equips without a floor or room sit directly under their CCU. Every group starts collapsed: click a row to open it, or use <strong>Expand all</strong> and <strong>Collapse all</strong>. Each row shows how many config points it holds and how many were changed.</p>
+          </li>
+          <li>
+            <h3>Read the values</h3>
+            <p>Enum values show the <strong>index</strong> and the <strong>enum value</strong> side by side (for example <code>3 | high</code>); open <strong>options</strong> under a value to see every index and value, with the current one highlighted. Each point also shows its priority level (for example <strong>L8</strong> Manual Operator Override or <strong>L17</strong> Default), who set it and when. Click a point ID to copy it.</p>
+          </li>
+          <li>
+            <h3>Switch to Tables</h3>
+            <p>Click <strong>Tables</strong> to see one table per equip profile (the equip's <code>domainName</code>), like the portal's site dashboard tables: equips in rows, config parameters in columns. <strong>Node Address</strong> (the equip's <code>group</code>) and <strong>Profile</strong> (<code>domainName</code> and <code>sourceModelVersion</code>) come first. Turn on <strong>Hierarchy</strong> to group equips under <strong>Floor &gt; CCU</strong>. Click a column header to sort by it (again to reverse, a third time to clear), <strong>Transpose</strong> to put parameters in rows, and <strong>Export CSV</strong> to download the table as shown. A dot marks values changed from the default level; hover a value for its level, who set it, when, and its enum options. Click <strong>Hierarchy tree</strong> to go back to the tree.</p>
+          </li>
+          <li>
+            <h3>Arrange the parameters</h3>
+            <p>Click <strong>Edit table</strong> to drag parameters into the order you want (or use the arrows), untick the ones to hide, or use <strong>Sort A→Z</strong>, <strong>Sort Z→A</strong>, <strong>Show all</strong>, <strong>Hide all</strong> and <strong>Reset to default</strong>, then <strong>Save</strong>. The arrangement, sorting, transpose and your view choice are saved in this browser's local database for each profile, so they come back the next time you load a log.</p>
+          </li>
+          <li>
+            <h3>Find a setting</h3>
+            <p>Search by point name, value, enum value, equip or device, or tick <strong>Changed from default only</strong>. Matching groups open automatically.</p>
           </li>
         </ol>
       </section>

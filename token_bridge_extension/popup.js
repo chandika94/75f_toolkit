@@ -7,6 +7,8 @@
   const pushBtn = document.getElementById('btn-push');
   let scanning = false;
 
+  document.getElementById('ext-version').textContent = `v${chrome.runtime.getManifest().version}`;
+
   function escapeHtml(value) {
     return String(value ?? '')
       .replace(/&/g, '&amp;').replace(/</g, '&lt;')

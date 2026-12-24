@@ -18,6 +18,18 @@ const PORTAL_ENVS = [
     label: 'Airoverse',
     origin: 'https://portal.airoverse.com',
     urlPattern: 'https://portal.airoverse.com/*'
+  },
+  {
+    key: 'staging',
+    label: 'Staging',
+    origin: 'https://internal-staging.75f.io',
+    urlPattern: 'https://internal-staging.75f.io/*'
+  },
+  {
+    key: 'qa',
+    label: 'QA',
+    origin: 'https://internal-qa.75f.io',
+    urlPattern: 'https://internal-qa.75f.io/*'
   }
 ];
 

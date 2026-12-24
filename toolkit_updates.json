@@ -1,5 +1,54 @@
 [
   {
+    "id": "recommended-versions-staging-writes-20261224",
+    "timestamp": "2026-12-24T12:00:00+05:30",
+    "title": "Recommended Versions: manage artifacts and bundles on staging, QA and production",
+    "files": ["recommended_versions.html"],
+    "changes": [
+      "New Manage Versions tab: create, edit and delete artifacts and CCU bundles on staging, QA, 75F Prod, Carrier or Airoverse, and sync them from staging or QA.",
+      "Production data is shared: loading or changing an environment in Manage Versions also updates the comparison tabs and exports, and a full comparison fetch is reused in Manage Versions, so neither needs a second fetch.",
+      "Fetch All sends 3 requests per environment instead of 38. If the Android or firmware batch fails, only that batch is fetched again target by target, and the environment card says so.",
+      "Enable version management turns the feature on or off, and Allow write operations unlocks changes. Production needs a separate switch and the environment name typed for every write. Writes and production are off again after every page load.",
+      "Every write shows the exact request before it is sent; deletes and syncs need a typed confirmation, with warnings when Carrier or Airoverse would also be affected.",
+      "Loading shows a progress bar with the percentage of requests finished, data received and elapsed time.",
+      "Group artifacts by target, newest update first, with Expand All and Collapse All.",
+      "Details popups are wider, and long file names wrap inside their boxes.",
+      "Table headers stay visible while you scroll, on every tab.",
+      "Used By: see which bundles and artifacts use each artifact, in the list and in the artifact details, and click a name to open it.",
+      "Bulk delete: tick artifacts or bundles and delete them in one confirmed run, with progress, a Stop button and a result for each record. Bundles that use the selected artifacts can be deleted in the same run.",
+      "Closing artifact details opened from a bundle popup returns to the bundle instead of closing everything.",
+      "Release notes are edited in rendered form, with an HTML view for the source.",
+      "Edits start from the latest record and stop if someone else changed it in the meantime.",
+      "Portal Token Bridge 1.0.11 shows its version in the popup and fills the tokens from internal-staging.75f.io and internal-qa.75f.io while the feature is enabled. Download and reload the extension to get it.",
+      "API Console covers every active version-management endpoint on the selected environment, and Change Log lists the writes sent since the page was opened."
+    ]
+  },
+  {
+    "id": "ccu-logs-analyzer-configuration-20261223",
+    "timestamp": "2026-12-23T10:50:00+05:30",
+    "title": "CCU Logs Analyzer: Configuration view of every config point",
+    "files": ["remote_ccu_logs_analyzer.html"],
+    "changes": [
+      "New Configuration tab lists every point with the config marker from Renatus_Entity_Writable, with its value taken from the active level of the point's writable array, plus the level, who set it and when.",
+      "Config points are grouped CCU → Floor → Room → Equip → Device using each point's ccuRef, floorRef, roomRef, equipRef and deviceRef; the CCU falls back to gatewayRef or the AHU's CCU via ahuRef, and system equips without a floor or room sit directly under their CCU.",
+      "Every group starts collapsed: use Expand all / Collapse all, search by point, value, enum label, equip or device, or show only values changed from the default level.",
+      "Enum values show both the index and the enum value, with all enum options available under each value.",
+      "Switch to Tables for one portal-style table per equip profile, starting with Node Address and Profile (domainName and model version), with a Floor > CCU hierarchy toggle, sortable headers, Transpose and CSV export; the hierarchy tree stays available.",
+      "Edit table lets you drag parameters into order, hide them, sort A→Z or reset; each profile's layout, sorting, transpose and your view choice are saved in the browser's local database."
+    ]
+  },
+  {
+    "id": "toolkit-75f-theme-20261223",
+    "timestamp": "2026-12-23T10:40:00+05:30",
+    "title": "75F light and dark theme across all tools",
+    "files": ["ccu_logs_comparison.html", "haystack_domain_models_comparison.html", "haystack_domain_points_decoder.html", "json_data_explorer.html", "ota_logs_analyzer.html", "pcn_settings_decoder.html", "pi_loop_simulator.html", "recommended_versions.html", "remote_ccu_logs_analyzer.html", "smartnode_regular_update_decoder.html", "timezone_comparison.html"],
+    "changes": [
+      "Every tool now uses the 75F palette in light and dark mode: neutrals from the Light/Dark Mode design file and the 75F orange, alert and status colors from the 75F Component Kit.",
+      "Lato type, 4px corners, outlined inputs, kit buttons and badges, kit table headers and alternating rows, and orange highlights for active tabs, selections and the navigation bar.",
+      "Lato is bundled with the tools, so they keep working offline."
+    ]
+  },
+  {
     "id": "ota-logs-analyzer-20261218",
     "timestamp": "2026-12-18T10:32:34+05:30",
     "title": "OTA Logs Analyzer: OTA outcomes, reboots and progress over time",
